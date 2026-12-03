@@ -32,6 +32,7 @@ export interface HealthFormState {
   imageUrl: string;
   documentType: 'image' | 'pdf';
   documentName: string;
+  website?: string;
 }
 
 interface Props {
@@ -42,6 +43,7 @@ interface Props {
   canAttach: boolean;
   isSubmitting: boolean;
   isUploadingDocument: boolean;
+  documentVerified?: boolean;
   onPickDocument: (event: React.ChangeEvent<HTMLInputElement>) => void;
   onSubmit: () => void;
   onClose: () => void;
@@ -60,7 +62,7 @@ const label = 'mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300
 const parseNeeds = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 10);
 
 export function HealthCaseWizard({
-  form, setForm, neighborhoods, canAttach, isSubmitting, isUploadingDocument, onPickDocument, onSubmit, onClose,
+  form, setForm, neighborhoods, canAttach, isSubmitting, isUploadingDocument, documentVerified, onPickDocument, onSubmit, onClose,
 }: Props) {
   const [step, setStep] = useState(0);
   const [needDraft, setNeedDraft] = useState('');
@@ -104,6 +106,19 @@ export function HealthCaseWizard({
       onSubmit={(event) => { event.preventDefault(); if (isLast) { const m = problem(3); setError(m); if (!m) onSubmit(); } else next(); }}
       className="flex min-h-0 flex-1 flex-col"
     >
+      {/* Hidden Anti-Spam Honeypot */}
+      <div className="sr-only" aria-hidden="true">
+        <label htmlFor="hc-website">Website</label>
+        <input
+          id="hc-website"
+          name="website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={form.website ?? ''}
+          onChange={(e) => set('website', e.target.value)}
+        />
+      </div>
       {/* Progress */}
       <ol className="flex items-center gap-2 px-6 pt-4" aria-label={dt('Hapat e formularit')}>
         {STEPS.map((item, index) => (
@@ -320,12 +335,20 @@ export function HealthCaseWizard({
                   <span className={label}>{dt('Dokument mjekësor (opsionale)')}</span>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={onPickDocument} className="hidden" />
                   {form.imageUrl ? (
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-zinc-700 dark:bg-zinc-800">
-                      <span className="flex min-w-0 items-center gap-2 text-xs font-bold">
-                        {form.documentType === 'pdf' ? <FileText className="h-4 w-4 shrink-0 text-rose-600" /> : <Camera className="h-4 w-4 shrink-0 text-rose-600" />}
-                        <span className="truncate">{form.documentName || dt('Dokumenti u ngarkua')}</span>
-                      </span>
-                      <button type="button" onClick={() => setForm((prev) => ({ ...prev, imageUrl: '', documentName: '' }))} className="text-xs font-bold text-rose-600 hover:underline">{dt('Hiqe')}</button>
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-2.5 dark:border-emerald-900/50 dark:bg-emerald-950/30">
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-bold">
+                          {form.documentType === 'pdf' ? <FileText className="h-4 w-4 shrink-0 text-rose-600" /> : <Camera className="h-4 w-4 shrink-0 text-rose-600" />}
+                          <span className="truncate">{form.documentName || dt('Dokumenti u ngarkua')}</span>
+                        </span>
+                        <button type="button" onClick={() => setForm((prev) => ({ ...prev, imageUrl: '', documentName: '' }))} className="text-xs font-bold text-rose-600 hover:underline">{dt('Hiqe')}</button>
+                      </div>
+                      {documentVerified && (
+                        <p className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                          <span>Dokument i verifikuar nga AI (ruhet privatisht)</span>
+                        </p>
+                      )}
                     </div>
                   ) : (
                     <button type="button" disabled={isUploadingDocument} onClick={() => fileRef.current?.click()}

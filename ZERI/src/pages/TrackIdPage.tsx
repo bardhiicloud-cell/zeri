@@ -20,6 +20,7 @@ import { scanImageForTrackId } from '../lib/aiMediaScanner';
 import { MediaGallery } from '../components/reports/MediaGallery';
 import { PageHero } from '../components/layout/PageHero';
 import CitizenCaseCard from '../components/reports/CitizenCaseCard';
+import AdBanner from '../components/AdBanner.tsx';
 
 import { dt } from '@/src/lib/dt';
 
@@ -271,6 +272,8 @@ export default function TrackIdPage() {
           {phase.kind === 'found' && <ReportView report={phase.report} />}
           {phase.kind === 'sector' && <SectorCard status={phase.status} />}
         </div>
+
+        <AdBanner position="banner" className="mt-8" />
       </div>
     </div>
   );

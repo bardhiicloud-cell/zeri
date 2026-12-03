@@ -5,6 +5,7 @@ import { usePageMeta } from '../../lib/usePageMeta';
 import { useHeritage } from '../../lib/heritage/api';
 import { entriesOf, timelineOf } from '../../lib/heritage/content';
 import { UCK_SECTIONS, findSection, pick, type HeritageEntry } from '../../lib/heritage/types';
+import { sectionPhotoFor } from '../../lib/heritage/sectionPhotos';
 import { MusicDock } from '../../components/heritage/MusicDock';
 import { ClaimsView, Crumbs, EvidenceBadge, SensitiveGate, entryPath, sectionPath, useHeritageLang } from '../../components/heritage/Atoms';
 import { ArticleBlock } from '../../components/heritage/Blocks';
@@ -17,9 +18,11 @@ import { AccountabilitySection, FamiliesSection, HagueLeadersSection, JashariSec
 /**
  * /historia-e-uck and /historia-e-uck/:section — the KLA historical archive.
  *
- * Laid out as a dossier: a sticky chapter index, ARK-coded chapters, and each chapter read in place.
- * Chapters that deal with violence sit behind a content notice that asks before it shows; the
- * sexual-violence chapter additionally carries no images, names or detail and ends with support.
+ * Overview (/historia-e-uck) renders the commemorative exhibition at full container width with a
+ * sticky horizontal section jump-bar. Individual chapters (/historia-e-uck/:section) use a
+ * dossier layout with a sticky left chapter rail. Chapters dealing with violence sit behind a
+ * content notice; the sexual-violence chapter carries no images, names or detail and ends with
+ * support. Strictly ad-free throughout.
  */
 export default function UckArchivePage() {
   const { section: sectionId } = useParams();
@@ -41,10 +44,21 @@ export default function UckArchivePage() {
   const index = section ? UCK_SECTIONS.findIndex((s) => s.id === section.id) : -1;
   const prev = index > 0 ? UCK_SECTIONS[index - 1] : undefined;
   const next = index >= 0 ? UCK_SECTIONS[index + 1] : undefined;
+  const sectionHeroPhoto = section ? sectionPhotoFor('uck', section.id) : undefined;
 
   const gate: 'graphic' | 'sexual-violence' | null = !section ? null
     : section.id === 'sexual-violence' ? 'sexual-violence'
       : entries.some((e) => e.sensitive === 'graphic') ? 'graphic' : null;
+
+  const jumpLinks: ReadonlyArray<[string, string]> = [
+    ['#hx-lib', lang === 'sq' ? 'Jo terrorizëm' : 'Not terrorism'],
+    ['#hx-jashari', 'Adem Jashari'],
+    ['#hx-martyrs', lang === 'sq' ? 'Dëshmorët' : 'Martyrs'],
+    ['#hx-hague', lang === 'sq' ? 'Çlirimtarët në Hagë' : 'Liberators in The Hague'],
+    ['#hx-fam', lang === 'sq' ? 'Familjet legjendare' : 'Legendary families'],
+    ['#hx-serbia', lang === 'sq' ? 'Drejtësi' : 'Justice'],
+    ['#hx-chap', lang === 'sq' ? 'Kapitujt' : 'Chapters'],
+  ];
 
   const body = section ? (() => {
     if (section.id === 'timeline') {
@@ -97,15 +111,34 @@ export default function UckArchivePage() {
 
         {/* Masthead */}
         <header className="hx-uck-hero hx-grain relative isolate overflow-hidden rounded-[28px]">
-          {/* The memorial park at Prekaz: a place, never a portrait, under a dark wash so the text stays the subject. */}
+          {/* Overview: memorial park at Prekaz. Non-sensitive chapters: curated place photography under dark wash. */}
           {!section && (
             <div className="absolute inset-0 -z-10" aria-hidden="true">
-              <Photo name="prekaz" alt="" bare noCredit className="!absolute inset-0 !bg-transparent opacity-30" />
+              <Photo name="prekaz" alt="" bare noCredit sizes="(max-width: 768px) 100vw, 1280px" className="!absolute inset-0 !bg-transparent opacity-30" />
               <span className="absolute inset-0 bg-gradient-to-r from-[#0a0405] via-[#0a0405]/70 to-transparent" />
+            </div>
+          )}
+          {section && sectionHeroPhoto && (
+            <div className="absolute inset-0 -z-10" aria-hidden="true">
+              <Photo
+                name={sectionHeroPhoto.photo}
+                alt=""
+                bare
+                noCredit
+                position={sectionHeroPhoto.position ?? 'center'}
+                sizes="(max-width: 768px) 100vw, 1280px"
+                className="!absolute inset-0 !bg-transparent opacity-30"
+              />
+              <span className="absolute inset-0 bg-gradient-to-r from-[#0a0405] via-[#0a0405]/75 to-[#0a0405]/30" />
             </div>
           )}
           {!section && photoCreditText('prekaz') && (
             <p className="absolute bottom-2 right-4 z-10 text-[10px] font-semibold text-white/55">{lang === 'sq' ? 'Kompleksi Memorial, Prekaz' : 'Memorial Complex, Prekaz'} · © {photoCreditText('prekaz')}</p>
+          )}
+          {section && sectionHeroPhoto && photoCreditText(sectionHeroPhoto.photo) && (
+            <p className="absolute bottom-2 right-4 z-10 text-[10px] font-semibold text-white/55">
+              {sectionHeroPhoto.caption[lang]} · © {photoCreditText(sectionHeroPhoto.photo)}
+            </p>
           )}
           <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-10 sm:p-10 lg:p-12">
             {!section && (
@@ -128,99 +161,123 @@ export default function UckArchivePage() {
                   ? 'Ata që e lanë shtëpinë, familjen dhe rininë për t’i dhënë Kosovës lirinë. Luftëtarët e UÇK-së, dëshmorët e kombit dhe familjet që sakrifikuan gjithçka — një borxh nderi që e mbajmë për jetë, çdo datë me burim.'
                   : 'Those who left home, family and youth to give Kosovo its freedom. The fighters of the KLA, the nation’s martyrs and the families who sacrificed everything — a debt of honour we carry for life, every date with a source.')}
               </p>
-              {!section && (
-                <nav aria-label={lang === 'sq' ? 'Në këtë faqe' : 'On this page'} className="flex flex-wrap gap-2 pt-1">
-                  {[['#hx-lib', lang === 'sq' ? 'Jo terrorizëm' : 'Not terrorism'], ['#hx-jashari', 'Adem Jashari'], ['#hx-martyrs', lang === 'sq' ? 'Dëshmorët' : 'Martyrs'], ['#hx-hague', lang === 'sq' ? 'Çlirimtarët në Hagë' : 'Liberators in The Hague'], ['#hx-fam', lang === 'sq' ? 'Familjet legjendare' : 'Legendary families'], ['#hx-serbia', lang === 'sq' ? 'Drejtësi' : 'Justice'], ['#hx-chap', lang === 'sq' ? 'Kapitujt' : 'Chapters']].map(([href, label]) => (
-                    <a key={href} href={href} className="inline-flex min-h-10 items-center rounded-full border border-white/25 bg-white/5 px-3.5 text-xs font-black text-white backdrop-blur transition hover:border-[#ff4d63] hover:text-[#ff8a98]">{label}</a>
-                  ))}
-                </nav>
-              )}
             </div>
           </div>
         </header>
 
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
-          {/* Chapter index */}
-          <nav aria-label={t('chapters')} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-            <ol className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0 lg:pb-0">
-              {UCK_SECTIONS.map((s) => {
-                const active = s.id === section?.id;
-                return (
-                  <li key={s.id} className="shrink-0 lg:shrink">
-                    <Link to={sectionPath('uck', s.id)} aria-current={active ? 'page' : undefined}
-                      className="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-sm transition hx-rule"
-                      style={active ? { background: 'var(--hx-ink)', color: 'var(--hx-paper)', borderColor: 'var(--hx-ink)' } : { color: 'var(--hx-ink-2)', background: 'var(--hx-card)' }}>
-                      <span className="hx-serif w-6 shrink-0 text-base font-black" style={{ color: active ? 'var(--hx-brass-2)' : 'var(--hx-brass)' }}>{s.numeral}</span>
-                      <span className="font-bold leading-tight">{s.title[lang]}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ol>
-          </nav>
-
-          <div className="min-w-0 space-y-6 sm:space-y-8">
-            {!section && (
-              <>
-                <LiberationSection lang={lang} />
-                <JashariSection lang={lang} />
-                <MartyrsSection lang={lang} />
-                <HagueLeadersSection lang={lang} />
-                <FamiliesSection lang={lang} />
-                <AccountabilitySection lang={lang} />
-
-                <section className="hx-card space-y-3 p-6 sm:p-8" aria-labelledby="hx-method">
-                  <h2 id="hx-method" className="hx-eyebrow flex items-center gap-2"><ShieldAlert className="h-4 w-4" aria-hidden="true" />{t('method')}</h2>
-                  <p className="hx-serif text-xl font-bold leading-snug" style={{ color: 'var(--hx-ink)' }}>{t('methodBody')}</p>
-                </section>
-
-                {keyFigures.length > 0 && (
-                  <section aria-labelledby="hx-fig" className="space-y-3">
-                    <h2 id="hx-fig" className="hx-eyebrow">{t('claims')}</h2>
-                    <div className="grid gap-4 md:grid-cols-2">
-                      {keyFigures.map(({ e }) => <ClaimsView key={e.id} entry={{ ...e, claims: e.claims.slice(0, 1) }} content={content} lang={lang} />)}
-                    </div>
-                  </section>
-                )}
-
-                <section aria-labelledby="hx-chap" className="space-y-4">
-                  <h2 id="hx-chap" className="hx-eyebrow">{t('chapters')}</h2>
-                  <ol className="grid gap-4 sm:grid-cols-2">
-                    {UCK_SECTIONS.map((s, i) => {
-                      const n = entriesOf(content, 'uck', s.id).length;
-                      return (
-                        <li key={s.id}>
-                          <Link to={sectionPath('uck', s.id)} className="hx-plate group flex h-full gap-4 p-5">
-                            <span className="hx-plate-numeral text-6xl" aria-hidden="true">{s.numeral}</span>
-                            <div className="min-w-0 space-y-1.5">
-                              <h3 className="hx-serif text-lg font-black leading-snug" style={{ color: 'var(--hx-ink)' }}>{s.title[lang]}</h3>
-                              <p className="hx-ink-2 text-sm leading-relaxed">{s.lead[lang]}</p>
-                              <p className="hx-brass text-xs font-black">{n} {n === 1 ? t('entry') : t('entries')}{i === 2 ? '' : ''}</p>
-                            </div>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </section>
-                <Link to={sectionPath('uck', 'timeline')} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-sm font-black" style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}>
-                  {t('timeline')} 1998–1999<ArrowRight className="h-4 w-4" aria-hidden="true" />
+        {!section ? (
+          /* ── Full-width commemorative overview with sticky horizontal jump-bar ── */
+          <div className="space-y-8 sm:space-y-10">
+            <nav
+              aria-label={lang === 'sq' ? 'Në këtë faqe' : 'On this page'}
+              className="sticky top-16 z-30 -mx-4 border-y px-4 py-2.5 backdrop-blur-md hx-rule sm:mx-0 sm:rounded-2xl sm:border sm:px-3"
+              style={{ background: 'color-mix(in srgb, var(--hx-card) 88%, transparent)' }}
+            >
+              <div className="hx-crumbs flex items-center gap-1.5 overflow-x-auto">
+                {jumpLinks.map(([href, label]) => (
+                  <a
+                    key={href}
+                    href={href}
+                    className="inline-flex min-h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-black transition hx-rule hover:border-[#c8102e] hover:text-[#c8102e]"
+                    style={{ color: 'var(--hx-ink)', background: 'var(--hx-paper)' }}
+                  >
+                    {label}
+                  </a>
+                ))}
+                <Link
+                  to={sectionPath('uck', 'timeline')}
+                  className="ml-auto inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#c8102e] px-3.5 text-xs font-black text-white transition hover:bg-[#e0132f]"
+                >
+                  {t('timeline')} 1998–1999
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
-              </>
+              </div>
+            </nav>
+
+            <LiberationSection lang={lang} />
+            <JashariSection lang={lang} />
+            <MartyrsSection lang={lang} />
+            <HagueLeadersSection lang={lang} />
+            <FamiliesSection lang={lang} />
+            <AccountabilitySection lang={lang} />
+
+            <section className="hx-card space-y-3 p-6 sm:p-8" aria-labelledby="hx-method">
+              <h2 id="hx-method" className="hx-eyebrow flex items-center gap-2"><ShieldAlert className="h-4 w-4" aria-hidden="true" />{t('method')}</h2>
+              <p className="hx-serif text-xl font-bold leading-snug" style={{ color: 'var(--hx-ink)' }}>{t('methodBody')}</p>
+            </section>
+
+            {keyFigures.length > 0 && (
+              <section aria-labelledby="hx-fig" className="space-y-3">
+                <h2 id="hx-fig" className="hx-eyebrow">{t('claims')}</h2>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {keyFigures.map(({ e, c }) => (
+                    <ClaimsView key={`${e.id}-${c.id}`} entry={{ ...e, claims: [c] }} content={content} lang={lang} />
+                  ))}
+                </div>
+              </section>
             )}
 
-            {section && (gate
-              ? <SensitiveGate id={`chapter-${section.id}`} kind={gate} lang={lang} onLeave={() => navigate('/historia-e-uck')}>{body}</SensitiveGate>
-              : body)}
+            <section id="hx-chap" aria-labelledby="hx-chap-h" className="scroll-mt-24 space-y-4">
+              <h2 id="hx-chap-h" className="hx-eyebrow">{t('chapters')}</h2>
+              <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {UCK_SECTIONS.map((s, i) => {
+                  const n = entriesOf(content, 'uck', s.id).length;
+                  const isWide = i === 0 || i === UCK_SECTIONS.length - 1;
+                  return (
+                    <li key={s.id} className={isWide ? 'lg:col-span-2' : ''}>
+                      <Link to={sectionPath('uck', s.id)} className="hx-plate group flex h-full gap-4 p-5">
+                        <span className="hx-plate-numeral text-5xl sm:text-6xl" aria-hidden="true">{s.numeral}</span>
+                        <div className="min-w-0 space-y-1.5">
+                          <h3 className="hx-serif text-lg font-black leading-snug" style={{ color: 'var(--hx-ink)' }}>{s.title[lang]}</h3>
+                          <p className="hx-ink-2 text-sm leading-relaxed">{s.lead[lang]}</p>
+                          <p className="hx-brass text-xs font-black">{n} {n === 1 ? t('entry') : t('entries')}</p>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
 
-            {section?.id === 'sexual-violence' && (
-              <aside className="hx-card flex items-start gap-3 p-5" aria-label={lang === 'sq' ? 'Mbështetje' : 'Support'}>
-                <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0 hx-brass" aria-hidden="true" />
-                <p className="hx-ink-2 text-sm leading-relaxed"><strong style={{ color: 'var(--hx-ink)' }}>{t('emergency')}</strong></p>
-              </aside>
-            )}
+            <div>
+              <Link to={sectionPath('uck', 'timeline')} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-5 text-sm font-black" style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}>
+                {t('timeline')} 1998–1999<ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          /* ── Chapter dossier view: sticky 260px left rail + reading column ── */
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-8">
+            <nav aria-label={t('chapters')} className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+              <ol className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 lg:mx-0 lg:block lg:space-y-1 lg:overflow-visible lg:px-0 lg:pb-0">
+                {UCK_SECTIONS.map((s) => {
+                  const active = s.id === section.id;
+                  return (
+                    <li key={s.id} className="shrink-0 lg:shrink">
+                      <Link to={sectionPath('uck', s.id)} aria-current={active ? 'page' : undefined}
+                        className="flex min-h-11 items-center gap-3 rounded-xl border px-3 py-2 text-sm transition hx-rule"
+                        style={active ? { background: 'var(--hx-ink)', color: 'var(--hx-paper)', borderColor: 'var(--hx-ink)' } : { color: 'var(--hx-ink-2)', background: 'var(--hx-card)' }}>
+                        <span className="hx-serif w-6 shrink-0 text-base font-black" style={{ color: active ? 'var(--hx-brass-2)' : 'var(--hx-brass)' }}>{s.numeral}</span>
+                        <span className="font-bold leading-tight">{s.title[lang]}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </nav>
 
-            {section && (
+            <div className="min-w-0 space-y-6 sm:space-y-8">
+              {gate
+                ? <SensitiveGate id={`chapter-${section.id}`} kind={gate} lang={lang} onLeave={() => navigate('/historia-e-uck')}>{body}</SensitiveGate>
+                : body}
+
+              {section.id === 'sexual-violence' && (
+                <aside className="hx-card flex items-start gap-3 p-5" aria-label={lang === 'sq' ? 'Mbështetje' : 'Support'}>
+                  <LifeBuoy className="mt-0.5 h-5 w-5 shrink-0 hx-brass" aria-hidden="true" />
+                  <p className="hx-ink-2 text-sm leading-relaxed"><strong style={{ color: 'var(--hx-ink)' }}>{t('emergency')}</strong></p>
+                </aside>
+              )}
+
               <nav className="grid gap-3 border-t pt-6 hx-rule sm:grid-cols-2" aria-label={t('chapters')}>
                 {prev ? (
                   <Link to={sectionPath('uck', prev.id)} className="hx-card group flex items-center gap-3 p-4">
@@ -235,9 +292,9 @@ export default function UckArchivePage() {
                   </Link>
                 )}
               </nav>
-            )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <MusicDock lang={lang} />
     </div>

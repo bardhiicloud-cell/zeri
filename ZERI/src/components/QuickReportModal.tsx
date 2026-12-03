@@ -1,5 +1,5 @@
 import { dt } from '@/src/lib/dt';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Plus, Camera, MapPin, Loader2, Send, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -11,7 +11,7 @@ import { saveGuestReportHistory } from '../lib/session';
 import { isSpecificScope } from '../lib/municipalityScope';
 import { useNavigate } from 'react-router-dom';
 import { getReportTopicValueLabel, REPORT_TOPICS } from '../lib/reportTopics';
-import { scanMediaWithGemini } from '../lib/aiMediaScanner';
+import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
 
 interface QuickReportModalProps {
   isOpen: boolean;
@@ -30,6 +30,14 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isScanningMedia, setIsScanningMedia] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [website, setWebsite] = useState('');
+  const formLoadedAtRef = useRef<number>(Date.now());
+
+  useEffect(() => {
+    if (isOpen) {
+      formLoadedAtRef.current = Date.now();
+    }
+  }, [isOpen]);
   
   if (!isOpen) return null;
 
@@ -43,6 +51,7 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
         file,
         mediaType: 'image',
         captureSource: 'gallery',
+        flow: 'report',
         context: {
           municipality,
           title,
@@ -79,17 +88,25 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
 
     setIsSubmitting(true);
     try {
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'report',
+        title: title.trim(),
+        body: description.trim(),
+        municipality,
+        extraFields: { category, topicCategory },
+      });
+      if (!aiCheck.approved) {
+        toast.error(aiCheck.reasonSq || 'Raportimi u refuzua nga kontrolli AI kundër spam-it.', { duration: 7000 });
+        return;
+      }
+
       let imageUrl = '';
       if (imageFile) {
         imageUrl = await uploadFileToStorage(imageFile, 'reports', { scope: 'quick' });
       }
 
       /*
-       * Goes through the server like the full report form. This used to write
-       * straight to Firestore with `status: 'Approved'`, which published the
-       * report with no review at all; the rules (rightly) refuse that, so the
-       * button only ever ended in an error. It also auto-created a public reel
-       * from the unreviewed text, which was the same bypass by another route.
+       * Goes through the server like the full report form.
        */
       const response = await fetchWithTimeout('/api/v1/reports', {
         method: 'POST',
@@ -104,6 +121,8 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
           media: imageUrl ? [{ type: 'image', url: imageUrl }] : [],
           isAnonymous: false,
           authorName: currentUser.name,
+          website,
+          formLoadedAt: formLoadedAtRef.current,
         }),
       }, 35000);
       // Success means a stored report with a Track ID, nothing less: a static host
@@ -170,6 +189,19 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
           </div>
           
           <form onSubmit={handleSubmit} className="p-6 overflow-y-auto max-h-[70vh]">
+            {/* Hidden Anti-Spam Honeypot */}
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="qr-website">Website</label>
+              <input
+                id="qr-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={website}
+                onChange={(e) => setWebsite(e.target.value)}
+              />
+            </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">{dt(`Titulli`)}</label>

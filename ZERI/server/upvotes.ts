@@ -8,12 +8,24 @@
  * pattern as poll votes: a `reports/{id}/upvotes/{uid}` document created in the
  * same transaction is the one-per-account guarantee.
  */
+import type { RequestHandler } from 'express';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
+import { isRestricted } from './accountRestrictions';
+import { createIpRateLimiter } from './security';
+
+export const upvoteRateLimiter: RequestHandler = createIpRateLimiter({
+  windowMs: 10 * 60_000,
+  max: 30,
+  floodFactor: 2,
+  banMs: 20 * 60_000,
+  message: 'Shumë mbështetje në kohë të shkurtër. Provoni përsëri pas pak minutash.',
+  code: 'UPVOTE_RATE_LIMIT',
+});
 
 export class UpvoteError extends Error {
   constructor(
     message: string,
-    public readonly statusCode: 400 | 404 | 409
+    public readonly statusCode: 400 | 403 | 404 | 409
   ) {
     super(message);
     this.name = 'UpvoteError';
@@ -29,13 +41,22 @@ export async function castUpvote(firestore: Firestore, reportId: string, uid: st
 
   const reportRef = firestore.collection('reports').doc(reportId);
   const upvoteRef = reportRef.collection('upvotes').doc(uid);
+  const userRef = firestore.collection('users').doc(uid);
 
   try {
     return await firestore.runTransaction(async (transaction) => {
-      const [reportSnapshot, upvoteSnapshot] = await Promise.all([
+      const [reportSnapshot, upvoteSnapshot, userSnapshot] = await Promise.all([
         transaction.get(reportRef),
         transaction.get(upvoteRef),
+        transaction.get(userRef),
       ]);
+
+      if (userSnapshot.exists) {
+        const userData = userSnapshot.data() as Record<string, unknown> | undefined;
+        if (userData?.isBanned === true || isRestricted(userData)) {
+          throw new UpvoteError('Llogaria juaj është e kufizuar dhe nuk mund të mbështesë raporte.', 403);
+        }
+      }
 
       if (!reportSnapshot.exists) throw new UpvoteError('Raporti nuk u gjet.', 404);
       if (upvoteSnapshot.exists) throw new UpvoteError('E keni mbështetur tashmë këtë raport.', 409);

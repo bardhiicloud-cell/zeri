@@ -4,6 +4,7 @@ import { Suspense, lazy, useState, useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
 import { useLanguage } from '../../lib/LanguageContext';
+import { stripLocalePrefix } from '../../lib/adSections';
 import { NetworkStatus } from './NetworkStatus';
 import { NearbyAlerts } from './NearbyAlerts';
 import { AppFooter } from '../AppFooter.tsx';
@@ -57,11 +58,12 @@ function PageLoading() {
 export function AppLayout({ children }: { children?: ReactNode } = {}) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isForumPage = pathname === '/forum';
-  const isNewsPage = pathname === '/lajme' || pathname === '/lajmet';
+  const normalizedPath = stripLocalePrefix(pathname);
+  const isForumPage = normalizedPath === '/forum';
+  const isNewsPage = normalizedPath === '/lajme' || normalizedPath === '/lajmet';
   // The house ad slot belongs on browsing pages only, never above the home hero (it has its own slot below the content). Task pages (report, track, map, legal, contact, polls,
   // statistics, which carry their own inline slot) stay free of it so a citizen's first screen is the task.
-  const showTopAd = ['/komunat', '/projektet', '/sherbimet'].includes(pathname);
+  const showTopAd = ['/komunat', '/projektet', '/sherbimet'].includes(normalizedPath);
   const { language } = useLanguage();
   const currentUser = useStore((state) => state.currentUser);
 
@@ -174,23 +176,6 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
         : isNewsPage
           ? "grid min-h-screen w-full grid-cols-1"
           : "grid w-full grid-cols-1 app-shell-desktop"}>
-
-      {/*
-        The top bar exists on desktop only. On mobile the brand, the search and
-        the section links are unreachable from it, so it is hidden below `md`
-        rather than shown as a cramped, half-functional row.
-
-        `TopNavbar` renders its own `sticky top-0` header, and sticky is
-        constrained by its containing block: it can only travel inside the element
-        it lives in. This wrapper therefore spans the whole of row 1
-        (`md:col-span-2`) and stretches to that row's full height; the shell's
-        `padding-top` is what gives the bar its fixed offset.
-      */}
-      {!isForumPage && !isNewsPage && (
-        <div className="app-shell-header col-span-1 hidden md:col-span-2 md:row-start-1 md:block">
-          <TopNavbar onOpenMobileMenu={() => goTo('/')} />
-        </div>
-      )}
 
       {!isForumPage && !isNewsPage && <AppSidebar onNavigate={() => navigate(pathname)} />}
 

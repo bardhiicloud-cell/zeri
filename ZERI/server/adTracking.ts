@@ -1,26 +1,22 @@
 /**
- * Click tracking for sponsored posts.
+ * Click and impression tracking for sponsored posts and banner ads.
  *
- * A sponsored post's button points at `/api/v1/ads/r/:postId`. This route reads
- * the destination from the stored post (never from the request), counts the
- * click, and redirects. Counting is honest:
+ * 1. Sponsored forum posts (`GET /api/v1/ads/r/:postId`):
+ *    Reads the destination from the stored post (never from the request), counts one
+ *    click per visitor per day (`forumPosts/{id}/adClickers`), ignores crawlers, and
+ *    redirects only to safe `https` destinations.
  *
- *   • one click per visitor per day (a hashed visitor key + day is a document
- *     in `forumPosts/{id}/adClickers`; creating it is the guarantee);
- *   • obvious crawlers and link-preview bots are redirected but not counted;
- *   • only `https` destinations without embedded credentials are ever served.
- *
- * Only the server writes `adClicks` (the Firestore rules refuse it from the
- * browser). Impressions are the post's `viewCount`, which is already counted
- * once per signed-in account.
- *
- * The visitor key is a one-way hash of IP + user agent + day, stored only as a
- * dedup marker; it is not used to identify anyone and is not shown anywhere.
+ * 2. Banner ads (`POST /api/v1/ads/:adId/view` and `POST /api/v1/ads/:adId/click`):
+ *    Public, bot-filtered, IP+UA+day SHA-256 deduplicated (bounded in-memory + Firestore
+ *    marker) so visitor impressions & clicks increment `ads/{adId}.views` and
+ *    `ads/{adId}.clicks` via Firebase Admin SDK without hitting client Firestore
+ *    PERMISSION_DENIED. Always returns `204` cleanly even when `adId` does not exist.
  */
 import { createHash } from 'node:crypto';
-import type { Express, Request, Response } from 'express';
+import type { Express, Request, RequestHandler, Response } from 'express';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { adStatus } from '../src/lib/adCampaign';
+import { createIpRateLimiter, getClientIp } from './security';
 
 const BOT = /bot|crawl|spider|slurp|preview|facebookexternalhit|embedly|whatsapp|telegram|curl|wget|python-requests|headless/i;
 
@@ -60,7 +56,7 @@ export async function recordAdClick(
     // An ended, not yet started or capped campaign serves nothing (src/lib/adCampaign.ts).
     if (adStatus(data, now) !== 'live') return { url: null, counted: false };
     const url = safeHttpsUrl(data.adLink);
-    if (!url) return { url: null, counted: false };
+    if (!url) return { url, counted: false };
     if (!input.countable) return { url, counted: false };
 
     const markerRef = ref.collection('adClickers').doc(`${dayStamp(now)}_${input.key}`);
@@ -72,14 +68,92 @@ export async function recordAdClick(
   });
 }
 
-export function registerAdRoutes(app: Express, deps: { db: () => Firestore }): void {
+/* -------------------------------------------------------------------------- */
+/* Banner Ad Impressions & Clicks (`ads/{adId}`)                              */
+/* -------------------------------------------------------------------------- */
+
+const MAX_BANNER_DEDUP_ENTRIES = 20_000;
+const bannerEventSeen = new Map<string, number>(); // key -> expiresAtMs
+
+function markBannerEventSeen(key: string, nowMs: number): void {
+  while (bannerEventSeen.size >= MAX_BANNER_DEDUP_ENTRIES) {
+    const oldest = bannerEventSeen.keys().next().value;
+    if (oldest === undefined) break;
+    bannerEventSeen.delete(oldest);
+  }
+  bannerEventSeen.set(key, nowMs + 24 * 60 * 60_000);
+}
+
+export function clearBannerAdDedupStore(): void {
+  bannerEventSeen.clear();
+}
+
+export async function recordBannerAdEvent(
+  fs: Firestore,
+  adId: string,
+  kind: 'view' | 'click',
+  input: { key: string; countable: boolean },
+  now: number = Date.now(),
+): Promise<{ counted: boolean }> {
+  if (!adId || adId.includes('/') || adId.length > 128) return { counted: false };
+  if (!input.countable) return { counted: false };
+
+  const day = dayStamp(now);
+  const memKey = `${kind}|${adId}|${day}|${input.key}`;
+  const seenUntil = bannerEventSeen.get(memKey);
+  if (seenUntil !== undefined) {
+    if (seenUntil > now) return { counted: false };
+    bannerEventSeen.delete(memKey);
+  }
+
+  const adRef = fs.collection('ads').doc(adId);
+  const markerRef = adRef.collection('eventDedup').doc(`${kind}_${day}_${input.key}`);
+
+  try {
+    const counted = await fs.runTransaction(async (tx) => {
+      const [adSnap, markerSnap] = await Promise.all([tx.get(adRef), tx.get(markerRef)]);
+      if (!adSnap.exists) return false;
+      if (markerSnap.exists) return false;
+
+      const field = kind === 'view' ? 'views' : 'clicks';
+      tx.create(markerRef, { kind, at: FieldValue.serverTimestamp() });
+      tx.update(adRef, { [field]: FieldValue.increment(1) });
+      return true;
+    });
+    markBannerEventSeen(memKey, now);
+    return { counted };
+  } catch (error: unknown) {
+    const code = (error as { code?: unknown })?.code;
+    if (code === 6 || code === 'already-exists' || /ALREADY_EXISTS/i.test(String((error as Error)?.message))) {
+      markBannerEventSeen(memKey, now);
+      return { counted: false };
+    }
+    throw error;
+  }
+}
+
+export interface AdRouteDeps {
+  db: () => Firestore;
+  trackingLimiter?: RequestHandler;
+}
+
+export function registerAdRoutes(app: Express, deps: AdRouteDeps): void {
+  const trackingLimiter = deps.trackingLimiter ?? createIpRateLimiter({
+    windowMs: 60_000,
+    max: 120,
+    floodFactor: 3,
+    banMs: 5 * 60_000,
+    message: 'Shumë kërkesa për gjurmimin e reklamave.',
+    code: 'AD_TRACK_RATE_LIMIT',
+  });
+
   app.get('/api/v1/ads/r/:postId', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Referrer-Policy', 'no-referrer');
     try {
       const ua = String(req.headers['user-agent'] ?? '');
       const result = await recordAdClick(deps.db(), req.params.postId, {
-        key: visitorKey(String(req.ip ?? ''), ua, Date.now()),
+        key: visitorKey(getClientIp(req), ua, Date.now()),
         countable: !isLikelyBot(ua),
       });
       if (!result.url) return res.status(404).type('text/plain').send('Reklama nuk është më e disponueshme.');
@@ -89,4 +163,25 @@ export function registerAdRoutes(app: Express, deps: { db: () => Firestore }): v
       return res.status(500).type('text/plain').send('Lidhja nuk u hap. Provoni përsëri.');
     }
   });
+
+  const handleBannerEvent = (kind: 'view' | 'click'): RequestHandler => async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const adId = String(req.params.adId ?? '').trim();
+    if (!adId || adId.includes('/') || adId.length > 128) {
+      return res.status(204).end();
+    }
+    try {
+      const ua = String(req.headers['user-agent'] ?? '');
+      await recordBannerAdEvent(deps.db(), adId, kind, {
+        key: visitorKey(getClientIp(req), ua, Date.now()),
+        countable: !isLikelyBot(ua),
+      });
+    } catch (error) {
+      console.warn(`[ADS] banner ${kind} failed:`, (error as Error)?.message);
+    }
+    return res.status(204).end();
+  };
+
+  app.post('/api/v1/ads/:adId/view', trackingLimiter, handleBannerEvent('view'));
+  app.post('/api/v1/ads/:adId/click', trackingLimiter, handleBannerEvent('click'));
 }

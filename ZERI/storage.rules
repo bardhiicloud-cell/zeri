@@ -115,6 +115,9 @@ service firebase.storage {
       allow read: if request.auth != null
               && (request.auth.uid == uid ||
                 request.auth.token.admin == true ||
+                request.auth.token.superadmin == true ||
+                request.auth.token.approver == true ||
+                request.auth.token.perm_health == true ||
                 request.auth.token.role in ['admin', 'superadmin', 'approver']);
       allow create, update: if isOwner(uid)
                             && request.resource.size < 10 * 1024 * 1024  // 10 MB max

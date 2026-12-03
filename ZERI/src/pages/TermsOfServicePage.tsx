@@ -23,7 +23,7 @@ const CLAUSES: Clause[] = [
     n: '1',
     title: 'Pranimi i kushteve dhe zbatueshmëria',
     body: [
-      'Këto Kushte të Përdorimit ("Kushtet") rregullojnë qasimin në Platformën Zëri Qytetarëve ("Platforma"), të përfshira faqja e internetit, aplikacionet mobile, harta e raporteve, regjistri qytetar, forumi publik, sondazhet dhe çdo shërbim tjetër i lidhur ("Shërbimet").',
+      'Këto Kushte të Përdorimit ("Kushtet") rregullojnë qasimin në Platformën Zëri Qytetarëve ("Platforma"), të përfshira faqja e internetit, aplikacionet mobile, harta e raporteve, regjistri qytetar, sondazhet dhe çdo shërbim tjetër i lidhur ("Shërbimet").',
       'Përdorimi i Shërbimeve nga ana juaj përbën pranim të plotë të këtyre Kushteve. Nëse nuk pajtoheni, duhet të mos i përdorni Shërbimet. Përdorimi i vazhdueshëm pasi të njoftoheni për një ndryshim material do të konsiderohet si pranim i ri.',
       'Kushtet zbatohen ndaj çdo përdorues, pavarësisht nëse identifikoheni apo jo. Kur postoni në mënyrë anonime, Platforma nuk e di identitetin tuaj, por obligimet tuaja ligjore ndikohen njësoj.',
     ],
@@ -38,7 +38,7 @@ const CLAUSES: Clause[] = [
     ],
     note: {
       tone: 'warn',
-      text: 'Për çdo situatë me rrezik për jetën, thirrni menjëherë 112 ose 129. Platforma nuk ofron ndihmë të menjëhershme dhe nuk zëvendëson ekipet e shpëtimit.',
+      text: 'Për çdo situatë me rrezik për jetën, thirrni menjëherë 192 (Policia e Kosovës), 193 (Zjarrfikësit), 194 (Urgjenca) dhe 112. Platforma nuk ofron ndihmë të menjëhershme dhe nuk zëvendëson ekipet e shpëtimit.',
     },
   },
   {
@@ -77,7 +77,7 @@ const CLAUSES: Clause[] = [
     body: [
       'Përpunimi i të dhënave tuaja personale rregullohet në shkallë të veçantë nga Politika e Privatësisë, e cila përbën pjesë integrale të këtyre Kushteve. Ju lutemi lexojeni atë para se të vazhdoni.',
       'Bazat ligjore të përpunimit janë: pëlqimi juaj për Cookies analitike, marketingu dhe gjurmimin e lokacionit; interesi publik për trajtimin e raporteve të qytetarëve; dhe interesi legjitim për masat e sigurisë dhe parandalimin e abuzimit.',
-      'Ju keni të drejtë të informimit, të korrigjimit, të fshirjes, të kufizimit të përpunimit, të kundërshtimit dhe të portabilitetit. Të drejtat ushtrohen duke kontaktuar privatisi@zeriqytetare.republiks.',
+      'Ju keni të drejtë të informimit, të korrigjimit, të fshirjes, të kufizimit të përpunimit, të kundërshtimit dhe të portabilitetit. Të drejtat ushtrohen duke kontaktuar privatesia@zeriqytetarve.com.',
       'Mund ta ndryshoni çdo herë vendimin tuaj për Cookies dhe gjurmim në panelin e privatësisë, pa asnjë penalizim. Nëse nuk pajtoheni, Platforma vazhdon të funksionojë, por funksionet e bazuara në pëlqim nuk do të aktivizohen.',
     ],
     note: {
@@ -135,7 +135,7 @@ const CLAUSES: Clause[] = [
     n: '12',
     title: 'Kontakti dhe zgjidhja e mosmarrëveshjeve',
     body: [
-      'Për pyetje, ankesë ose kërkesë në lidhje me këto Kushte: privatisi@zeriqytetare.republiks. Për raportim të abuzimit: abuzim@zeriqytetare.republiks.',
+      'Për pyetje, ankesë ose kërkesë në lidhje me këto Kushte: privatesia@zeriqytetarve.com. Për raportim të abuzimit: abuzim@zeriqytetarve.com.',
       'Shpresojmë ta zgjidhim çdo ankesë me bisedë. Nëse nuk arrijmë marrëveshje, ke të drejtë t\'i drejtohesh Agjencisë për Informim dhe Privatësi, ose të parashtrosh çështje te gjykata kompetente e Kosovës.',
       'Këto Kushte rregullohen sipas ligjit të Republikës së Kosovës, duke pasur parasysh dispozitat e detyrueshme mbi konsumin.',
     ],

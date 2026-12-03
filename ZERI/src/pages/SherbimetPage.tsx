@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
   FileText, Search, ExternalLink, CheckCircle2, HelpCircle, Shield, ArrowRight, Phone, Building, Lightbulb, Star, Send
@@ -7,6 +7,8 @@ import { cn } from '../lib/utils';
 import { AuraPage, AuraHero, AuraStats, AuraSection, AuraNote, AuraEmpty, AuraOrbit } from '../components/aura/Aura';
 import toast from 'react-hot-toast';
 import { postPublic } from '../lib/publicSubmit';
+import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import AdBanner from '../components/AdBanner';
 
 import { dt } from '@/src/lib/dt';
 interface ServiceItem {
@@ -203,6 +205,8 @@ export default function SherbimetPage() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [rating, setRating] = useState(0);
   const [feedback, setFeedback] = useState('');
+  const [website, setWebsite] = useState('');
+  const formLoadedAtRef = useRef<number>(Date.now());
   const [isSendingFeedback, setIsSendingFeedback] = useState(false);
 
   const categories = [
@@ -240,7 +244,23 @@ export default function SherbimetPage() {
 
     setIsSendingFeedback(true);
     try {
-      const result = await postPublic('/api/v1/public/feedback', { rating, feedback, source: 'SherbimetPage' });
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'feedback',
+        body: feedback.trim(),
+        extraFields: { rating, source: 'SherbimetPage' },
+      });
+      if (!aiCheck.approved) {
+        toast.error(aiCheck.reasonSq || 'Sugjerimi u refuzua nga kontrolli AI kundër spam-it.', { duration: 7000 });
+        return;
+      }
+
+      const result = await postPublic('/api/v1/public/feedback', {
+        rating,
+        feedback,
+        source: 'SherbimetPage',
+        website,
+        formLoadedAt: formLoadedAtRef.current,
+      });
       if (!result.ok) {
         toast.error(result.error || 'Sugjerimi nuk u dërgua. Provoni përsëri.');
         return;
@@ -248,6 +268,8 @@ export default function SherbimetPage() {
       toast.success('Faleminderit. Sugjerimi juaj u ruajt.');
       setRating(0);
       setFeedback('');
+      setWebsite('');
+      formLoadedAtRef.current = Date.now();
     } catch (error) {
       console.error('Gabim gjatë dërgimit të sugjerimit:', error);
       toast.error('Sugjerimi nuk u dërgua. Provoni përsëri.');
@@ -379,6 +401,19 @@ export default function SherbimetPage() {
           <p className="au-sub mt-2 text-[13px] leading-relaxed">{dt('Na tregoni çfarë do ta bënte Zërin Qytetarëve më të dobishëm: një shërbim të ri, një mënyrë më të mirë për të ndjekur raportimin ose një ide për komunën tuaj.')}</p>
         </div>
         <form onSubmit={handleFeedbackSubmit} className="space-y-3">
+          {/* Hidden Anti-Spam Honeypot */}
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="sherbimet-website">Website</label>
+            <input
+              id="sherbimet-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </div>
           <div>
             <p className="au-label">{dt('Si e vlerësoni platformën?')}</p>
             <div className="flex items-center" role="radiogroup" aria-label={dt('Vlerësimi nga 1 deri në 5')}>
@@ -403,6 +438,8 @@ export default function SherbimetPage() {
       <p className="au-sub text-center text-[13px]">
         {dt('Keni nevojë për ndihmë?')} <Link to="/ndihma" className="font-semibold text-[var(--au-accent)]">{dt('Qendra e ndihmës')}</Link> · <Link to="/kontakt" className="font-semibold text-[var(--au-accent)]">{dt('Na shkruani')}</Link>
       </p>
+
+      <AdBanner position="banner" className="mt-8 mx-auto" />
     </AuraPage>
   );
 }

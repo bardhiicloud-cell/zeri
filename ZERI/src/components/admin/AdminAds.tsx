@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Megaphone, BarChart2, Plus, Globe, MapPin, Eye, MousePointerClick, X, Search, CheckSquare, Square, ChevronLeft, ChevronRight, Pause, Play, Trash2, Edit3, Phone, MessageCircle, ExternalLink, CheckCircle2, AlertCircle, Ruler, Handshake, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { AD_POSITION_SPECS, AD_MAX_BYTES, AD_ACCEPT, checkAdFile, formatMb, type AdFileCheck, type AdMediaKind } from '../../lib/adSpecs';
+import { AD_SECTIONS, getAdSectionLabel } from '../../lib/adSections';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { takeDecision } from '../../lib/decisionsApi';
@@ -104,9 +105,6 @@ export default function AdminAds() {
   const updateAdStatus = useStore(state => state.updateAdStatus);
   const systemSettings = useStore(state => state.systemSettings);
   const updateSystemSettings = useStore(state => state.updateSystemSettings);
-  const currentUser = useStore(state => state.currentUser);
-
-  const isReklamaAdmin = currentUser?.role === 'adsadmin' || currentUser?.role === 'admin';
 
   // Search & Municipality Targeting Filters
   const [searchQuery, setSearchQuery] = useState('');
@@ -300,19 +298,18 @@ export default function AdminAds() {
   // Filtered Ads with Municipality Granularity
   const filteredAds = useMemo(() => {
     let result = ads;
-    
-    if (isReklamaAdmin) {
-      result = result.filter(ad => ad.section !== 'news');
-    }
 
     // Filter by Municipality
     if (selectedMunicipalityFilter !== 'all') {
       result = result.filter(ad => ad.target === selectedMunicipalityFilter);
     }
 
-    // Filter by Section
+    // Filter by Section (legacy `news` campaigns align under `lajme`)
     if (selectedSectionFilter !== 'all') {
-      result = result.filter(ad => ad.section === selectedSectionFilter);
+      result = result.filter(ad =>
+        ad.section === selectedSectionFilter ||
+        (selectedSectionFilter === 'lajme' && ad.section === 'news')
+      );
     }
 
     // Filter by Status
@@ -327,12 +324,13 @@ export default function AdminAds() {
         ad.title.toLowerCase().includes(q) || 
         ad.target.toLowerCase().includes(q) || 
         ad.position.toLowerCase().includes(q) ||
-        (ad.section && ad.section.toLowerCase().includes(q))
+        (ad.section && ad.section.toLowerCase().includes(q)) ||
+        getAdSectionLabel(ad.section).toLowerCase().includes(q)
       );
     }
 
     return result;
-  }, [ads, selectedMunicipalityFilter, selectedSectionFilter, selectedStatusFilter, searchQuery, isReklamaAdmin]);
+  }, [ads, selectedMunicipalityFilter, selectedSectionFilter, selectedStatusFilter, searchQuery]);
 
   // Pagination Logic
   const totalPages = Math.ceil(filteredAds.length / itemsPerPage);
@@ -553,24 +551,9 @@ export default function AdminAds() {
                  onChange={e => { setSelectedSectionFilter(e.target.value); setCurrentPage(1); }}
                  className="px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-300 outline-none"
                >
-                 <option value="all">{dt(`Të gjitha Seksionet`)}</option>
-                 <option value="ballina">{dt(`Ballina`)}</option>
-                 <option value="raporto">{dt(`Raporto`)}</option>
-                 <option value="raportimet">{dt(`Raportimet`)}</option>
-                 <option value="harta">{dt(`Harta`)}</option>
-                 <option value="sondazhet">{dt(`Sondazhet`)}</option>
-                 <option value="numrat">{dt(`Numrat Kontaktues`)}</option>
-                 <option value="donacione">{dt(`Donacionet`)}</option>
-                 <option value="forum">{dt(`Debati Publik`)}</option>
-                 <option value="idea">{dt(`Banka e Ideve`)}</option>
-                 <option value="lajme">{dt(`Lajmet`)}</option>
-                 <option value="shendetesia">{dt(`Regjistri Shëndetësor`)}</option>
-                 <option value="statistikat">{dt(`Statistikat`)}</option>
-                 <option value="komunat">{dt(`Komunat`)}</option>
-                 <option value="sherbimet">{dt(`Shërbimet`)}</option>
-                 <option value="ndihma">{dt(`Qendra e Ndihmës`)}</option>
-                 <option value="rreth-projektit">{dt(`Rreth Projektit`)}</option>
-                 <option value="kontakt">{dt(`Kontakt`)}</option>
+                 {AD_SECTIONS.map(sec => (
+                   <option key={sec.value} value={sec.value}>{dt(sec.label)}</option>
+                 ))}
                </select>
 
                <select
@@ -707,7 +690,7 @@ export default function AdminAds() {
                                 {getAdPositionLabel(ad.position)}
                               </span>
                               <span className="text-[11px] text-slate-400 font-medium">
-                                Rubrika: {ad.section || 'global'}
+                                {dt(getAdSectionLabel(ad.section))}
                               </span>
                             </div>
                           </td>
@@ -915,24 +898,9 @@ export default function AdminAds() {
                   onChange={e => setFormData({ ...formData, section: e.target.value })}
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
                 >
-                  <option value="all">{dt(`🌐 Në të gjithë Website (Global)`)}</option>
-                  <option value="ballina">{dt(`Ballina (Kreu Kryesor)`)}</option>
-                  <option value="raporto">{dt(`Faqja e Raportimit`)}</option>
-                  <option value="raportimet">{dt(`Regjistri i Raportimeve`)}</option>
-                  <option value="harta">{dt(`Harta e Qytetit`)}</option>
-                  <option value="sondazhet">{dt(`Sondazhet Qytetare`)}</option>
-                  <option value="numrat">{dt(`Numrat Kontaktues & Urgjenca`)}</option>
-                  <option value="donacione">{dt(`Fushata e Donacioneve`)}</option>
-                  <option value="shendetesia">{dt(`Regjistri Shëndetësor`)}</option>
-                  <option value="lajme">{dt(`Lajmet & Njoftimet`)}</option>
-                  <option value="forum">{dt(`Debati Publik`)}</option>
-                  <option value="idea">{dt(`Banka e Ideve`)}</option>
-                  <option value="statistikat">{dt(`Statistikat & Analiza`)}</option>
-                  <option value="komunat">{dt(`Komunat e Kosovës`)}</option>
-                  <option value="sherbimet">{dt(`Shërbimet Publike`)}</option>
-                  <option value="ndihma">{dt(`Qendra e Ndihmës`)}</option>
-                  <option value="rreth-projektit">{dt(`Rreth Projektit`)}</option>
-                  <option value="kontakt">{dt(`Kontakt`)}</option>
+                  {AD_SECTIONS.map(sec => (
+                    <option key={sec.value} value={sec.value}>{dt(sec.label)}</option>
+                  ))}
                 </select>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                   {dt('Fushata shfaqet vetëm në rubrikën e zgjedhur. Zgjidhni Global për ta vendosur në të gjitha rubrikat ku ka hapësirë përkatëse.')}
@@ -1159,7 +1127,7 @@ export default function AdminAds() {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
                     {dt(`Targetimi Komunal`)}
@@ -1178,24 +1146,45 @@ export default function AdminAds() {
 
                 <div>
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                    {dt(`Pozicioni`)}
+                    {dt(`Faqja`)}
                   </label>
                   <select
-                    value={editingAd.position}
-                    onChange={e => setEditingAd({ ...editingAd, position: e.target.value as any })}
+                    value={editingAd.section === 'news' ? 'lajme' : (editingAd.section || 'all')}
+                    onChange={e => setEditingAd({ ...editingAd, section: e.target.value })}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                   >
-                    <option value="top">{getAdPositionLabel('top')}</option>
-                    <option value="article">{getAdPositionLabel('article')}</option>
-                    <option value="inline">{getAdPositionLabel('inline')}</option>
-                    <option value="feed">{getAdPositionLabel('feed')}</option>
-                    <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
-                    <option value="banner">{getAdPositionLabel('banner')}</option>
-                    {editingAd.position === 'bottom' && <option value="bottom">{dt('Pozicion i vjetër, shfaqet si kartë strategjike')}</option>}
-                    {editingAd.position === 'floating' && <option value="floating">{dt('Fushatë e vjetër, shfaqet në kolonën anësore')}</option>}
+                    {AD_SECTIONS.map(sec => (
+                      <option key={sec.value} value={sec.value}>{dt(sec.label)}</option>
+                    ))}
+                    {editingAd.section &&
+                      editingAd.section !== 'news' &&
+                      editingAd.section !== 'global' &&
+                      !AD_SECTIONS.some(sec => sec.value === editingAd.section) && (
+                        <option value={editingAd.section}>{editingAd.section}</option>
+                      )}
                   </select>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{dt(AD_POSITION_HELP[editingAd.position] || 'Ky pozicion i vjetër do të shfaqet në hapësirën anësore të faqes.')}</p>
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                  {dt(`Pozicioni`)}
+                </label>
+                <select
+                  value={editingAd.position}
+                  onChange={e => setEditingAd({ ...editingAd, position: e.target.value as any })}
+                  className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="top">{getAdPositionLabel('top')}</option>
+                  <option value="article">{getAdPositionLabel('article')}</option>
+                  <option value="inline">{getAdPositionLabel('inline')}</option>
+                  <option value="feed">{getAdPositionLabel('feed')}</option>
+                  <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
+                  <option value="banner">{getAdPositionLabel('banner')}</option>
+                  {editingAd.position === 'bottom' && <option value="bottom">{dt('Pozicion i vjetër, shfaqet si kartë strategjike')}</option>}
+                  {editingAd.position === 'floating' && <option value="floating">{dt('Fushatë e vjetër, shfaqet në kolonën anësore')}</option>}
+                </select>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{dt(AD_POSITION_HELP[editingAd.position] || 'Ky pozicion i vjetër do të shfaqet në hapësirën anësore të faqes.')}</p>
               </div>
 
               {editingAd.mediaType !== 'html' && (

@@ -3,6 +3,15 @@ Allow: /
 
 # Private/admin surfaces must never be crawled
 Disallow: /admin
+Disallow: /agent
+Disallow: /menagjer
+Disallow: /monitorim
+Disallow: /komuna
+Disallow: /komuna-panel
+Disallow: /moderim
+Disallow: /debatwp
+Disallow: /debatiwp
+Disallow: /approvals
 Allow: /api/v1/public/
 Disallow: /api/
 Disallow: /login

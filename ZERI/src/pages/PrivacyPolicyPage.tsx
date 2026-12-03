@@ -80,19 +80,13 @@ export default function PrivacyPolicyPage() {
                 </p>
               </div>
               <div>
-                <h3 className="text-sm font-black text-(--color-brand-primary)">d) {dt('Mediat në Reels')}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  {dt('Videot, fotografitë, audiosit dhe tekstet që ngarkoni janë pjesë e përmbajtjes publike të forumit. Ato shfaqen me emrin ose anonimisht sipas zgjedhjes suaj dhe mund të fshihen nga një moderator kur shkaktojnë dhunim të rregullave të platformës ose të ligjit.')}
-                </p>
-              </div>
-              <div>
-                <h3 className="text-sm font-black text-(--color-brand-primary)">e) {dt('Të dhënat teknike')}</h3>
+                <h3 className="text-sm font-black text-(--color-brand-primary)">d) {dt('Të dhënat teknike')}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                   {dt('Adresa IP (e maskuar nëse lejohet analitika), tipi i shfletuesit dhe pajisja, dhe regjistri i aktivitetit. Këto përdoren vetëm për sigurinë, zbërthjen e gabimeve dhe matjen e përdorimit.')}
                 </p>
               </div>
               <div>
-                <h3 className="text-sm font-black text-(--color-brand-primary)">f) {dt('Të dhënat shëndetësore')}</h3>
+                <h3 className="text-sm font-black text-(--color-brand-primary)">e) {dt('Të dhënat shëndetësore')}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                   {dt('Regjistri shëndetësor është i veçantë. Të dhënat shëndetësore janë kategori e veçantë e të dhënave dhe përpunohen vetëm me pëlqim të veçantë, të shprehur, të qartë dhe të lirë. Regjistri është i mbyllur për qytetarët e tjerë dhe i dukshëm vetëm për administratorët e autorizuar të sistemit shëndetësor.')}
                 </p>
@@ -184,7 +178,6 @@ export default function PrivacyPolicyPage() {
                   {[
                     [dt('Raportet e qytetarëve'), dt('Deri në 5 vjet pas mbylljes'), dt('Interesi publik dhe transparenca')],
                     [dt('Profili dhe të dhënat e llogarisë'), dt('Deri në 2 vjet pas mbylljes së llogarisë'), dt('Përkujtim i pjesëmarrjes')],
-                    [dt('Mesazhet dhe Reels'), dt('Derisa ekzistojnë, ose 2 vjet pas fshirjes'), dt('Debat publik dhe moderimi')],
                     [dt('Të dhënat shëndetësore'), dt('5 vjet pas largimit të regjistrit'), dt('Kërkesa ligjore dhe shëndetësore')],
                     [dt('Pëlqimet për Cookies'), dt('12 muaj pas vendimit'), dt('Kërkesa e provueshmërisë së pëlqimit')],
                     [dt('Të dhënat analitike'), dt('14 muaj'), dt('Matja anonime e përdorimit')],
@@ -289,7 +282,7 @@ export default function PrivacyPolicyPage() {
               <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">
                 <p className="text-sm font-black text-slate-800 dark:text-white">{dt('Kontrolluesi: Platforma ZERI')}</p>
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{dt('Email:')}{' '}
-                  <a href="mailto:privatisi@zeriqytetare.republiks" className="font-bold text-blue-600 dark:text-blue-400">privatisi@zeriqytetare.republiks</a>
+                  <a href="mailto:privatesia@zeriqytetarve.com" className="font-bold text-blue-600 dark:text-blue-400">privatesia@zeriqytetarve.com</a>
                 </p>
               </div>
               <div className="rounded-2xl border border-slate-200 p-4 dark:border-white/10">

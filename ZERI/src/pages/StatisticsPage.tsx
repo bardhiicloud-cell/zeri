@@ -1142,7 +1142,11 @@ export default function StatisticsPage() {
         </div>
 
         {/* Bottom Ad Banner */}
-        
+        <AdBanner
+          position="banner"
+          municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality}
+          className="mt-8"
+        />
 
       </div>
     </div>

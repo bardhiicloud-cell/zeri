@@ -1,15 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  Building2, Castle, Church, Columns3, Droplets, ExternalLink, Flag, Flame, Gem, House, Landmark, MapPin, Mountain,
-  PawPrint, Sailboat, Scale, Search, HeartHandshake, Quote, Snowflake, Store, TreePine, Trees, Users, Waves, type LucideIcon,
+  ArrowRight, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
+  ExternalLink, HeartHandshake, MapPin, Quote, Scale, Search, X,
 } from 'lucide-react';
 import {
   LEGENDARY_FAMILIES, LIBERATION_POINTS, MARTYRS, PLACES, PLACE_KINDS, ageAtDeath, formatMemorialDate,
-  type Martyr, type PlaceKind, type L,
+  type Martyr, type Place, type PlaceKind, type L,
 } from '../../lib/heritage/memorial';
 import type { HeritageLang } from '../../lib/heritage/types';
 import { PlateArt } from './HeritageArt';
 import { Photo } from './Photo';
+import { FamilyMemorialPlate, HaguePortraitFrame, MartyrMemorialPlate } from './CommemorativePlates';
+import { PHOTO_CREDITS, photoCreditText } from '../../lib/heritage/photoCredits';
 import { CHARGES, SEXUAL_VIOLENCE_COUNTS, STRENGTH_LABEL } from '../../lib/heritage/accountability';
 import { MARTYR_PROFILES } from '../../lib/heritage/martyrProfiles';
 import { JASHARI_FACTS, JASHARI_SOURCE, PREKAZ_BEATS, PREKAZ_SOURCE } from '../../lib/heritage/jashari';
@@ -22,11 +25,11 @@ const initials = (name: string) => name.split(/[\s-]+/).filter(Boolean).slice(0,
 
 export function LiberationSection({ lang }: { lang: HeritageLang }) {
   return (
-    <section aria-labelledby="hx-lib" className="hx-uck-hero hx-grain relative isolate overflow-hidden rounded-[28px]">
+    <section id="hx-lib" aria-labelledby="hx-lib-h" className="hx-uck-hero hx-grain relative isolate scroll-mt-24 overflow-hidden rounded-[28px]">
       <div className="space-y-5 p-5 sm:space-y-6 sm:p-10">
         <header className="max-w-3xl space-y-3">
           <p className="hx-eyebrow" style={{ color: '#ff8a98' }}>{lang === 'sq' ? 'E vërteta e luftës' : 'The truth of the war'}</p>
-          <h2 id="hx-lib" className="hx-serif text-3xl font-black leading-[1.02] text-white sm:text-5xl">
+          <h2 id="hx-lib-h" className="hx-serif text-3xl font-black leading-[1.02] text-white sm:text-5xl">
             {lang === 'sq' ? 'Luftë çlirimtare, jo terrorizëm' : 'A war of liberation, not terrorism'}
           </h2>
           <p className="text-[15px] leading-relaxed text-slate-200">
@@ -59,21 +62,37 @@ export function LiberationSection({ lang }: { lang: HeritageLang }) {
 function MartyrCard({ m, lang }: { m: Martyr; lang: HeritageLang }) {
   const age = ageAtDeath(m.born, m.died);
   const profile = MARTYR_PROFILES[m.id];
+  const photoKey = `dheshmor-${m.id}`;
+  const credit = PHOTO_CREDITS[photoKey];
+  const yearsText = `${year(m.born)}–${year(m.died)}`;
+
   return (
-    <li className="hx-card relative flex gap-3 overflow-hidden p-4 pl-5 sm:gap-4 sm:p-5">
+    <li className="hx-card relative flex gap-3.5 overflow-hidden p-4 pl-5 sm:gap-4 sm:p-5">
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#c8102e] via-[#111] to-[#c8102e]" />
       {profile?.photo ? (
         <figure className="w-24 shrink-0 sm:w-28">
-          <span className="relative block aspect-[4/5] overflow-hidden rounded-xl ring-2 ring-[#c8102e]" style={{ background: 'radial-gradient(circle at 30% 25%, #3a0a12, #0b0b12)' }}>
+          <span className="relative block aspect-[4/5] overflow-hidden rounded-xl ring-1 ring-[#c8102e]/80 shadow-sm" style={{ background: 'radial-gradient(circle at 30% 25%, #3a0a12, #0b0b12)' }}>
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center hx-serif text-2xl font-black text-white/80">{initials(m.name)}</span>
-            <Photo name={`dheshmor-${m.id}`} alt={`${profile.photo.caption[lang]}`} bare className="!absolute inset-0 !bg-transparent" position="top" />
+            <Photo name={photoKey} alt={profile.photo.caption[lang]} bare noCredit className="!absolute inset-0 !bg-transparent" position="top" />
           </span>
-          <figcaption className="hx-ink-3 mt-1.5 text-[10px] font-semibold leading-snug">{profile.photo.caption[lang]}</figcaption>
+          <figcaption className="hx-ink-3 mt-1.5 space-y-0.5 text-[10px] leading-snug">
+            <span className="block font-semibold">{profile.photo.caption[lang]}</span>
+            {credit && (
+              <a href={credit.source} target="_blank" rel="noopener noreferrer" className="block truncate opacity-80 hover:underline">
+                © {credit.author} · {credit.license}
+              </a>
+            )}
+          </figcaption>
         </figure>
       ) : (
-        <span className="relative flex h-14 w-14 shrink-0 sm:h-16 sm:w-16 items-center justify-center overflow-hidden rounded-full ring-2 ring-[#c8102e]" style={{ background: 'radial-gradient(circle at 30% 25%, #3a0a12, #0b0b12)' }}>
-          <span aria-hidden="true" className="hx-serif text-lg font-black text-white/90">{initials(m.name)}</span>
-        </span>
+        <MartyrMemorialPlate
+          name={m.name}
+          years={yearsText}
+          initials={initials(m.name)}
+          role={m.role[lang]}
+          isPreUck={m.era === 'pararendes'}
+          lang={lang}
+        />
       )}
       <div className="min-w-0 flex-1">
         <h3 className="hx-serif text-lg font-black leading-tight" style={{ color: 'var(--hx-ink)' }}>
@@ -111,11 +130,11 @@ export function MartyrsSection({ lang }: { lang: HeritageLang }) {
   }, [era, q]);
 
   return (
-    <section aria-labelledby="hx-martyrs" className="space-y-5">
+    <section id="hx-martyrs" aria-labelledby="hx-martyrs-h" className="scroll-mt-24 space-y-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="max-w-2xl space-y-2">
           <p className="hx-eyebrow">{lang === 'sq' ? 'Lavdi dëshmorëve' : 'Glory to the martyrs'}</p>
-          <h2 id="hx-martyrs" className="hx-serif text-[1.75rem] font-black leading-tight sm:text-4xl" style={{ color: 'var(--hx-ink)' }}>
+          <h2 id="hx-martyrs-h" className="hx-serif text-[1.75rem] font-black leading-tight sm:text-4xl" style={{ color: 'var(--hx-ink)' }}>
             {lang === 'sq' ? 'Dëshmorët e kombit' : 'The nation’s martyrs'}
           </h2>
           <p className="hx-ink-2 text-sm leading-relaxed">
@@ -151,45 +170,76 @@ export function MartyrsSection({ lang }: { lang: HeritageLang }) {
 
 /* ── Familjet legjendare ─────────────────────────────────────────────────── */
 
+const FAMILY_PHOTO_META: Readonly<Record<string, { caption: L; position: string }>> = {
+  jashari: { caption: { sq: 'Kompleksi Memorial, Prekaz', en: 'Memorial Complex, Prekaz' }, position: 'center' },
+  haradinaj: { caption: { sq: 'Shtatorja e Luan Haradinajt, Deçan', en: 'Statue of Luan Haradinaj, Deçan' }, position: 'center' },
+  meha: { caption: { sq: 'Busti i Nebih Mehës', en: 'Bust of Nebih Meha' }, position: 'top' },
+  gervalla: { caption: { sq: 'Shtatorja e Jusuf Gërvallës', en: 'Statue of Jusuf Gërvalla' }, position: 'top' },
+  pajaziti: { caption: { sq: 'Shtatorja e Zahir Pajazitit, Prishtinë', en: 'Statue of Zahir Pajaziti, Pristina' }, position: 'top' },
+  ramadani: { caption: { sq: 'Kompleksi Memorial, Koshare', en: 'Memorial Complex, Koshare' }, position: 'center' },
+};
+
 export function FamiliesSection({ lang }: { lang: HeritageLang }) {
   const byId = useMemo(() => new Map(MARTYRS.map(m => [m.id, m])), []);
   return (
-    <section aria-labelledby="hx-fam" className="space-y-5">
+    <section id="hx-fam" aria-labelledby="hx-fam-h" className="scroll-mt-24 space-y-5">
       <header className="max-w-2xl space-y-2">
         <p className="hx-eyebrow">{lang === 'sq' ? 'Familjet legjendare' : 'Legendary families'}</p>
-        <h2 id="hx-fam" className="hx-serif text-3xl font-black leading-tight sm:text-4xl" style={{ color: 'var(--hx-ink)' }}>
+        <h2 id="hx-fam-h" className="hx-serif text-3xl font-black leading-tight sm:text-4xl" style={{ color: 'var(--hx-ink)' }}>
           {lang === 'sq' ? 'Shtëpi që u bënë histori' : 'Homes that became history'}
         </h2>
       </header>
       <ul className="grid gap-4 md:grid-cols-2">
-        {LEGENDARY_FAMILIES.map((f, i) => (
-          <li key={f.id} className={i === 0 ? 'md:col-span-2' : ''}>
-            <article className="hx-plate flex h-full flex-col sm:flex-row">
-              <div className="relative aspect-[16/10] shrink-0 sm:aspect-auto sm:h-auto sm:w-44">
-                <PlateArt hue={i === 0 ? 0 : 20 + i * 30} seed={200 + i} className="absolute inset-0 h-full w-full" />
-                <span className="absolute inset-0 flex items-center justify-center" aria-hidden="true">
-                  <Users className="h-10 w-10 text-white/80" />
-                </span>
-                <Photo name={`familja-${f.id}`} alt={f.name} bare className="!absolute inset-0" position="top" />
-              </div>
-              <div className="flex flex-1 flex-col gap-2 p-5">
-                <p className="hx-ink-3 flex items-center gap-1 text-xs font-bold"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{f.place}</p>
-                <h3 className="hx-serif text-2xl font-black leading-tight" style={{ color: 'var(--hx-ink)' }}>{f.name}</h3>
-                <p className="hx-ink-2 text-sm leading-relaxed">{f.body[lang]}</p>
-                <ul className="mt-1 flex flex-wrap gap-1.5">
-                  {f.members.map(id => byId.get(id)).filter((m): m is Martyr => Boolean(m)).map(m => (
-                    <li key={m.id} className="rounded-full border hx-rule px-2.5 py-1 text-xs font-bold" style={{ color: 'var(--hx-ink)' }}>
-                      {m.name} <span className="hx-brass">{year(m.born)}–{year(m.died)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <a href={f.source} target="_blank" rel="noreferrer" className="hx-ink-3 mt-auto inline-flex items-center gap-1 pt-2 text-xs font-bold uppercase tracking-wider hover:underline">
-                  {lang === 'sq' ? 'Burimi' : 'Source'}<ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              </div>
-            </article>
-          </li>
-        ))}
+        {LEGENDARY_FAMILIES.map((f, i) => {
+          const photoKey = `familja-${f.id}`;
+          const photoMeta = FAMILY_PHOTO_META[f.id];
+          const credit = PHOTO_CREDITS[photoKey];
+          const isLead = i === 0;
+          return (
+            <li key={f.id} className={isLead ? 'md:col-span-2' : ''}>
+              <article className="hx-plate flex h-full flex-col sm:flex-row">
+                <div className={`relative shrink-0 overflow-hidden aspect-[16/10] sm:aspect-auto sm:h-auto ${isLead ? 'sm:w-72' : 'sm:w-48'}`}>
+                  {photoMeta ? (
+                    <>
+                      <Photo name={photoKey} alt={`${f.name} — ${photoMeta.caption[lang]}`} bare noCredit className="!absolute inset-0" position={photoMeta.position} />
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/35 to-transparent" aria-hidden="true" />
+                      <div className="absolute inset-x-2.5 bottom-2 z-10 space-y-0.5 text-[10px] leading-tight text-white/90">
+                        <p className="truncate font-bold">{photoMeta.caption[lang]}</p>
+                        {credit && (
+                          <a href={credit.source} target="_blank" rel="noopener noreferrer" className="block truncate text-white/75 hover:text-white hover:underline">
+                            © {credit.author} · {credit.license}
+                          </a>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    <FamilyMemorialPlate
+                      familyName={f.name}
+                      municipality={f.place}
+                      memberCount={f.members.length}
+                      lang={lang}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col gap-2 p-5">
+                  <p className="hx-ink-3 flex items-center gap-1 text-xs font-bold"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{f.place}</p>
+                  <h3 className="hx-serif text-2xl font-black leading-tight" style={{ color: 'var(--hx-ink)' }}>{f.name}</h3>
+                  <p className="hx-ink-2 text-sm leading-relaxed">{f.body[lang]}</p>
+                  <ul className="mt-1 flex flex-wrap gap-1.5">
+                    {f.members.map(id => byId.get(id)).filter((m): m is Martyr => Boolean(m)).map(m => (
+                      <li key={m.id} className="rounded-full border hx-rule px-2.5 py-1 text-xs font-bold" style={{ color: 'var(--hx-ink)' }}>
+                        {m.name} <span className="hx-brass">{year(m.born)}–{year(m.died)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <a href={f.source} target="_blank" rel="noreferrer" className="hx-ink-3 mt-auto inline-flex items-center gap-1 pt-2 text-xs font-bold uppercase tracking-wider hover:underline">
+                    {lang === 'sq' ? 'Burimi' : 'Source'}<ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                </div>
+              </article>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -197,13 +247,195 @@ export function FamiliesSection({ lang }: { lang: HeritageLang }) {
 
 /* ── Turizmi ─────────────────────────────────────────────────────────────── */
 
-const PLACE_ICON: Record<string, LucideIcon> = {
-  Landmark, Mountain, TreePine, Waves, Droplets, Snowflake, Gem, Trees, Sailboat, Columns3, Castle, Store, House, Church, Building2, Flame, Flag, PawPrint,
+const FEATURED_PLACE_IDS = new Set(['prizren', 'rugova', 'prekaz', 'bjeshket', 'prishtina', 'mirusha']);
+
+/** Map tourism place IDs to matching `/kosova/vizitore/:id` entries when available. */
+const PLACE_TO_VISITOR_ENTRY: Readonly<Record<string, string>> = {
+  prizren: 'prizreni',
+  'kalaja-prizrenit': 'prizreni',
+  rugova: 'rugova',
+  bjeshket: 'rugova',
+  gjeravica: 'rugova',
+  radavc: 'peja',
+  mirusha: 'natyra',
+  gadime: 'natyra',
+  sharri: 'sharri-brezovica',
+  gjakova: 'gjakova',
+  'xhamia-hadumit': 'gjakova',
+  prishtina: 'prishtina',
+  germia: 'prishtina',
+  badovc: 'prishtina',
+  'muzeu-kombetar': 'prishtina',
+  'kulla-sahatit': 'prishtina',
+  katedralja: 'prishtina',
+  biblioteka: 'prishtina',
+  arinjte: 'prishtina',
 };
+
+function PlaceLightbox({
+  place,
+  lang,
+  onClose,
+  onPrev,
+  onNext,
+  index,
+  total,
+}: {
+  place: Place;
+  lang: HeritageLang;
+  onClose: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+  index: number;
+  total: number;
+}) {
+  const titleId = useId();
+  const credit = PHOTO_CREDITS[place.id];
+  const visitorSlug = PLACE_TO_VISITOR_ENTRY[place.id];
+  const guidePath = visitorSlug ? `/kosova/vizitore/${visitorSlug}` : '/kosova/vizitore';
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft') onPrev();
+      else if (e.key === 'ArrowRight') onNext();
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose, onPrev, onNext]);
+
+  return (
+    <div
+      className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/80 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative max-h-[94dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl border hx-rule shadow-2xl sm:rounded-3xl"
+        style={{ background: 'var(--hx-card)', color: 'var(--hx-ink)' }}
+      >
+        <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+          <Photo
+            name={place.id}
+            alt={place.name}
+            bare
+            noCredit
+            sizes="(max-width: 768px) 100vw, 800px"
+            className="!absolute inset-0"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/35" aria-hidden="true" />
+          <span className="absolute left-4 top-4 rounded-full bg-black/55 px-3 py-1 text-xs font-black uppercase tracking-wider text-white backdrop-blur-md">
+            {PLACE_KINDS[place.kind][lang]}
+          </span>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={lang === 'sq' ? 'Mbyll' : 'Close'}
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-md transition hover:bg-black/85"
+          >
+            <X className="h-5 w-5" aria-hidden="true" />
+          </button>
+          {total > 1 && (
+            <>
+              <button
+                type="button"
+                onClick={onPrev}
+                aria-label={lang === 'sq' ? 'Vendi i mëparshëm' : 'Previous place'}
+                className="absolute left-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/80"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={onNext}
+                aria-label={lang === 'sq' ? 'Vendi tjetër' : 'Next place'}
+                className="absolute right-3 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/80"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </>
+          )}
+          <div className="absolute inset-x-4 bottom-3 flex flex-wrap items-center justify-between gap-2 text-xs text-white/90">
+            <span className="rounded-full bg-black/50 px-2.5 py-0.5 font-bold backdrop-blur-sm">
+              {index + 1} / {total}
+            </span>
+            {credit && (
+              <a
+                href={credit.source}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-semibold text-white/90 backdrop-blur-sm hover:text-white hover:underline"
+              >
+                © {credit.author} · {credit.license}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-4 p-6 sm:p-8">
+          <div className="space-y-1.5">
+            <p className="hx-ink-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider">
+              <MapPin className="h-3.5 w-3.5 hx-brass" aria-hidden="true" />
+              {place.municipality}
+            </p>
+            <h3 id={titleId} className="hx-serif text-2xl font-black leading-tight sm:text-3xl" style={{ color: 'var(--hx-ink)' }}>
+              {place.name}
+            </h3>
+          </div>
+          <p className="hx-ink-2 text-base leading-relaxed">{place.body[lang]}</p>
+          {place.tip && (
+            <p className="inline-flex items-center gap-2 rounded-xl border hx-rule px-3.5 py-2 text-xs font-black hx-brass">
+              ◆ {place.tip[lang]}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 hx-rule">
+            <Link
+              to={guidePath}
+              onClick={onClose}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-black transition"
+              style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}
+            >
+              {lang === 'sq' ? 'Udhëzuesi për vizitorë' : 'Visitors’ guide'}
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              onClick={onClose}
+              className="hx-ink-2 min-h-11 rounded-xl border hx-rule px-4 text-sm font-bold transition hover:border-[var(--hx-brass-2)]"
+            >
+              {lang === 'sq' ? 'Mbyll' : 'Close'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function TourismSection({ lang }: { lang: HeritageLang }) {
   const [kind, setKind] = useState<PlaceKind | 'all'>('all');
-  const list = PLACES.filter(p => kind === 'all' || p.kind === kind);
+  const [showAll, setShowAll] = useState(false);
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const filtered = useMemo(() => PLACES.filter(p => kind === 'all' || p.kind === kind), [kind]);
+  const visible = useMemo(() => {
+    if (kind !== 'all' || showAll) return filtered;
+    return filtered.filter(p => FEATURED_PLACE_IDS.has(p.id));
+  }, [filtered, kind, showAll]);
+
+  const activeIndex = activeId ? filtered.findIndex(p => p.id === activeId) : -1;
+  const activePlace = activeIndex >= 0 ? filtered[activeIndex] : null;
+
   return (
     <section id="hx-turizem" aria-labelledby="hx-tour" className="scroll-mt-24 space-y-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -223,37 +455,83 @@ export function TourismSection({ lang }: { lang: HeritageLang }) {
             <button key={id} type="button" role="tab" aria-selected={kind === id} onClick={() => setKind(id)}
               className="min-h-10 shrink-0 rounded-full border px-4 text-sm font-black transition hx-rule"
               style={kind === id ? { background: 'var(--hx-ink)', color: 'var(--hx-paper)', borderColor: 'var(--hx-ink)' } : { color: 'var(--hx-ink-2)', background: 'var(--hx-card)' }}>
-              {id === 'all' ? (lang === 'sq' ? 'Të gjitha' : 'All') : PLACE_KINDS[id][lang]}
+              {id === 'all' ? (lang === 'sq' ? `Të gjitha (${PLACES.length})` : `All (${PLACES.length})`) : PLACE_KINDS[id][lang]}
             </button>
           ))}
         </div>
       </header>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {list.map((p, i) => {
-          const Icon = PLACE_ICON[p.icon] ?? MapPin;
+        {visible.map((p, i) => {
+          const creditText = photoCreditText(p.id);
           return (
             <li key={p.id}>
-              <article className="hx-plate group flex h-full flex-col">
-                <div className="relative aspect-[16/10] overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setActiveId(p.id)}
+                className="hx-plate group flex h-full w-full flex-col text-left"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden">
                   <PlateArt hue={p.hue} seed={300 + i} className="absolute inset-0 h-full w-full transition duration-700 group-hover:scale-105" />
-                  <Photo name={p.id} alt={p.name} bare className="!absolute inset-0" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" aria-hidden="true" />
-                  <span className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 text-white ring-1 ring-white/30 backdrop-blur" aria-hidden="true">
-                    <Icon className="h-5 w-5" />
+                  <Photo name={p.id} alt={p.name} bare noCredit className="!absolute inset-0 transition duration-700 group-hover:scale-105" />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-black/25" aria-hidden="true" />
+                  <span className="absolute left-3.5 top-3.5 rounded-full bg-black/50 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white backdrop-blur-md">
+                    {PLACE_KINDS[p.kind][lang]}
                   </span>
-                  <span className="absolute bottom-3 left-4 rounded-full bg-black/35 px-2.5 py-0.5 text-xs font-black uppercase tracking-wider text-white backdrop-blur">{PLACE_KINDS[p.kind][lang]}</span>
+                  {creditText && (
+                    <span className="absolute bottom-2 right-2.5 max-w-[72%] truncate rounded bg-black/55 px-2 py-0.5 text-[10px] font-semibold text-white/85 backdrop-blur-sm">
+                      © {creditText}
+                    </span>
+                  )}
                 </div>
                 <div className="flex flex-1 flex-col gap-1.5 p-5">
-                  <p className="hx-ink-3 flex items-center gap-1 text-xs font-bold"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{p.municipality}</p>
+                  <p className="hx-ink-3 flex items-center justify-between gap-2 text-xs font-bold">
+                    <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{p.municipality}</span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 opacity-45 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" aria-hidden="true" />
+                  </p>
                   <h3 className="hx-serif text-xl font-black leading-snug" style={{ color: 'var(--hx-ink)' }}>{p.name}</h3>
                   <p className="hx-ink-2 flex-1 text-sm leading-relaxed">{p.body[lang]}</p>
                   {p.tip && <p className="hx-brass pt-1 text-xs font-black">◆ {p.tip[lang]}</p>}
                 </div>
-              </article>
+              </button>
             </li>
           );
         })}
       </ul>
+
+      {kind === 'all' && PLACES.length > FEATURED_PLACE_IDS.size && (
+        <div className="flex justify-center pt-1">
+          <button
+            type="button"
+            onClick={() => setShowAll(prev => !prev)}
+            className="hx-card inline-flex min-h-12 items-center gap-2 px-6 text-sm font-black transition hover:border-[var(--hx-brass-2)]"
+            style={{ color: 'var(--hx-ink)' }}
+          >
+            {showAll ? (
+              <>
+                {lang === 'sq' ? 'Shfaq më pak' : 'Show fewer'}
+                <ChevronUp className="h-4 w-4 hx-brass" aria-hidden="true" />
+              </>
+            ) : (
+              <>
+                {lang === 'sq' ? `Shfaq të gjitha (${PLACES.length})` : `Show all (${PLACES.length})`}
+                <ChevronDown className="h-4 w-4 hx-brass" aria-hidden="true" />
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {activePlace && (
+        <PlaceLightbox
+          place={activePlace}
+          lang={lang}
+          index={activeIndex}
+          total={filtered.length}
+          onClose={() => setActiveId(null)}
+          onPrev={() => setActiveId(filtered[(activeIndex - 1 + filtered.length) % filtered.length].id)}
+          onNext={() => setActiveId(filtered[(activeIndex + 1) % filtered.length].id)}
+        />
+      )}
     </section>
   );
 }
@@ -263,11 +541,31 @@ export function TourismSection({ lang }: { lang: HeritageLang }) {
 
 export function JashariSection({ lang }: { lang: HeritageLang }) {
   const sq = lang === 'sq';
+  const bustCredit = PHOTO_CREDITS['adem-jashari'];
   return (
     <section id="hx-jashari" aria-labelledby="hx-jashari-h" className="hx-uck-hero hx-grain relative isolate scroll-mt-24 overflow-hidden rounded-[28px]">
       <div className="grid gap-6 p-5 sm:gap-8 sm:p-10 lg:grid-cols-[320px_minmax(0,1fr)] lg:p-12">
         <div className="space-y-4">
-          <Photo name="adem-jashari" alt="Adem Jashari" position="top" className="mx-auto aspect-[4/5] w-full max-w-[280px] rounded-2xl ring-1 ring-white/20 lg:max-w-none" />
+          <figure className="mx-auto w-full max-w-[280px] space-y-2 lg:max-w-none">
+            <Photo
+              name="adem-jashari"
+              alt={sq ? 'Busti i Adem Jasharit në Tiranë' : 'Bust of Adem Jashari in Tirana'}
+              position="top"
+              noCredit
+              className="aspect-[4/5] w-full rounded-2xl ring-1 ring-white/20"
+            />
+            <figcaption className="text-center text-[11px] leading-snug text-slate-300/85 lg:text-left">
+              {sq ? 'Busti i Adem Jasharit në Tiranë' : 'Bust of Adem Jashari in Tirana'}
+              {bustCredit && (
+                <>
+                  {' · '}
+                  <a href={bustCredit.source} target="_blank" rel="noopener noreferrer" className="text-[#ff8a98] hover:underline">
+                    © {bustCredit.author} ({bustCredit.license})
+                  </a>
+                </>
+              )}
+            </figcaption>
+          </figure>
           <dl className="grid grid-cols-2 gap-2">
             {JASHARI_FACTS.map(f => (
               <div key={f.k} className="rounded-xl border border-white/12 bg-white/[0.06] p-3">
@@ -384,6 +682,16 @@ export function AccountabilitySection({ lang }: { lang: HeritageLang }) {
 
 /* ── Pse ta vizitosh Kosovën ────────────────────────────────────────────── */
 
+const CITY_ENTRY_SLUG: Readonly<Record<string, string>> = {
+  prishtina: 'prishtina',
+  prizren: 'prizreni',
+  peja: 'peja',
+  gjakova: 'gjakova',
+  gjilani: 'gjilani',
+  mitrovica: 'mitrovica',
+  ferizaj: 'ferizaji',
+};
+
 export function WhyVisitSection({ lang }: { lang: HeritageLang }) {
   const sq = lang === 'sq';
   return (
@@ -404,20 +712,35 @@ export function WhyVisitSection({ lang }: { lang: HeritageLang }) {
       <div>
         <h3 className="hx-eyebrow mb-3">{sq ? 'Shtatë qytete' : 'Seven cities'}</h3>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {CITIES.map(c => (
-            <li key={c.id} className="hx-plate group">
-              <div className="relative aspect-[16/10]">
-                <PlateArt hue={CITIES.indexOf(c) * 45 + 200} seed={500 + CITIES.indexOf(c)} className="absolute inset-0 h-full w-full" />
-                <Photo name={`qyteti-${c.id}`} alt={c.name} bare className="!absolute inset-0 transition duration-700 group-hover:scale-105" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" aria-hidden="true" />
-                <p className="hx-serif absolute bottom-3 left-4 text-2xl font-black text-white">{c.name}</p>
-              </div>
-              <div className="p-4">
-                <p className="hx-brass text-xs font-black uppercase tracking-wider">{c.tag[lang]}</p>
-                <p className="hx-ink-2 mt-1 text-sm leading-relaxed">{c.body[lang]}</p>
-              </div>
-            </li>
-          ))}
+          {CITIES.map((c, i) => {
+            const slug = CITY_ENTRY_SLUG[c.id] ?? c.id;
+            const photoKey = `qyteti-${c.id}`;
+            const creditText = photoCreditText(photoKey);
+            return (
+              <li key={c.id} className={i === 0 ? 'sm:col-span-2' : ''}>
+                <Link to={`/kosova/vizitore/${slug}`} className="hx-plate group flex h-full flex-col">
+                  <div className={`relative overflow-hidden ${i === 0 ? 'aspect-[16/10] sm:aspect-[21/10]' : 'aspect-[16/10]'}`}>
+                    <PlateArt hue={i * 45 + 200} seed={500 + i} className="absolute inset-0 h-full w-full" />
+                    <Photo name={photoKey} alt={c.name} bare noCredit className="!absolute inset-0 transition duration-700 group-hover:scale-105" />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" aria-hidden="true" />
+                    <p className="hx-serif absolute bottom-3 left-4 text-2xl font-black text-white">{c.name}</p>
+                    {creditText && (
+                      <span className="absolute bottom-2.5 right-3 max-w-[55%] truncate rounded bg-black/50 px-1.5 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur-sm">
+                        © {creditText}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-1 flex-col p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="hx-brass text-xs font-black uppercase tracking-wider">{c.tag[lang]}</p>
+                      <ArrowUpRight className="h-4 w-4 shrink-0 opacity-45 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" aria-hidden="true" />
+                    </div>
+                    <p className="hx-ink-2 mt-1 text-sm leading-relaxed">{c.body[lang]}</p>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>
@@ -434,7 +757,10 @@ export interface HagueLeader {
   standing: L;
   quote: L;
   photoKey: string;
+  caseUrl: string;
 }
+
+const KSC_CASE_URL = 'https://www.scp-ks.org/en/cases/specialist-prosecutor-v-hashim-thaci-et-al';
 
 export const HAGUE_LEADERS: readonly HagueLeader[] = [
   {
@@ -453,6 +779,7 @@ export const HAGUE_LEADERS: readonly HagueLeader[] = [
       en: '“The KLA war was just, pure and inevitable in the face of Milošević’s genocide. No allegation can rewrite our history of freedom.”',
     },
     photoKey: 'haga-hashim-thaci',
+    caseUrl: KSC_CASE_URL,
   },
   {
     id: 'kadri-veseli',
@@ -470,6 +797,7 @@ export const HAGUE_LEADERS: readonly HagueLeader[] = [
       en: '“We lacked modern weapons, but we possessed the sacred right of our people to live free in our ancestral homes.”',
     },
     photoKey: 'haga-kadri-veseli',
+    caseUrl: KSC_CASE_URL,
   },
   {
     id: 'jakup-krasniqi',
@@ -479,7 +807,7 @@ export const HAGUE_LEADERS: readonly HagueLeader[] = [
       en: 'Spokesperson of the KLA General Staff · Speaker of the Assembly of Kosovo · Acting President',
     },
     standing: {
-      sq: 'Zëri i së vërtetës së Kosovës para botës gjatë ditëve më të rënda të luftës. Inte 범electual dhe simbol i vendosmërisë qytetare e politike kundër shtypjes brutale.',
+      sq: 'Zëri i së vërtetës së Kosovës para botës gjatë ditëve më të rënda të luftës. Intelektual dhe simbol i vendosmërisë qytetare e politike kundër shtypjes brutale.',
       en: 'The voice of Kosovo’s truth before the world during the darkest hours of war. An intellectual and symbol of civic and political resolve against brutal oppression.',
     },
     quote: {
@@ -487,6 +815,7 @@ export const HAGUE_LEADERS: readonly HagueLeader[] = [
       en: '“The KLA was born of century-long suffering and injustice. We were never aggressors; we were a people defending ourselves from annihilation.”',
     },
     photoKey: 'haga-jakup-krasniqi',
+    caseUrl: KSC_CASE_URL,
   },
   {
     id: 'rexhep-selimi',
@@ -504,6 +833,7 @@ export const HAGUE_LEADERS: readonly HagueLeader[] = [
       en: '“The KLA is the purest badge of our nation. It belongs to the people of Kosovo and no one can dim its light.”',
     },
     photoKey: 'haga-rexhep-selimi',
+    caseUrl: KSC_CASE_URL,
   },
 ];
 
@@ -525,23 +855,51 @@ export function HagueLeadersSection({ lang }: { lang: HeritageLang }) {
 
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         {HAGUE_LEADERS.map((leader) => (
-          <article key={leader.id} className="rounded-2xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur transition hover:border-[#ff4d63]/60 sm:p-6">
-            <div className="flex gap-4">
-              <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-white/20 shadow-md">
-                <Photo name={leader.photoKey} alt={leader.name} bare className="!h-full !w-full object-cover" position="top" />
-              </div>
+          <article key={leader.id} className="flex flex-col rounded-2xl border border-white/15 bg-white/[0.07] p-5 backdrop-blur transition hover:border-[#ff4d63]/60 sm:p-6">
+            <div className="flex items-start gap-4">
+              <HaguePortraitFrame leader={leader} lang={lang} />
               <div className="min-w-0 flex-1">
                 <h3 className="hx-serif text-xl font-black leading-tight text-white">{leader.name}</h3>
-                <p className="mt-1 text-xs font-bold text-[#ff8a98]">{leader.role[lang]}</p>
+                <p className="mt-1 text-xs font-bold leading-snug text-[#ff8a98]">{leader.role[lang]}</p>
+                <p className="mt-2.5 text-xs leading-relaxed text-slate-300 sm:text-sm">{leader.standing[lang]}</p>
               </div>
             </div>
-            <p className="mt-3.5 text-xs leading-relaxed text-slate-300 sm:text-sm">{leader.standing[lang]}</p>
-            <blockquote className="mt-3.5 border-l-2 border-[#ff4d63] pl-3 italic text-xs leading-relaxed text-slate-100 sm:text-sm">
+            <blockquote className="mt-4 border-l-2 border-[#ff4d63] pl-3 text-xs italic leading-relaxed text-slate-100 sm:text-sm">
               {leader.quote[lang]}
             </blockquote>
+            <div className="mt-auto pt-3">
+              <a
+                href={leader.caseUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#ff8a98] hover:underline"
+              >
+                <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+                {sq ? 'Dosja zyrtare — Dhomat e Specializuara (KSC-BC-2020-06)' : 'Official docket — Kosovo Specialist Chambers (KSC-BC-2020-06)'}
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            </div>
           </article>
         ))}
       </div>
+
+      <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-white/12 pt-4 text-xs text-slate-300">
+        <p className="max-w-2xl leading-relaxed">
+          {sq
+            ? 'Shënim metodologjik: Procesi në Dhomat e Specializuara (KSC-BC-2020-06) është i hapur; deri në vendim të formës së prerë vlen prezumimi i pafajësisë.'
+            : 'Methodological note: Proceedings before the Kosovo Specialist Chambers (KSC-BC-2020-06) remain subject to final judicial determination; the presumption of innocence applies.'}
+        </p>
+        <a
+          href={KSC_CASE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 font-bold text-white transition hover:border-[#ff4d63] hover:text-[#ff8a98]"
+        >
+          <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+          scp-ks.org
+          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+        </a>
+      </footer>
     </section>
   );
 }

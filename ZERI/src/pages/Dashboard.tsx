@@ -18,7 +18,6 @@ import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
 import { Report } from '../types';
 const KosovoDashboardMap = React.lazy(() => import('../components/KosovoDashboardMap').then((m) => ({ default: m.KosovoDashboardMap })));
-const DashboardFeed = React.lazy(() => import('./DashboardFeed'));
 import { useLanguage } from '../lib/LanguageContext';
 import toast from 'react-hot-toast';
 import { MunicipalityShield } from '../components/MunicipalityShield';
@@ -85,11 +84,6 @@ export default function Dashboard() {
   const currentUser = useStore((state) => state.currentUser);
   const isGuest = !currentUser || currentUser.role === 'guest';
 
-  // View Mode: default is 'screenshot'
-  const [viewMode, setViewMode] = useState<'screenshot' | 'backup'>(() => {
-    return (localStorage.getItem('dashboard_view_mode') as 'screenshot' | 'backup') || 'screenshot';
-  });
-
   const [topSearchQuery, setTopSearchQuery] = useState('');
   const [selectedMunicipality, setSelectedMunicipality] = useState(
     isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : ''
@@ -102,30 +96,6 @@ export default function Dashboard() {
     // copy that the hero and the cards could disagree about.
     setSelectedMunicipality(isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '');
   }, [userMunicipality]);
-
-  // If user requested backup view, render the preserved original dashboard
-  if (viewMode === 'backup') {
-    return (
-      <div className="relative">
-        <div className="fixed top-20 right-6 z-50 bg-slate-900 text-white px-4 py-2 rounded-full shadow-2xl border border-white/20 flex items-center gap-3 text-xs">
-          <span className="font-bold text-amber-400">Pamja: Backup</span>
-          <button
-            onClick={() => {
-              setViewMode('screenshot');
-              localStorage.setItem('dashboard_view_mode', 'screenshot');
-              toast.success("U kthye në pamjen 100% identike!");
-            }}
-            className="px-3 py-1 bg-blue-600 hover:bg-blue-500 rounded-full font-bold text-white transition text-xs"
-          >
-            Kthe te Pamja Kryesore ↗
-          </button>
-        </div>
-        <React.Suspense fallback={<div className="min-h-[60vh]" aria-label={dt('Duke ngarkuar seksionin...')} />}>
-          <DashboardFeed />
-        </React.Suspense>
-      </div>
-    );
-  }
 
   // Real-time live counts + baseline
   const publicReports = reports.filter(r => !['Pending Review', 'Rejected', 'Draft'].includes(r.status));
@@ -601,20 +571,6 @@ export default function Dashboard() {
          */}
          <SocialFollowBlock />
 
-         {/*
-           Strategic banner slot: the last thing on the page, after the citizen
-           has read, tracked and proposed. It is deliberately below everything
-           useful — a banner is never the reason someone came — and it renders
-           nothing at all when no campaign targets this position, so an unfilled
-           slot cannot leave the "space for sale" placeholder at the foot of the
-           home page.
-         */}
-         <AdBanner
-           position="banner"
-           municipality={activeMunicipality || undefined}
-           className="mt-1"
-         />
-
         {/* 6. SECTION: PJESËMARRJA QYTETARE, KOMUNAT & SHËRBIMET (3 CARDS MATCHING SCREENSHOT) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           
@@ -919,6 +875,13 @@ export default function Dashboard() {
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
+
+        {/* Strategic footer banner slot: sits cleanly at the true bottom of the dashboard. */}
+        <AdBanner
+          position="banner"
+          municipality={activeMunicipality || undefined}
+          className="mt-2"
+        />
 
       </div>
 

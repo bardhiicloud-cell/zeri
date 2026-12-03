@@ -6,6 +6,7 @@ import { cn } from '../lib/utils';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import { useStore } from '../lib/store';
 import { fetchTransparency, transparencyCsv, type TransparencyData, type TransparencyFilters } from '../lib/transparencyApi';
+import AdBanner from '../components/AdBanner.tsx';
 
 /**
  * /transparenca - the Transparency Center.
@@ -170,9 +171,11 @@ export default function TransparencyPage() {
             <h2 className="text-sm font-bold text-slate-900 dark:text-white">{dt('Raportime të regjistruara sipas muajit')}</h2>
             <div className="mt-4 flex h-40 items-end gap-1.5" role="img" aria-label={dt('Grafiku mujor')}>
               {data.monthly.map(month => (
-                <div key={month.month} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
+                <div key={month.month} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
                   <span className="text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400">{month.received ? fmt(month.received) : ''}</span>
-                  <span className="w-full rounded-t bg-blue-600" style={{ height: `${Math.max(month.received ? 3 : 0, (month.received / maxMonth) * 100)}%` }} title={`${month.month}: ${fmt(month.received)}`} />
+                  <div className="flex w-full flex-1 items-end">
+                    <span className="w-full rounded-t bg-blue-600" style={{ height: `${Math.max(month.received ? 4 : 0, (month.received / maxMonth) * 100)}%` }} title={`${month.month}: ${fmt(month.received)}`} />
+                  </div>
                   <span className="text-xs text-slate-600 dark:text-slate-400">{month.month.slice(2)}</span>
                 </div>
               ))}
@@ -189,19 +192,21 @@ export default function TransparencyPage() {
                   ))}
                 </div>
               </div>
-              <table className="w-full text-left text-sm">
-                <thead><tr className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-400"><th className="px-5 py-2">{dt('Komuna')}</th><th className="px-3 py-2 text-right">{dt('Të regjistruara')}</th><th className="px-3 py-2 text-right">{dt('Të zgjidhura')}</th><th className="px-5 py-2 text-right">{dt('Zgjidhje')}</th></tr></thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                  {municipalities.map(row => (
-                    <tr key={row.municipality}>
-                      <td className="px-5 py-2 font-semibold text-slate-800 dark:text-slate-100">{row.municipality}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{fmt(row.received)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{fmt(row.resolved)}</td>
-                      <td className="px-5 py-2 text-right tabular-nums">{rate(row.resolutionRate)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="text-xs uppercase tracking-wide text-slate-600 dark:text-slate-400"><th className="px-5 py-2">{dt('Komuna')}</th><th className="px-3 py-2 text-right">{dt('Të regjistruara')}</th><th className="px-3 py-2 text-right">{dt('Të zgjidhura')}</th><th className="px-5 py-2 text-right">{dt('Zgjidhje')}</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                    {municipalities.map(row => (
+                      <tr key={row.municipality}>
+                        <td className="px-5 py-2 font-semibold text-slate-800 dark:text-slate-100">{row.municipality}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{fmt(row.received)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{fmt(row.resolved)}</td>
+                        <td className="px-5 py-2 text-right tabular-nums">{rate(row.resolutionRate)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </section>
           )}
 
@@ -229,6 +234,12 @@ export default function TransparencyPage() {
           </details>
         </div>
       )}
+
+      <AdBanner
+        position="banner"
+        municipality={filters.municipality || undefined}
+        className="mt-8 print:hidden"
+      />
     </main>
   );
 }

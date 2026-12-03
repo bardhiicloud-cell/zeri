@@ -1,15 +1,18 @@
 import { useMemo } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Printer } from 'lucide-react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Clock, Printer } from 'lucide-react';
 import { usePageMeta } from '../../lib/usePageMeta';
 import { useHeritage } from '../../lib/heritage/api';
 import { entriesOf, entryById, sourcesFor } from '../../lib/heritage/content';
 import { KIND_LABELS, ERA_LABELS, findSection, formatHeritageDate, pick, type HeritageArea } from '../../lib/heritage/types';
+import { PHOTO_CREDITS } from '../../lib/heritage/photoCredits';
+import { entryPhotoFor } from '../../lib/heritage/sectionPhotos';
 import {
   ClaimsView, Crumbs, EntryMeta, EvidenceBadge, LangFallback, MediaFigure, Prose, SensitiveGate, SourceCitations, VerificationNote,
-  sectionPath, useHeritageLang, useJsonLd,
+  entryPath, sectionPath, useHeritageLang, useJsonLd,
 } from '../../components/heritage/Atoms';
 import { EntryCard } from '../../components/heritage/Blocks';
+import { Photo } from '../../components/heritage/Photo';
 import NotFoundPage from '../NotFoundPage';
 
 /** /kosova/:section/:id and /historia-e-uck/:section/:id — one entry as a reading page. */
@@ -45,13 +48,50 @@ export default function HeritageEntryPage() {
   }, [valid, entry, lang, content]);
   useJsonLd(jsonLd);
 
-  const related = useMemo(() => entriesOf(content, area, sectionId).filter((e) => e.id !== id).slice(0, 3), [content, area, sectionId, id]);
+  const chapterEntries = useMemo(() => entriesOf(content, area, sectionId), [content, area, sectionId]);
+  const currentIndex = useMemo(() => chapterEntries.findIndex((e) => e.id === id), [chapterEntries, id]);
+  const prevEntry = currentIndex > 0 ? chapterEntries[currentIndex - 1] : undefined;
+  const nextEntry = currentIndex >= 0 && currentIndex < chapterEntries.length - 1 ? chapterEntries[currentIndex + 1] : undefined;
+  const related = useMemo(() => chapterEntries.filter((e) => e.id !== id).slice(0, 3), [chapterEntries, id]);
+
+  const readMinutes = useMemo(() => {
+    if (!entry) return 1;
+    const text = `${pick(entry.title, lang)} ${pick(entry.summary, lang)} ${pick(entry.body, lang)}`;
+    const words = text.trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 190));
+  }, [entry, lang]);
 
   if (!valid || !entry || !section) return <NotFoundPage />;
 
   const base = area === 'uck' ? '/historia-e-uck' : '/kosova';
+  const heroPhoto = entryPhotoFor(entry);
+  const heroCredit = heroPhoto ? PHOTO_CREDITS[heroPhoto.photo] : undefined;
+
   const body = (
     <>
+      {heroPhoto && (
+        <figure className="hx-card overflow-hidden">
+          <div className="relative aspect-[16/9] w-full overflow-hidden">
+            <Photo
+              name={heroPhoto.photo}
+              alt={heroPhoto.caption[lang]}
+              bare
+              noCredit
+              position={heroPhoto.position ?? 'center'}
+              sizes="(max-width: 820px) 100vw, 820px"
+              className="!absolute inset-0"
+            />
+          </div>
+          <figcaption className="hx-ink-3 flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5 text-xs hx-rule">
+            <span className="font-semibold" style={{ color: 'var(--hx-ink-2)' }}>{heroPhoto.caption[lang]}</span>
+            {heroCredit && (
+              <a href={heroCredit.source} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                © {heroCredit.author} · {heroCredit.license}
+              </a>
+            )}
+          </figcaption>
+        </figure>
+      )}
       <LangFallback entry={entry} lang={lang} />
       <Prose text={pick(entry.body, lang)} dropcap />
       {entry.media.map((m) => <MediaFigure key={m.id} media={m} lang={lang} />)}
@@ -60,7 +100,7 @@ export default function HeritageEntryPage() {
   );
 
   return (
-    <div data-no-translate className="hx hx-page -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8">
+    <div data-no-translate className={`hx hx-page ${area === 'uck' ? 'hx-uck' : 'hx-state'} -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8`}>
       <article className="mx-auto max-w-[820px] space-y-8 px-4 pb-20 pt-4 sm:px-6 lg:pt-6">
         <Crumbs items={[
           { to: '/', label: t('home') },
@@ -76,6 +116,9 @@ export default function HeritageEntryPage() {
           <div className="flex flex-wrap items-center gap-3 border-y py-3 hx-rule">
             <EvidenceBadge status={entry.evidence} lang={lang} />
             <EntryMeta entry={entry} lang={lang} />
+            <span className="hx-ink-3 inline-flex items-center gap-1 text-xs font-semibold">
+              <Clock className="h-3.5 w-3.5" aria-hidden="true" />~{readMinutes} {t('minutes')}
+            </span>
             <button type="button" onClick={() => window.print()} className="hx-ink-3 ml-auto inline-flex items-center gap-1.5 text-xs font-bold hover:underline"><Printer className="h-4 w-4" aria-hidden="true" />{t('printPage')}</button>
           </div>
         </header>
@@ -98,10 +141,33 @@ export default function HeritageEntryPage() {
           <p className="hx-ink-3 text-xs">{t('version')} {entry.version}{entry.updatedAt ? ` · ${t('updated')} ${formatHeritageDate({ from: entry.updatedAt.slice(0, 10), precision: 'day' }, lang)}` : ''}</p>
         </section>
 
+        {(prevEntry || nextEntry) && (
+          <nav aria-label={lang === 'sq' ? 'Shënimet fqinje' : 'Adjacent entries'} className="grid gap-3 border-t pt-6 hx-rule sm:grid-cols-2">
+            {prevEntry ? (
+              <Link to={entryPath(prevEntry)} className="hx-card group flex items-center gap-3 p-4 transition hover:border-[var(--hx-brass-2)]">
+                <ArrowLeft className="h-5 w-5 shrink-0 transition group-hover:-translate-x-0.5" aria-hidden="true" />
+                <span className="min-w-0">
+                  <span className="hx-eyebrow block">{lang === 'sq' ? 'Shënimi i mëparshëm' : 'Previous entry'}</span>
+                  <span className="hx-serif block truncate font-black" style={{ color: 'var(--hx-ink)' }}>{pick(prevEntry.title, lang)}</span>
+                </span>
+              </Link>
+            ) : <span />}
+            {nextEntry && (
+              <Link to={entryPath(nextEntry)} className="hx-card group flex items-center justify-end gap-3 p-4 text-right transition hover:border-[var(--hx-brass-2)]">
+                <span className="min-w-0">
+                  <span className="hx-eyebrow block">{lang === 'sq' ? 'Shënimi tjetër' : 'Next entry'}</span>
+                  <span className="hx-serif block truncate font-black" style={{ color: 'var(--hx-ink)' }}>{pick(nextEntry.title, lang)}</span>
+                </span>
+                <ArrowRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-0.5" aria-hidden="true" />
+              </Link>
+            )}
+          </nav>
+        )}
+
         {related.length > 0 && (
           <section aria-labelledby="hx-rel" className="space-y-4">
             <h2 id="hx-rel" className="hx-eyebrow">{t('related')}</h2>
-            <div className="grid gap-4 md:grid-cols-3">{related.map((e) => <EntryCard key={e.id} entry={e} lang={lang} />)}</div>
+            <div className="grid gap-4 md:grid-cols-3">{related.map((e) => <EntryCard key={e.id} entry={e} lang={lang} photo={entryPhotoFor(e)} />)}</div>
           </section>
         )}
       </article>

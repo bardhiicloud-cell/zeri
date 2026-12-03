@@ -7,7 +7,7 @@ import { CheckCircle2, Copy, ImagePlus, Loader2, Megaphone, ShieldCheck, X } fro
 import { dt } from '@/src/lib/dt';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import SubmissionOverlay from '../components/SubmissionOverlay';
-import { scanMediaWithGemini } from '../lib/aiMediaScanner';
+import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
 
 /**
  * "Lajmëro": a citizen sends a news tip (corruption, propaganda, anything of public interest)
@@ -37,7 +37,7 @@ async function toDataUri(file: File): Promise<string> {
 }
 
 export default function LajmeroPage() {
-  const [form, setForm] = useState({ title: '', body: '', category: '', municipality: '', place: '', anonymous: true, contactName: '', contactEmail: '', contactPhone: '' });
+  const [form, setForm] = useState({ title: '', body: '', category: '', municipality: '', place: '', anonymous: true, contactName: '', contactEmail: '', contactPhone: '', website: '' });
   const [media, setMedia] = useState<Array<{ name: string; url: string }>>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -45,6 +45,7 @@ export default function LajmeroPage() {
   const [reference, setReference] = useState('');
   const [copied, setCopied] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const formLoadedAtRef = useRef<number>(Date.now());
 
   const set = (key: keyof typeof form, value: string | boolean) => setForm(prev => ({ ...prev, [key]: value }));
   const total = media.reduce((sum, m) => sum + m.url.length, 0);
@@ -60,6 +61,7 @@ export default function LajmeroPage() {
           file,
           mediaType: file.type.startsWith('video/') ? 'video' : 'image',
           captureSource: 'gallery',
+          flow: 'news_tip',
           context: {
             municipality: form.municipality,
             title: form.title,
@@ -87,8 +89,23 @@ export default function LajmeroPage() {
     setError('');
     setFields({});
     try {
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'news_tip',
+        title: form.title.trim(),
+        body: form.body.trim(),
+        municipality: form.municipality,
+        extraFields: { category: form.category, place: form.place },
+      });
+      if (!aiCheck.approved) {
+        throw new Error(aiCheck.reasonSq || 'Informacioni u refuzua nga kontrolli AI kundër spam-it.');
+      }
+
       // Server when it is usable, otherwise straight to Firestore with the same checks.
-      const result = await submitNewsTip({ ...form, media: media.map(m => m.url) });
+      const result = await submitNewsTip({
+        ...form,
+        media: media.map(m => m.url),
+        formLoadedAt: formLoadedAtRef.current,
+      });
       if (!result.ok || !result.reference) {
         setFields(result.fields);
         throw new Error(result.error || dt('Lajmi nuk u dërgua. Provoni përsëri.'));
@@ -139,6 +156,19 @@ export default function LajmeroPage() {
       </header>
 
       <form onSubmit={submit} noValidate className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-xl dark:border-white/10 dark:bg-slate-900 sm:p-7">
+        {/* Hidden Anti-Spam Honeypot */}
+        <div className="sr-only" aria-hidden="true">
+          <label htmlFor="tip-website">Website</label>
+          <input
+            id="tip-website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={form.website}
+            onChange={(e) => set('website', e.target.value)}
+          />
+        </div>
         <div>
           <label className={label} htmlFor="tip-title">{dt('Titulli')}</label>
           <input id="tip-title" className={input} value={form.title} maxLength={160} onChange={e => set('title', e.target.value)} />

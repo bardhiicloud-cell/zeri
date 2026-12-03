@@ -21,6 +21,7 @@ import { normalizeTrackingId, TRACKING_ID_PATTERN } from './trackView';
 
 export type CaptureSource = 'camera' | 'gallery';
 export type ScannedMediaType = 'image' | 'video' | 'document' | 'audio';
+export type MediaVerificationFlow = 'report' | 'donation' | 'news_tip' | 'forum' | 'health_doc';
 export type RejectionCode =
   | 'NONE'
   | 'AI_GENERATED'
@@ -370,6 +371,79 @@ export interface AiScannerDeps {
   limiter?: RequestHandler;
 }
 
+const ALLOWED_MEDIA_FLOWS = new Set<MediaVerificationFlow>([
+  'report',
+  'donation',
+  'news_tip',
+  'forum',
+  'health_doc',
+]);
+
+function resolveMediaFlow(raw: unknown): MediaVerificationFlow {
+  if (typeof raw === 'string' && ALLOWED_MEDIA_FLOWS.has(raw as MediaVerificationFlow)) {
+    return raw as MediaVerificationFlow;
+  }
+  return 'report';
+}
+
+function buildFlowGuidance(flow: MediaVerificationFlow): { privacyRule: string; relevanceRule: string } {
+  switch (flow) {
+    case 'donation':
+      return {
+        privacyRule: `3. PËRPUTHSHMËRIA ME LIGJET E KOSOVËS (isLegallyCompliant) — DONACIONE:
+   - Kontrollo sipas Ligjit Nr. 06/L-082 për Mbrojtjen e të Dhënave Personale dhe sigurisë financiare:
+     a) REFUZO menjëherë (PRIVACY_VIOLATION) nëse fotoja ekspozon letërnjoftim personal (ID), pasaportë, numër personal ose kartelë bankare (Visa/Mastercard/CVV)!
+     b) REFUZO menjëherë (ILLEGAL_CONTENT) nëse ka përmbajtje NSFW, dhunë ekstreme ose shfrytëzim.
+     c) REFUZO (STOCK_OR_SCREENSHOT ose FOREIGN_LOCATION) nëse është foto stock, foto e njerëzve të famshëm (celebrity), foto mashtrimi nga interneti ose nga vende të huaja jashtë Kosovës.`,
+        relevanceRule: `4. RELEVANCA HUMANITARE PËR DONACION (isRelevantCivicIssue):
+   - A tregon një pamje reale humanitare, kushte banimi, nevojë sociale apo kontekst mjekësor/familjar real nga Kosova?
+   - Nëse është reklamë komerciale, meme, foto pa lidhje ose mashtrim (scam) -> isRelevantCivicIssue = false, rejectionCode = "IRRELEVANT_OR_FAKE".`,
+      };
+    case 'news_tip':
+      return {
+        privacyRule: `3. PËRPUTHSHMËRIA ME LIGJET E KOSOVËS (isLegallyCompliant) — LAJMËRIM REDAKSIONAL:
+   - Ndalohet përmbajtja pornografike/NSFW, dhuna ekstreme, simbolet e urrejtjes -> rejectionCode = "ILLEGAL_CONTENT".
+   - Ndalohet ekspozimi keqdashës i kartelave bankare apo dokumenteve private personale pa interes publik -> rejectionCode = "PRIVACY_VIOLATION".
+   - Dokumentet zyrtare publike, tenderët, kontratat publike dhe skenat e ngjarjeve qytetare LEJOHEN.`,
+        relevanceRule: `4. RELEVANCA GAZETARESKE / LAJMËRIMIT (isRelevantCivicIssue):
+   - A tregon një skenë reale qytetare/lajmi ose dokument me interes publik në Kosovë?
+   - Nëse është meme, selfie pa kontekst ose foto e rreme/manipuluar -> isRelevantCivicIssue = false, rejectionCode = "IRRELEVANT_OR_FAKE".`,
+      };
+    case 'forum':
+      return {
+        privacyRule: `3. PËRPUTHSHMËRIA ME LIGJET E KOSOVËS (isLegallyCompliant) — DEBATI PUBLIK:
+   - Ndalohet përmbajtja pornografike/NSFW, dhuna ekstreme, gjuha e urrejtjes -> rejectionCode = "ILLEGAL_CONTENT".
+   - Ndalohet ekspozimi i letërnjoftimeve personale ose kartelave bankare -> rejectionCode = "PRIVACY_VIOLATION".`,
+        relevanceRule: `4. RELEVANCA NË DEBATIN PUBLIK (isRelevantCivicIssue):
+   - A është foto reale dhe e përshtatshme për diskutim publik qytetar (jo spam, jo deepfake, jo mashtrim)?`,
+      };
+    case 'health_doc':
+      return {
+        privacyRule: `3. PËRPUTHSHMËRIA PËR DOKUMENTE SHËNDETËSORE PRIVATE (isLegallyCompliant):
+   - SHUMË E RËNDËSISHME: Ky skedar po ngarkohet në hapësirën PRIVATE dhe të enkriptuar të Regjistrit Shëndetësor (qasje vetëm për stafin e autorizuar).
+   - MOS E REFUZO për shfaqjen e dokumentacionit mjekësor, recetave, raporteve spitalore, analizave laboratorike apo diagnozave! Këto janë të lejuara dhe të pritura në këtë rrjedhë.
+   - REFUZO VETËM nëse përmban përmbajtje NSFW/pornografike, dhunë grafike jo-mjekësore ose material të paligjshëm (ILLEGAL_CONTENT).`,
+        relevanceRule: `4. AUTENTICITETI I DOKUMENTIT MJEKËSOR (isRelevantCivicIssue):
+   - A tregon një dokument real mjekësor, recetë, raport spitalor, analizë ose dëshmi shëndetësore (jo meme, jo foto stock nga interneti, jo imazh i gjeneruar nga AI)?
+   - Nëse është meme, selfie pa lidhje ose imazh i rremë -> isRelevantCivicIssue = false, rejectionCode = "IRRELEVANT_OR_FAKE".`,
+      };
+    case 'report':
+    default:
+      return {
+        privacyRule: `3. PËRPUTHSHMËRIA ME LIGJET E KOSOVËS (isLegallyCompliant):
+   - Kontrollo sipas Ligjit Nr. 06/L-082 për Mbrojtjen e të Dhënave Personale dhe Kodit Penal të Republikës së Kosovës:
+     a) Ndalohet ekspozimi keqdashës i letërnjoftimeve personale, pasaportave, kartelave bankare të personave të tretë -> rejectionCode = "PRIVACY_VIOLATION".
+     b) Ndalohet përmbajtja pornografike/NSFW, dhuna ekstreme, simbolet e urrejtjes -> rejectionCode = "ILLEGAL_CONTENT".
+   - Dokumentet zyrtare komunale, faturat publike, shkresat institucionale ose dëshmitë e problemeve publike LEJOHEN nëse nuk shkelin privatësinë e palëve të treta.`,
+        relevanceRule: `4. RELEVANCA QYTETARE DHE KLASIFIKIMI (isRelevantCivicIssue):
+   - A tregon një problem real (infrastrukturë, rrugë, gropa, mbeturina, ujë, rrymë, ndriçim, shëndetësi, arsim, siguri, ambient, qen endacakë, ose dokument dëshmues)?
+   - Nëse është selfie, meme, foto tavanesh/dyshemeje pa kuptim ose objekt pa asnjë lidhje me raportim publik -> isRelevantCivicIssue = false, rejectionCode = "IRRELEVANT_OR_FAKE".
+   - Nëse pranohet, sugjero titullin, përshkrimin dhe kategorinë e saktë nga kjo listë:
+${SECTOR_CATEGORIES.join('\n')}`,
+      };
+  }
+}
+
 export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps): void {
   const limiter = deps.limiter ?? createIpRateLimiter({
     windowMs: 10 * 60_000,
@@ -382,11 +456,12 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
 
   /**
    * 1. Deep Forensic, Geo-Authenticity (Kosovo vs Foreign/Stock) & Legal Media Verification
-   *    Handles photos, video keyframes, and document scans.
+   *    Handles photos, video keyframes, and document scans across report, donation, news_tip, forum, and health_doc flows.
    */
   app.post('/api/v1/ai/verify-media', limiter, async (req: Request, res: Response) => {
     try {
       const body = (req.body ?? {}) as Record<string, unknown>;
+      const flow: MediaVerificationFlow = resolveMediaFlow(body.flow);
       const captureSource: CaptureSource = body.captureSource === 'camera' ? 'camera' : 'gallery';
       const mediaType: ScannedMediaType =
         body.mediaType === 'video' || body.mediaType === 'document' || body.mediaType === 'audio'
@@ -438,10 +513,11 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
       const coordsText = Number.isFinite(Number(context.lat)) && Number.isFinite(Number(context.lng))
         ? `${Number(context.lat).toFixed(5)}, ${Number(context.lng).toFixed(5)}`
         : 'Pa koordinata';
+      const flowGuidance = buildFlowGuidance(flow);
 
       const prompt = `Ti je Sistemi Qendror i Inteligjencës Forenzike, Gjeo-Autenticitetit dhe Përputhshmërisë Ligjore i platformës "Zëri i Qytetarëve" në Republikën e Kosovës.
 
-Po analizon një ${mediaType === 'video' ? 'VIDEO (përmes kuadrove kryesore të saj)' : mediaType === 'document' ? 'DOKUMENT / FOTO DOKUMENTI' : 'FOTOGRAFI'} të ngarkuar nga një qytetar.
+Po analizon një ${mediaType === 'video' ? 'VIDEO (përmes kuadrove kryesore të saj)' : mediaType === 'document' ? 'DOKUMENT / FOTO DOKUMENTI' : 'FOTOGRAFI'} të ngarkuar nga një qytetar (Rrjedha / Flow: ${flow.toUpperCase()}).
 
 TË DHËNAT E BURIMIT (PROVENANCE):
 - Burimi i ngarkimit: ${captureSource === 'camera' ? 'KAMERË DIREKTE (Bërë live nga telefoni)' : 'GALERIA E PAJISJES (Zgjidhur nga galeria — KËRKON KUJDES MAKSIMAL!)'}
@@ -456,7 +532,7 @@ RREGULLAT STRIKTE TË INSPEKTIMIT (ZERO TOLERANCË NDAJ MASHTRIMEVE):
    - Nëse është me AI -> isAiGenerated = true, verdict = "rejected", rejectionCode = "AI_GENERATED".
 
 2. DETEKTIMI I FOTOVE NGA SHTETE TË HUAJA OSE INTERNETI (isForeignOrStock):
-   - SHUMË E RËNDËSISHME: Edhe kur qytetari e merr foton nga Galeria, ajo MUND të jetë foto e saktë që e ka shkrepur vetë më herët në Kosovë, POR dikush mund të shkarkojë foto të gropave/përmbytjeve/mbeturinave nga KINA, INDIA, SHBA, RUSIA, ose Google Images / Stock Photos dhe ta paraqesë si problem në Kosovë!
+   - SHUMË E RËNDËSISHME: Edhe kur qytetari e merr foton nga Galeria, ajo MUND të jetë foto e saktë që e ka shkrepur vetë më herët në Kosovë, POR dikush mund të shkarkojë foto nga KINA, INDIA, SHBA, RUSIA, ose Google Images / Stock Photos dhe ta paraqesë si foto nga Kosova!
    - Kontrollo me vëmendje çdo tregues vizual:
      a) Alfabetet dhe mbishkrimet në tabela rrugore/dyqane: Karakteret Kineze/Aziatike (漢字), Hindi, Arabe, tabela rrugore tipike amerikane ("Speed Limit", semaforë dhe shirita të verdhë amerikanë), ose cirilike ruse jashtë kontekstit ballkanik. Në Kosovë tabelat janë në Shqip (dhe serbisht/anglisht sipas standardit të RKS).
      b) Targat e veturave: Nëse shihen targa të huaja të largëta (p.sh. targa blu kineze, targa amerikane pa shirit evropian, targa aziatike/afrikane) në vend të targave RKS / evropiane.
@@ -465,17 +541,9 @@ RREGULLAT STRIKTE TË INSPEKTIMIT (ZERO TOLERANCË NDAJ MASHTRIMEVE):
    - Nëse fotoja është nga shtet i huaj (si Kina, SHBA, India etj.) ose e marrë nga interneti/stock -> isForeignOrStock = true, verdict = "rejected", rejectionCode = "FOREIGN_LOCATION" (ose "STOCK_OR_SCREENSHOT").
    - Nëse fotoja është nga Galeria POR tregon mjedis normal që përputhet plotësisht me Kosovën/rajonin dhe nuk ka shenja të huaja apo stock -> PRANOJE (isForeignOrStock = false).
 
-3. PËRPUTHSHMËRIA ME LIGJET E KOSOVËS (isLegallyCompliant):
-   - Kontrollo sipas Ligjit Nr. 06/L-082 për Mbrojtjen e të Dhënave Personale dhe Kodit Penal të Republikës së Kosovës:
-     a) Ndalohet ekspozimi keqdashës i letërnjoftimeve personale, pasaportave, kartelave bankare të personave të tretë -> rejectionCode = "PRIVACY_VIOLATION".
-     b) Ndalohet përmbajtja pornografike/NSFW, dhuna ekstreme, simbolet e urrejtjes -> rejectionCode = "ILLEGAL_CONTENT".
-   - Dokumentet zyrtare komunale, faturat publike, shkresat institucionale ose dëshmitë e problemeve publike LEJOHEN nëse nuk shkelin privatësinë e palëve të treta.
+${flowGuidance.privacyRule}
 
-4. RELEVANCA QYTETARE DHE KLASIFIKIMI (isRelevantCivicIssue):
-   - A tregon një problem real (infrastrukturë, rrugë, gropa, mbeturina, ujë, rrymë, ndriçim, shëndetësi, arsim, siguri, ambient, qen endacakë, ose dokument dëshmues)?
-   - Nëse është selfie, meme, foto tavanesh/dyshemeje pa kuptim ose objekt pa asnjë lidhje me raportim publik -> isRelevantCivicIssue = false, rejectionCode = "IRRELEVANT_OR_FAKE".
-   - Nëse pranohet, sugjero titullin, përshkrimin dhe kategorinë e saktë nga kjo listë:
-${SECTOR_CATEGORIES.join('\n')}`;
+${flowGuidance.relevanceRule}`;
 
       const response = await deps.generateContent({
         contents: {

@@ -20,7 +20,7 @@ import { KOSOVO_MUNICIPALITIES, MUNICIPALITY_COORDINATES } from '../lib/constant
 import { getReportTopicValueLabel, REPORT_TOPICS } from '../lib/reportTopics';
 import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { compressImage, looksLikeImage } from '../lib/imageCompress';
-import { scanMediaWithGemini, type CaptureSource, type MediaVerificationResult } from '../lib/aiMediaScanner';
+import { scanMediaWithGemini, verifySubmissionWithAI, type CaptureSource, type ContentVerificationResult, type MediaVerificationResult } from '../lib/aiMediaScanner';
 import { uploadReportPhotoViaApi } from '../lib/reportPhotoUpload';
 import { auth, db, uploadFileToStorage, MAX_UPLOAD_BYTES, MAX_REPORT_VIDEO_BYTES, REPORT_MEDIA_LIMITS, formatBytes } from '../lib/firebase';
 import { authHeaders } from '../lib/apiAuth';
@@ -318,6 +318,8 @@ export default function ReportIssue() {
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [aiInsights, setAiInsights] = useState<any>(null);
+  const [aiContentVerdict, setAiContentVerdict] = useState<ContentVerificationResult | null>(null);
+  const [honeypotWebsite, setHoneypotWebsite] = useState('');
   const [mediaError, setMediaError] = useState(false);
   
   // Form State
@@ -537,6 +539,7 @@ export default function ReportIssue() {
         file: targetMedia.file,
         mediaType: targetMedia.type,
         captureSource: targetMedia.captureSource,
+        flow: 'report',
         context: {
           title,
           description,
@@ -647,6 +650,7 @@ export default function ReportIssue() {
           file,
           mediaType: type,
           captureSource: inferredSource,
+          flow: 'report',
           context: {
             title,
             description,
@@ -772,7 +776,7 @@ export default function ReportIssue() {
       // videos and text are kept as sent; a person on the admin side reviews the report
       // (status 'Pending Review') and the citizen gets the Track ID straight away.
 
-      // Simulate AI Moderation for Text
+      // Simulate AI Moderation for Text + Live Gemini AI Content/Anti-Spam Verification
       // A moderation check that never answers must not hold the report: skip it after 12 s.
       const aiCheck = await withTimeout((async () => {
         const { validateReportByAI } = await import('../lib/moderation');
@@ -784,6 +788,21 @@ export default function ReportIssue() {
       
       if (!aiCheck.valid) {
         toast.error(aiCheck.error);
+        setIsSubmitting(false);
+        return;
+      }
+
+      setSubmitStage('Duke kryer verifikimin AI kundër spam-it...');
+      const contentCheck = await verifySubmissionWithAI({
+        flow: 'report',
+        title: title.trim(),
+        body: description.trim(),
+        municipality,
+        extraFields: { category, topicCategory, urgency },
+      });
+      setAiContentVerdict(contentCheck);
+      if (!contentCheck.approved) {
+        toast.error(contentCheck.reasonSq || 'Raportimi u refuzua nga kontrolli AI kundër spam-it.', { duration: 8000 });
         setIsSubmitting(false);
         return;
       }
@@ -822,7 +841,7 @@ export default function ReportIssue() {
       reportData.responseDueAt = getAccountabilityDueDate(reportData.createdAt, accountability.responseHours);
       reportData.accountabilityStatus = 'Në pritje';
 
-      if (currentUser?.email === 'reklama@admin.com' && isAd) {
+      if ((currentUser?.role === 'adsadmin' || currentUser?.role === 'superadmin') && isAd) {
         reportData.isAd = true;
         reportData.adLink = adLink;
       }
@@ -961,6 +980,8 @@ export default function ReportIssue() {
               aiCategoryScore: reportData.aiCategoryScore,
               aiRoutingReason: reportData.aiRoutingReason,
               aiForensicsReport: reportData.aiForensicsReport,
+              website: honeypotWebsite,
+              formLoadedAt: startTime.current,
             }),
           }, 20000);
 
@@ -1303,6 +1324,19 @@ export default function ReportIssue() {
 
       {step === 2 && !isSubmitting && !finishing && (
         <form onSubmit={handleSubmit} className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl p-4 sm:p-8 shadow-sm dark:shadow-none transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
+          {/* Hidden Anti-Spam Honeypot */}
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="report-website">Website</label>
+            <input
+              id="report-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypotWebsite}
+              onChange={(e) => setHoneypotWebsite(e.target.value)}
+            />
+          </div>
           <div className="absolute top-0 right-0 bg-indigo-600 text-white px-3 md:px-4 py-1 text-xs md:text-xs font-bold tracking-wide border-b-4 border-l-4 border-slate-900 dark:border-slate-700 rounded-bl-xl rounded-tr-xl">{dt(`Nr: 02`)}
           </div>
 
@@ -1652,7 +1686,7 @@ export default function ReportIssue() {
                 <span className="text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide">{dt(`Kërkoj statusin anonim në proces`)}</span>
               </label>
 
-              {currentUser?.email === 'reklama@admin.com' && (
+              {(currentUser?.role === 'adsadmin' || currentUser?.role === 'superadmin') && (
                 <div className="mt-2 md:mt-4 space-y-2">
                   <label className="flex items-center gap-4 cursor-pointer select-none bg-indigo-600/5 p-4 md:p-5 border-2 border-indigo-600/20 hover:border-indigo-600 transition-colors">
                     <input type="checkbox" checked={isAd} onChange={e => setIsAd(e.target.checked)} className="w-5 h-5 md:w-6 md:h-6 border border-indigo-600/20 rounded-xl text-blue-600 focus:ring-blue-600 transition-all rounded-xl" />
@@ -1667,6 +1701,29 @@ export default function ReportIssue() {
                       className="w-full px-[var(--spacing-4)] py-[var(--spacing-3)] bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-button)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition text-[var(--color-text)]"
                     />
                   )}
+                </div>
+              )}
+
+              {aiContentVerdict && (
+                <div
+                  role={aiContentVerdict.approved ? 'status' : 'alert'}
+                  className={cn(
+                    'flex items-start gap-2.5 rounded-xl border p-3.5 text-xs font-bold',
+                    aiContentVerdict.approved
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200'
+                      : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200'
+                  )}
+                >
+                  {aiContentVerdict.approved ? (
+                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                  ) : (
+                    <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                  )}
+                  <span>
+                    {aiContentVerdict.approved
+                      ? (aiContentVerdict.degraded ? 'Kontrolli bazik i sigurisë u krye.' : 'Verifikuar nga Gemini AI kundër spam-it.')
+                      : aiContentVerdict.reasonSq}
+                  </span>
                 </div>
               )}
             </div>

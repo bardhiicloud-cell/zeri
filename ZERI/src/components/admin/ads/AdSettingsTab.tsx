@@ -1,6 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import React from 'react';
-import { Eye, Check, Phone, Mail, MessageCircle, Building2, Sparkles, Save, Code } from 'lucide-react';
+import { Eye, Check, Phone, Mail, MessageCircle, Building2, Sparkles, Save, Code, ArrowUpRight } from 'lucide-react';
+import { AD_SECTIONS } from '../../../lib/adSections';
 
 
 
@@ -241,44 +242,68 @@ export default function AdSettingsTab({ contactForm, setContactForm, handleSaveS
                 {dt(`Kështu shfaqet për qytetarët kur ky vend është i lirë për rezervim:`)}
               </p>
 
-              {/* Mock Ad Banner Fallback Render */}
-              <div className="border border-slate-200 dark:border-white/10 bg-slate-900 text-white rounded-2xl p-5 relative overflow-hidden shadow-lg">
-                <div className="absolute top-0 right-0 bg-rose-600 text-white px-3 py-1 text-[11px] font-black uppercase tracking-wider rounded-bl-xl flex items-center gap-1.5">
-                  <Sparkles className="w-3 h-3 text-rose-200" />
-                  <span>{dt(`Hapësirë e Lirë Reklamuese`)}</span>
-                </div>
+              {/* Live Preview matching the real light/dark AdBanner placeholder */}
+              <div className="relative overflow-hidden rounded-xl border border-slate-200/90 bg-gradient-to-r from-white via-slate-50/95 to-blue-50/55 p-4 shadow-xs dark:border-slate-700/70 dark:from-slate-900 dark:via-slate-900/95 dark:to-blue-950/30">
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-blue-600 via-indigo-600 to-sky-500 opacity-85"
+                />
 
-                <div className="flex items-start gap-3 pt-2">
-                  <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 text-rose-400 flex items-center justify-center shrink-0">
-                    <Building2 className="w-5 h-5" />
+                <div className="relative z-10 flex flex-col gap-3 pl-2">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
+                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
+                        <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
+                        <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
+                          {dt('Hapësirë reklamimi')}
+                        </span>
+                      </div>
+                      <h4 className="text-sm font-black leading-snug tracking-tight text-slate-900 dark:text-white">
+                        {dt('Vendosni biznesin tuaj para qytetarëve të komunës suaj')}
+                      </h4>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        {contactForm.adSlogan}
+                      </p>
+                      {contactForm.adContactCompanyName && (
+                        <p className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {contactForm.adContactCompanyName}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[11px] font-extrabold text-rose-400 uppercase tracking-widest block">
-                      {dt(`VENDI I REKLAMËS SUAJ`)}
-                    </span>
-                    <h4 className="text-sm font-black text-white tracking-tight leading-snug mt-0.5">
-                      {contactForm.adContactCompanyName}
-                    </h4>
-                    <p className="text-xs text-slate-300 font-medium mt-1">
-                      {contactForm.adSlogan}
-                    </p>
 
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex min-h-9 items-center rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-black text-white shadow-xs">
+                      {dt('Kërko ofertë')}
+                    </span>
+                    <span className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200">
+                      <span>{dt('Paketat')}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                    {contactForm.adContactPhone && (
                       <a
                         href={`tel:${contactForm.adContactPhone.replace(/\s+/g, '')}`}
-                        className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-black flex items-center gap-1.5 shadow-sm"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
                       >
-                        <Phone className="w-3.5 h-3.5 text-white" />
+                        <Phone className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
                         <span>{contactForm.adContactPhone}</span>
                       </a>
-                      <span className="px-3 py-2 bg-emerald-600/20 text-emerald-300 border border-emerald-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5">
-                        <MessageCircle className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>WhatsApp</span>
+                    )}
+                    {contactForm.adWhatsApp && (
+                      <span className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-3 py-1.5 text-xs font-bold text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{dt('WhatsApp')}</span>
                       </span>
-                    </div>
+                    )}
                   </div>
                 </div>
               </div>
+              <p className="mt-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {AD_SECTIONS.length - 1} {dt('Faqja')} · {dt('Të gjitha Seksionet')}
+              </p>
             </div>
 
             {/* Quick Tips */}

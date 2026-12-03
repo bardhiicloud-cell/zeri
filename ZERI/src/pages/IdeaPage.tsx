@@ -1,9 +1,10 @@
 import { BackLink } from '../components/BackLink';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowDown, CheckCircle2, Lightbulb, Send, Loader2, Target, Users, MapPinned } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { postPublic } from '../lib/publicSubmit';
+import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
 import AdBanner from '../components/AdBanner';
 import { AuraPage, AuraHero, AuraNote, AuraOrbit } from '../components/aura/Aura';
 
@@ -32,6 +33,8 @@ export default function IdeaPage() {
   const [impact, setImpact] = useState('');
   const [audience, setAudience] = useState('Të gjithë qytetarët');
   const [scope, setScope] = useState('Të gjitha komunat');
+  const [website, setWebsite] = useState('');
+  const formLoadedAtRef = useRef<number>(Date.now());
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const checks = [title.trim().length >= 5, problem.trim().length >= 20, solution.trim().length >= 20, impact.trim().length >= 10];
@@ -49,8 +52,28 @@ export default function IdeaPage() {
 
     setIsSubmitting(true);
     try {
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'idea',
+        title: title.trim(),
+        body: `${problem.trim()}\n${solution.trim()}`,
+        municipality: scope,
+        extraFields: { category, impact: impact.trim(), audience },
+      });
+      if (!aiCheck.approved) {
+        toast.error(aiCheck.reasonSq || 'Ideja u refuzua nga kontrolli AI kundër spam-it.', { duration: 7000 });
+        return;
+      }
+
       const result = await postPublic('/api/v1/public/ideas', {
-        title, category, problem, solution, impact, audience, scope,
+        title,
+        category,
+        problem,
+        solution,
+        impact,
+        audience,
+        scope,
+        website,
+        formLoadedAt: formLoadedAtRef.current,
       });
       if (!result.ok) {
         toast.error(result.error || 'Ideja nuk u dërgua. Ju lutemi provoni përsëri.');
@@ -62,8 +85,10 @@ export default function IdeaPage() {
       setProblem('');
       setSolution('');
       setImpact('');
+      setWebsite('');
       setAudience('Të gjithë qytetarët');
       setScope('Të gjitha komunat');
+      formLoadedAtRef.current = Date.now();
     } catch (error) {
       console.error('Gabim gjatë ruajtjes së idesë:', error);
       toast.error('Ideja nuk u dërgua. Teksti juaj është ruajtur në faqe; provoni përsëri.');
@@ -116,6 +141,19 @@ export default function IdeaPage() {
         </aside>
 
         <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="au-tile space-y-4 p-4 sm:p-6">
+          {/* Hidden Anti-Spam Honeypot */}
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="idea-website">Website</label>
+            <input
+              id="idea-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </div>
           {sentReference && (
             <div role="status" className="flex items-start gap-3 rounded-xl bg-emerald-500/10 p-3.5 text-[13px] text-emerald-800 dark:text-emerald-200">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

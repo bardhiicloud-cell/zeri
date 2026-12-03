@@ -19,6 +19,8 @@ import { FieldValue, type Firestore, type Transaction } from 'firebase-admin/fir
 import { extractHashtags, extractMentions, toHandle } from '../src/lib/forumTrends';
 import { createRateLimiter } from './directMessages';
 import { audienceAllows, normalizeForumPrefs, wantsNotification } from '../src/lib/forumPrefs';
+import { evaluateTextSpamHeuristics } from './antiSpam';
+import { verifySubmissionContent } from './aiContentVerifier';
 
 export const COMMENT_MAX = 1000;
 export const POST_MAX = 5000;
@@ -190,6 +192,8 @@ export async function addComment(fs: Firestore, input: AddCommentInput): Promise
   if (!isSafeId(input.postId) || !isSafeId(input.uid)) throw new PostError('Kërkesa nuk është e vlefshme.', 400, 'bad_request');
   const { text, error } = cleanText(input.text, COMMENT_MAX);
   if (error) throw new PostError(error, 400, 'bad_text');
+  const spamCheck = evaluateTextSpamHeuristics(text, { allowShort: true });
+  if (spamCheck.blocked) throw new PostError(spamCheck.reasonSq, 400, 'spam_or_abuse');
   const mentionUids = [...new Set((input.mentionUids ?? []).filter(isSafeId))].slice(0, MAX_MENTION_NOTIFICATIONS);
 
   const result = await fs.runTransaction(async (tx) => {
@@ -327,6 +331,8 @@ export async function editPost(fs: Firestore, input: { postId: string; uid: stri
   if (!isSafeId(input.postId) || !isSafeId(input.uid)) throw new PostError('Kërkesa nuk është e vlefshme.', 400, 'bad_request');
   const { text, error } = cleanText(input.content, POST_MAX);
   if (error) throw new PostError(error, 400, 'bad_text');
+  const spamCheck = evaluateTextSpamHeuristics(text, { allowShort: true });
+  if (spamCheck.blocked) throw new PostError(spamCheck.reasonSq, 400, 'spam_or_abuse');
   await fs.runTransaction(async (tx) => {
     const { ref, data } = await loadPost(tx, fs, input.postId);
     if (data.authorId !== input.uid) throw new PostError('Vetëm autori mund ta redaktojë postimin.', 403, 'forbidden');
@@ -482,8 +488,13 @@ export function registerForumPostRoutes(app: Express, deps: ForumPostDeps): void
     const uid = uidOf(req, res); if (!uid) return;
     if (!allowComment(uid)) return res.status(429).json({ error: 'Po komentoni shumë shpejt. Prisni pak.', code: 'rate_limited' });
     try {
+      const rawText = String(req.body?.text ?? '');
+      const ai = await verifySubmissionContent({ flow: 'comment', body: rawText });
+      if (!ai.approved) {
+        return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
+      }
       const out = await addComment(deps.db(), {
-        postId: req.params.postId, uid, text: String(req.body?.text ?? ''),
+        postId: req.params.postId, uid, text: rawText,
         parentId: req.body?.parentId ? String(req.body.parentId) : undefined,
         mentionUids: Array.isArray(req.body?.mentionUids) ? req.body.mentionUids.map(String) : [],
       });
@@ -516,8 +527,14 @@ export function registerForumPostRoutes(app: Express, deps: ForumPostDeps): void
   app.patch('/api/v1/forum/posts/:postId', deps.requireAuth, async (req, res) => {
     const uid = uidOf(req, res); if (!uid) return;
     if (!allowEdit(uid)) return res.status(429).json({ error: 'Po redaktoni shumë shpejt. Prisni pak.', code: 'rate_limited' });
-    try { return res.json(await editPost(deps.db(), { postId: req.params.postId, uid, content: String(req.body?.content ?? '') })); }
-    catch (e) { return fail(res, e, 'edit'); }
+    try {
+      const rawContent = String(req.body?.content ?? '');
+      const ai = await verifySubmissionContent({ flow: 'comment', body: rawContent });
+      if (!ai.approved) {
+        return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
+      }
+      return res.json(await editPost(deps.db(), { postId: req.params.postId, uid, content: rawContent }));
+    } catch (e) { return fail(res, e, 'edit'); }
   });
 
   // Default: soft delete (restorable for 30 days). ?permanent=1 erases it for good.

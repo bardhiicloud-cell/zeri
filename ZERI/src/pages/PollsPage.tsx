@@ -1,39 +1,94 @@
 import { dt } from '@/src/lib/dt';
 import { AuraOrbit, AuraHero, AuraStats } from '../components/aura/Aura';
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useStore } from '../lib/store';
+import { auth } from '../lib/firebase';
+import { isGuestFirebaseUser } from '../lib/guestSession';
+import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
+import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { submitPollProposal } from '../lib/directSubmissions';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Vote, CheckCircle2, BarChart3, Clock, Lock, ShieldCheck, TrendingUp, Users, Share2, ChevronDown, Trophy } from 'lucide-react';
+import {
+  Vote,
+  CheckCircle2,
+  BarChart3,
+  Clock,
+  Lock,
+  ShieldCheck,
+  TrendingUp,
+  Users,
+  Share2,
+  ChevronDown,
+  Trophy,
+  Plus,
+  X,
+  Trash2,
+  Send,
+  Loader2,
+  Sparkles,
+  LogIn,
+  AlertTriangle,
+} from 'lucide-react';
 import { cn } from '../lib/utils';
 import toast from 'react-hot-toast';
 import AdBanner from '../components/AdBanner.tsx';
 import { shareNatively } from '../lib/share';
 import { filterByScope, isSpecificScope } from '../lib/municipalityScope';
 
+const PROPOSAL_CATEGORIES = [
+  'Opinion Publik',
+  'Infrastrukturë',
+  'Shëndetësi',
+  'Arsim',
+  'Mjedis',
+  'Transport & Trafik',
+  'Buxhet & Shërbime',
+  'Tjetër',
+];
+
 export default function PollsPage() {
-  const polls = useStore(state => state.polls);
-  const votePoll = useStore(state => state.votePoll);
-  const currentUser = useStore(state => state.currentUser);
-  const userMunicipality = useStore(state => state.userMunicipality);
+  const polls = useStore((state) => state.polls);
+  const votePoll = useStore((state) => state.votePoll);
+  const currentUser = useStore((state) => state.currentUser);
+  const userMunicipality = useStore((state) => state.userMunicipality);
+  const [searchParams] = useSearchParams();
+  const sharedPollId = searchParams.get('poll')?.trim() || '';
+
   const [filter, setFilter] = useState<'all' | 'active' | 'ended'>('active');
+  const [highlightedPollId, setHighlightedPollId] = useState<string>(sharedPollId);
   const [votedPolls, setVotedPolls] = useState<string[]>([]);
-  /**
-   * pollId -> optionId. The record of *which* option was chosen, not just that
-   * a vote happened.
-   *
-   * Without this the page could only say "you have voted", so once the results
-   * bars appeared there was no way to tell which one was yours — the bar for
-   * the option you picked looked exactly like the bar for the option that won.
-   * It also let a second tap silently move the vote, because `votedPolls`
-   * blocked the write but not the intent.
-   */
   const [votedOptions, setVotedOptions] = useState<Record<string, string>>({});
-  /**
-   * Polls whose full result breakdown is open. Results stay hidden until the
-   * citizen has voted (or the poll has closed), which is the only way a survey
-   * measures opinion rather than bandwagon.
-   */
   const [expandedResults, setExpandedResults] = useState<string[]>([]);
+  const [showAuthNotice, setShowAuthNotice] = useState(false);
+
+  // "Propozo një Sondazh" modal state
+  const [isProposeOpen, setIsProposeOpen] = useState(false);
+  const [proposing, setProposing] = useState(false);
+  const [proposalError, setProposalError] = useState('');
+  const [proposalFields, setProposalFields] = useState<Record<string, string>>({});
+  const proposalLoadedAtRef = useRef<number>(Date.now());
+  const [proposal, setProposal] = useState({
+    question: '',
+    description: '',
+    municipality: isSpecificScope(userMunicipality) ? userMunicipality : 'Nacionale',
+    category: PROPOSAL_CATEGORIES[0],
+    options: ['', ''],
+    website: '', // hidden honeypot
+  });
+
+  const isRegisteredVoter = Boolean(
+    currentUser &&
+      currentUser.role !== 'guest' &&
+      (!auth.currentUser || !isGuestFirebaseUser(auth.currentUser)),
+  );
+
+  const openProposeModal = () => {
+    proposalLoadedAtRef.current = Date.now();
+    setProposalError('');
+    setProposalFields({});
+    setIsProposeOpen(true);
+  };
 
   useEffect(() => {
     try {
@@ -47,8 +102,37 @@ export default function PollsPage() {
     }
   }, []);
 
+  // Deep-link support: `?poll=<id>` ensures the shared poll is visible, scrolled into view, and highlighted.
+  useEffect(() => {
+    if (!sharedPollId) return;
+    setHighlightedPollId(sharedPollId);
+    const target = polls.find((p) => p.id === sharedPollId);
+    if (target) {
+      const isExpired = new Date(target.expiresAt) < new Date();
+      if (isExpired && filter === 'active') {
+        setFilter('all');
+      }
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById(`poll-${sharedPollId}`);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }, 180);
+      return () => window.clearTimeout(timer);
+    }
+  }, [sharedPollId, polls, filter]);
+
+  useEffect(() => {
+    if (!isProposeOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsProposeOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isProposeOpen]);
+
   const persistVote = (pollId: string, optionId: string) => {
-    const newVoted = [...votedPolls, pollId];
+    const newVoted = votedPolls.includes(pollId) ? votedPolls : [...votedPolls, pollId];
     const newOptions = { ...votedOptions, [pollId]: optionId };
     setVotedPolls(newVoted);
     setVotedOptions(newOptions);
@@ -61,16 +145,18 @@ export default function PollsPage() {
   };
 
   const handleVote = async (pollId: string, optionId: string) => {
-    if (!currentUser) {
-      toast.error(dt('Identifikohu për të votuar'));
+    if (!isRegisteredVoter) {
+      setShowAuthNotice(true);
+      toast.error(
+        'Për të votuar në sondazhe kërkohet llogari e regjistruar (jo mysafir), për të parandaluar votat e dyfishta.',
+        { duration: 6000 },
+      );
       return;
     }
     if (votedPolls.includes(pollId)) {
       toast.error(dt('Keni votuar tashmë'));
       return;
     }
-    // The server decides: it holds the one-vote-per-account record. Only a
-    // confirmed vote is celebrated or remembered locally.
     const result = await votePoll(pollId, optionId);
     if (result.status !== 'voted') {
       if (result.status === 'already_voted') {
@@ -79,47 +165,131 @@ export default function PollsPage() {
       } else if (result.status === 'expired') {
         toast.error(dt('Ky sondazh ka përfunduar.'));
       } else if (result.status === 'unauthorized') {
-        toast.error(dt('Identifikohu për të votuar'));
+        setShowAuthNotice(true);
+        toast.error('Identifikohu me një llogari të regjistruar për të votuar.');
       } else {
-        toast.error(dt('Vota nuk u regjistrua. Provoni përsëri.'));
+        toast.error(result.message || dt('Vota nuk u regjistrua. Provoni përsëri.'));
       }
       return;
     }
     toast.success(dt('Vota juaj u regjistrua. Faleminderit për kontributin!'));
     persistVote(pollId, optionId);
-    // Reveal the breakdown immediately: the citizen just committed, and the
-    // next thing they want is the comparison. This is also the moment the
-    // "Vota juaj" marker is most useful.
-    setExpandedResults((current) => current.includes(pollId) ? current : [...current, pollId]);
+    setExpandedResults((current) => (current.includes(pollId) ? current : [...current, pollId]));
   };
 
   const toggleResults = (pollId: string) => {
     setExpandedResults((current) =>
-      current.includes(pollId) ? current.filter((id) => id !== pollId) : [...current, pollId]
+      current.includes(pollId) ? current.filter((id) => id !== pollId) : [...current, pollId],
     );
   };
 
+  const handleProposalOptionChange = (index: number, value: string) => {
+    setProposal((prev) => {
+      const next = [...prev.options];
+      next[index] = value;
+      return { ...prev, options: next };
+    });
+  };
+
+  const addProposalOption = () => {
+    setProposal((prev) =>
+      prev.options.length < 5 ? { ...prev, options: [...prev.options, ''] } : prev,
+    );
+  };
+
+  const removeProposalOption = (index: number) => {
+    setProposal((prev) =>
+      prev.options.length > 2
+        ? { ...prev, options: prev.options.filter((_, idx) => idx !== index) }
+        : prev,
+    );
+  };
+
+  const handleProposalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (proposing) return;
+    setProposalError('');
+    setProposalFields({});
+
+    const cleanedOptions = proposal.options.map((o) => o.trim()).filter(Boolean);
+    if (proposal.question.trim().length < 12) {
+      setProposalError('Pyetja e sondazhit duhet të ketë të paktën 12 shkronja.');
+      return;
+    }
+    if (cleanedOptions.length < 2) {
+      setProposalError('Shkruani të paktën 2 opsione votimi.');
+      return;
+    }
+
+    setProposing(true);
+    try {
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'poll_proposal',
+        title: proposal.question.trim(),
+        body: proposal.description.trim(),
+        municipality: proposal.municipality,
+        extraFields: {
+          category: proposal.category,
+          options: cleanedOptions,
+        },
+      });
+      if (!aiCheck.approved) {
+        const msg = aiCheck.reasonSq || 'Propozimi u refuzua nga kontrolli AI kundër spam-it.';
+        setProposalError(msg);
+        toast.error(msg, { duration: 6000 });
+        return;
+      }
+
+      const result = await submitPollProposal({
+        question: proposal.question.trim(),
+        description: proposal.description.trim(),
+        municipality: proposal.municipality,
+        category: proposal.category,
+        options: cleanedOptions,
+        website: proposal.website,
+        formLoadedAt: proposalLoadedAtRef.current,
+      });
+
+      if (!result.ok) {
+        setProposalFields(result.fields);
+        setProposalError(result.error || 'Propozimi nuk u dërgua. Provoni përsëri.');
+        toast.error(result.error || 'Propozimi nuk u dërgua.');
+        return;
+      }
+
+      toast.success(
+        result.reference && result.reference !== 'OK'
+          ? `Propozimi u dërgua për shqyrtim nga administratori (${result.reference}).`
+          : 'Propozimi i sondazhit u dërgua për shqyrtim nga administratori.',
+        { duration: 7000 },
+      );
+      setIsProposeOpen(false);
+      setProposal({
+        question: '',
+        description: '',
+        municipality: isSpecificScope(userMunicipality) ? userMunicipality : 'Nacionale',
+        category: PROPOSAL_CATEGORIES[0],
+        options: ['', ''],
+        website: '',
+      });
+    } finally {
+      setProposing(false);
+    }
+  };
+
   const filteredPolls = useMemo(() => {
-    // Municipality-scoped polls follow the global scope, so a citizen who has
-    // chosen Pejë is not shown nationwide questions next to their local ones.
     const scoped = isSpecificScope(userMunicipality)
       ? filterByScope(polls, userMunicipality)
       : polls;
-    return scoped.filter(p => {
+    return scoped.filter((p) => {
+      if (sharedPollId && p.id === sharedPollId) return true;
       const isExpired = new Date(p.expiresAt) < new Date();
       if (filter === 'active') return !isExpired;
       if (filter === 'ended') return isExpired;
       return true;
     });
-  }, [polls, filter, userMunicipality]);
+  }, [polls, filter, userMunicipality, sharedPollId]);
 
-  /**
-   * The "city priorities" strip used to be three hard-coded percentages
-   * ("Rrugët: 42%", "Shëndeti: 31%", "Transporti: 27%") that no vote ever
-   * moved — a citizen voted, and the numbers stayed exactly where they were.
-   * They are now the three leading options across every poll that carries a
-   * category, derived from the same totals the cards display.
-   */
   const leadingPriorities = useMemo(() => {
     const totals = new Map<string, { label: string; votes: number }>();
     polls.forEach((poll) => {
@@ -142,11 +312,9 @@ export default function PollsPage() {
 
   const handleSharePoll = async (question: string, description?: string, pollId?: string) => {
     const result = await shareNatively({
-      // Deep link to this specific poll. `window.location.href` was the router
-      // root, so a shared poll arrived at the dashboard with no poll attached.
       url: pollId
-        ? `${window.location.origin}${window.location.pathname}#/sondazhet?poll=${encodeURIComponent(pollId)}`
-        : window.location.href,
+        ? `${window.location.origin}/sondazhet?poll=${encodeURIComponent(pollId)}`
+        : `${window.location.origin}/sondazhet`,
       title: question,
       text: description || dt('Merr pjesë në sondazhin publik në platformë.'),
     });
@@ -154,35 +322,77 @@ export default function PollsPage() {
   };
 
   return (
-    <div className="page-shell min-h-screen bg-(--color-page) dark:bg-(--color-brand-dark) transition-colors pb-24 font-sans text-[var(--color-text)] dark:text-white dark:text-slate-100 selection:bg-rose-500/30">
+    <div className="page-shell min-h-screen bg-(--color-page) dark:bg-(--color-brand-dark) transition-colors pb-24 font-sans text-[var(--color-text)] dark:text-slate-100 selection:bg-rose-500/30">
       <div className="mx-auto mb-6 max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
-        <AuraHero visual={<AuraOrbit core={Vote} />} tone="violet" live eyebrow={dt(`Votim publik`)} icon={Vote}
+        <AuraHero
+          visual={<AuraOrbit core={Vote} />}
+          tone="violet"
+          live
+          eyebrow={dt(`Votim publik`)}
+          icon={Vote}
           title={dt(`Sondazhet & Pjesëmarrja Qytetare`)}
           subtitle={dt(`Votoni në sondazhet aktive. Çdo llogari voton një herë për sondazh. Rezultatet shfaqen si totale; zgjedhja juaj individuale nuk shfaqet publikisht, por sistemi ruan që keni votuar për të parandaluar votat e dyfishta.`)}
-          aside={<AuraStats items={[
-            { value: polls.reduce((acc, p) => acc + (p.totalVotes || 0), 0).toLocaleString(), label: dt('Vota gjithsej') },
-            { value: polls.filter(p => new Date(p.expiresAt) >= new Date()).length, label: dt('Aktive') },
-          ]} />} />
+          actions={
+            <>
+              <button
+                type="button"
+                onClick={openProposeModal}
+                className="au-btn au-btn-light"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Propozo një Sondazh
+              </button>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 py-2 text-xs font-bold text-white backdrop-blur">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Mbrojtur me anti-spam
+              </span>
+            </>
+          }
+          aside={
+            <AuraStats
+              items={[
+                { value: polls.reduce((acc, p) => acc + (p.totalVotes || 0), 0).toLocaleString(), label: dt('Vota gjithsej') },
+                { value: polls.filter((p) => new Date(p.expiresAt) >= new Date()).length, label: dt('Aktive') },
+              ]}
+            />
+          }
+        />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Inline Ad Banner */}
-        <div className="mb-6">
-          <AdBanner position="inline" />
-        </div>
-        {/*
-          Statistics.
+        {/* Account verification notice for guests / unauthenticated visitors */}
+        {(!isRegisteredVoter || showAuthNotice) && !isRegisteredVoter && (
+          <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 p-4 text-sm text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-indigo-100 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
+              <div>
+                <p className="font-bold">
+                  Votimi i verifikuar kundër manipulimit (1 llogari = 1 votë)
+                </p>
+                <p className="mt-0.5 text-xs text-indigo-900/80 dark:text-indigo-200/80">
+                  Mund t’i shihni sondazhet dhe të propozoni tema lirisht, ndërsa për të votuar nevojitet një llogari e regjistruar (llogaritë mysafir nuk lejohen për të parandaluar votimin e dyfishtë).
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition"
+              >
+                <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
+                Kyçu
+              </Link>
+              <Link
+                to="/register"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-500/40 dark:bg-slate-900 dark:text-indigo-200 transition"
+              >
+                Krijo llogari
+              </Link>
+            </div>
+          </div>
+        )}
 
-          These sat on `transform -translate-y-14` to overlap the hero, but their
-          parent reserved no space for the shift, so the row was pulled up over
-          the sponsor banner and the hero's own text. The overlap was decorative
-          and cost legibility.
-
-          Now it is a plain grid with a small negative offset of its own that is
-          accounted for by the wrapper's padding, so nothing can collide at any
-          breakpoint and the row reflows to two columns on a phone instead of
-          wrapping mid-icon.
-        */}
+        {/* Statistics */}
         <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
           {[
             {
@@ -202,8 +412,6 @@ export default function PollsPage() {
               tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
               label: dt('Rregulli i votimit'),
               value: dt('Një votë për llogari'),
-              // The voting rule is a sentence, not a count, so it renders at
-              // the same optical size as the numbers above it.
               isText: true,
             },
           ].map((stat) => (
@@ -221,7 +429,7 @@ export default function PollsPage() {
                 <p
                   className={cn(
                     'mt-0.5 truncate font-black tracking-tight text-slate-900 dark:text-white',
-                    stat.isText ? 'text-sm' : 'text-2xl'
+                    stat.isText ? 'text-sm' : 'text-2xl',
                   )}
                 >
                   {stat.value}
@@ -234,15 +442,25 @@ export default function PollsPage() {
         <div className="mb-8 rounded-[28px] border border-slate-200/80 bg-white/80 p-4 shadow-[0_15px_50px_-18px_rgba(15,23,42,0.18)] backdrop-blur-sm dark:border-white/10 dark:bg-slate-900/80 md:p-5">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-rose-700 dark:text-rose-400">{dt('Prioritetet e qytetit')}</p>
-              <h2 className="mt-2 text-xl font-black text-slate-900 dark:text-white md:text-2xl">{dt('Debate të hapura dhe vendimmarrje me ndikim të drejtpërdrejtë')}</h2>
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-rose-700 dark:text-rose-400">
+                {dt('Prioritetet e qytetit')}
+              </p>
+              <h2 className="mt-2 text-xl font-black text-slate-900 dark:text-white md:text-2xl">
+                {dt('Debate të hapura dhe vendimmarrje me ndikim të drejtpërdrejtë')}
+              </h2>
             </div>
             <div className="flex flex-wrap gap-2">
-              {leadingPriorities.length > 0 ? leadingPriorities.map((item) => (
-                <div key={item.label} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
-                  {item.label}: <span className="text-rose-700 dark:text-rose-400">{item.value}</span>
-                </div>
-              )) : (
+              {leadingPriorities.length > 0 ? (
+                leadingPriorities.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {item.label}:{' '}
+                    <span className="text-rose-700 dark:text-rose-400">{item.value}</span>
+                  </div>
+                ))
+              ) : (
                 <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-400">
                   {dt('Rezultatet shfaqen sapo të regjistrohet vota e parë.')}
                 </div>
@@ -252,56 +470,76 @@ export default function PollsPage() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
-          <div className="flex bg-slate-200/50 dark:bg-slate-700/50 dark:bg-slate-800/50 p-1.5 rounded-[var(--radius-card)] w-full sm:w-auto overflow-x-auto custom-scrollbar">
-            {['active', 'all', 'ended'].map((f) => (
+          <div className="flex bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-[var(--radius-card)] w-full sm:w-auto overflow-x-auto custom-scrollbar">
+            {(['active', 'all', 'ended'] as const).map((f) => (
               <button
                 key={f}
-                onClick={() => setFilter(f as any)}
+                type="button"
+                onClick={() => setFilter(f)}
                 className={cn(
-                  "flex-1 sm:flex-none px-6 py-2.5 rounded-xl font-bold text-xs transition uppercase tracking-widest whitespace-nowrap",
+                  'flex-1 sm:flex-none px-6 py-2.5 rounded-xl font-bold text-xs transition uppercase tracking-widest whitespace-nowrap',
                   filter === f
-                    ? f === 'active' ? 'bg-rose-600 text-white shadow-sm dark:shadow-none' : 'bg-slate-900 dark:bg-slate-800 text-white dark:text-white shadow-sm dark:shadow-none'
-                    : 'text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] hover:text-[var(--color-text)] dark:text-white dark:text-slate-100 hover:bg-slate-200/50 dark:bg-slate-700/50 dark:hover:bg-slate-800 dark:bg-slate-800/50'
+                    ? f === 'active'
+                      ? 'bg-rose-600 text-white shadow-sm dark:shadow-none'
+                      : 'bg-slate-900 dark:bg-slate-700 text-white shadow-sm dark:shadow-none'
+                    : 'text-[var(--color-text-muted)] hover:text-[var(--color-text)] dark:hover:text-white hover:bg-slate-200/50 dark:hover:bg-slate-800',
                 )}
               >
                 {dt(f === 'active' ? 'Aktive' : f === 'all' ? 'Të Gjitha' : 'Të Mbyllura')}
               </button>
             ))}
           </div>
+          <button
+            type="button"
+            onClick={openProposeModal}
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-rose-600 dark:bg-white dark:text-slate-900 dark:hover:bg-rose-500 dark:hover:text-white"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Propozo një Sondazh
+          </button>
         </div>
 
         {/* Polls Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
           <AnimatePresence mode="popLayout">
-            {filteredPolls.map(poll => {
+            {filteredPolls.map((poll) => {
               const hasVoted = votedPolls.includes(poll.id);
               const chosenOptionId = votedOptions[poll.id];
               const isExpired = new Date(poll.expiresAt) < new Date();
               const isClosed = isExpired;
-                            const isRevealed = hasVoted || isClosed || expandedResults.includes(poll.id);
+              const isRevealed = hasVoted || isClosed || expandedResults.includes(poll.id);
               const canReveal = isClosed || poll.totalVotes > 0;
+              const isHighlighted = highlightedPollId === poll.id;
 
               const totalVotes = poll.totalVotes || 0;
-              /**
-               * The winning option, computed once. It used to be recomputed
-               * inside every option's `className` with a `Math.max` over the
-               * whole array, and the "is this the winner" test compared two
-               * *rounded* percentages — so two options at 33.4% and 33.6% both
-               * rendered as the winner and both got a red border. Halved here,
-               * on the raw totals.
-               */
-              const winningVotes = poll.options.reduce((max, o) => Math.max(max, o.votes || 0), 0);
+              const winningVotes = poll.options.reduce(
+                (max, o) => Math.max(max, o.votes || 0),
+                0,
+              );
 
               return (
                 <motion.div
+                  id={`poll-${poll.id}`}
                   key={poll.id}
                   layout
                   initial={{ opacity: 0, scale: 0.95, y: 20 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.95 }}
-                  className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[26px] overflow-hidden flex flex-col hover:shadow-[0_24px_52px_-28px_rgba(15,23,42,0.28)] dark:hover:shadow-none hover:border-slate-300 dark:hover:border-white/20 transition-all duration-500 group"
+                  className={cn(
+                    'bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border rounded-[26px] overflow-hidden flex flex-col hover:shadow-[0_24px_52px_-28px_rgba(15,23,42,0.28)] dark:hover:shadow-none transition-all duration-500 group scroll-mt-24',
+                    isHighlighted
+                      ? 'border-rose-500 ring-2 ring-rose-500/30 shadow-lg'
+                      : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20',
+                  )}
                 >
-                  <div className={cn("h-1.5 w-full transition-colors", isClosed ? "bg-slate-300 dark:bg-slate-700" : "bg-gradient-to-r from-rose-500 via-orange-400 to-cyan-500")} />
+                  <div
+                    className={cn(
+                      'h-1.5 w-full transition-colors',
+                      isClosed
+                        ? 'bg-slate-300 dark:bg-slate-700'
+                        : 'bg-gradient-to-r from-rose-500 via-orange-400 to-cyan-500',
+                    )}
+                  />
 
                   <div className="p-5 md:p-6 flex-1 flex flex-col">
                     <div className="flex items-center justify-between mb-4">
@@ -311,11 +549,13 @@ export default function PollsPage() {
                       <div className="flex items-center gap-2">
                         {isClosed ? (
                           <span className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 text-[var(--color-text-muted)] dark:text-slate-300 text-xs font-bold uppercase rounded-full border border-slate-200 dark:border-white/10">
-                            <CheckCircle2 className="w-3.5 h-3.5" />{dt(`Përfunduar`)}
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            {dt(`Përfunduar`)}
                           </span>
                         ) : (
                           <span className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs font-bold uppercase rounded-full border border-emerald-200 dark:border-emerald-500/20">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />{dt(`Aktiv`)}
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                            {dt(`Aktiv`)}
                           </span>
                         )}
                       </div>
@@ -331,7 +571,8 @@ export default function PollsPage() {
                     <div className="space-y-3 mt-6 flex-1">
                       {poll.options.map((option, idx) => {
                         const votes = option.votes || 0;
-                        const percent = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+                        const percent =
+                          totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
                         const isMyChoice = chosenOptionId === option.id;
                         const isWinner = votes > 0 && votes === winningVotes;
 
@@ -342,35 +583,37 @@ export default function PollsPage() {
                                 aria-label={`${option.text}: ${percent}%${isMyChoice ? ' — vota juaj' : ''}`}
                                 className={cn(
                                   'relative flex w-full items-center justify-between overflow-hidden rounded-[var(--radius-card)] border p-4',
-                                  // The option the citizen actually chose is the
-                                  // only one drawn in blue. Everything else is
-                                  // neutral, so "which did I pick" is answered by
-                                  // colour, not by reading a small badge.
                                   isMyChoice
                                     ? 'border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20 dark:bg-blue-950/30'
-                                    : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-800/80'
+                                    : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-800/80',
                                 )}
                               >
                                 <motion.div
                                   initial={{ width: 0 }}
                                   animate={{ width: `${percent}%` }}
-                                  transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: idx * 0.1 }}
+                                  transition={{
+                                    duration: 1,
+                                    ease: [0.16, 1, 0.3, 1],
+                                    delay: idx * 0.1,
+                                  }}
                                   className={cn(
                                     'absolute inset-y-0 left-0 rounded-r-xl',
                                     isMyChoice
                                       ? 'bg-blue-100 dark:bg-blue-500/25'
                                       : isWinner
                                         ? 'bg-rose-100/70 dark:bg-rose-500/15'
-                                        : 'bg-slate-200/50 dark:bg-slate-700/40'
+                                        : 'bg-slate-200/50 dark:bg-slate-700/40',
                                   )}
                                 />
                                 <div className="relative z-10 flex min-w-0 items-center gap-2">
-                                  <span className={cn(
-                                    'truncate text-[13px]',
-                                    isMyChoice
-                                      ? 'font-black text-blue-900 dark:text-blue-100'
-                                      : 'font-bold text-slate-800 dark:text-slate-100'
-                                  )}>
+                                  <span
+                                    className={cn(
+                                      'truncate text-[13px]',
+                                      isMyChoice
+                                        ? 'font-black text-blue-900 dark:text-blue-100'
+                                        : 'font-bold text-slate-800 dark:text-slate-100',
+                                    )}
+                                  >
                                     {option.text}
                                   </span>
                                   {isMyChoice && (
@@ -388,16 +631,21 @@ export default function PollsPage() {
                                   <span className="text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">
                                     {votes} {dt('vota')}
                                   </span>
-                                  <span className={cn(
-                                    'w-10 text-right text-sm font-black',
-                                    isMyChoice ? 'text-blue-700 dark:text-blue-200' : 'text-slate-900 dark:text-white'
-                                  )}>
+                                  <span
+                                    className={cn(
+                                      'w-10 text-right text-sm font-black',
+                                      isMyChoice
+                                        ? 'text-blue-700 dark:text-blue-200'
+                                        : 'text-slate-900 dark:text-white',
+                                    )}
+                                  >
                                     {percent}%
                                   </span>
                                 </div>
                               </div>
                             ) : (
                               <button
+                                type="button"
                                 onClick={() => handleVote(poll.id, option.id)}
                                 className="flex w-full cursor-pointer items-center justify-between rounded-[var(--radius-card)] border-2 border-slate-200 bg-[var(--color-surface)] p-4 text-left transition hover:border-rose-300 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:border-white/10 dark:bg-[var(--color-surface-dark)] dark:hover:border-rose-500 dark:hover:shadow-none group/opt"
                               >
@@ -413,11 +661,6 @@ export default function PollsPage() {
                         );
                       })}
 
-                      {/**
-                       * Results toggle. It only offers to reveal once there is
-                       * something to reveal: showing "shiko rezultatet" on a
-                       * poll with zero votes led to an empty 0% breakdown.
-                       */}
                       {!isRevealed && canReveal && (
                         <button
                           type="button"
@@ -456,20 +699,19 @@ export default function PollsPage() {
                         {totalVotes} {dt('pjesëmarrës')}
                       </span>
                       <span className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-widest">
-                        <Clock className="w-3.5 h-3.5" />{dt('Deri:')} {new Date(poll.expiresAt).toLocaleDateString('sq-AL', { day: 'numeric', month: 'short' })}
+                        <Clock className="w-3.5 h-3.5" />
+                        {dt('Deri:')}{' '}
+                        {new Date(poll.expiresAt).toLocaleDateString('sq-AL', {
+                          day: 'numeric',
+                          month: 'short',
+                        })}
                       </span>
-                      {/*
-                        A permanent, plain-language restatement of the
-                        citizen's own choice. The option row carries the colour
-                        cue, but the footer is where the eye lands after voting,
-                        and reading "Votuat: Rrugë dhe trotuare" is unambiguous
-                        in a way a highlighted bar is not.
-                      */}
                       {chosenOptionId && (
                         <span className="flex min-w-0 items-center gap-1.5 text-xs font-black uppercase tracking-widest text-blue-700 dark:text-blue-300">
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                           <span className="truncate">
-                            {dt('Votuat:')} {poll.options.find((o) => o.id === chosenOptionId)?.text ?? ''}
+                            {dt('Votuat:')}{' '}
+                            {poll.options.find((o) => o.id === chosenOptionId)?.text ?? ''}
                           </span>
                         </span>
                       )}
@@ -487,28 +729,263 @@ export default function PollsPage() {
               );
             })}
           </AnimatePresence>
-          
+
           {filteredPolls.length === 0 && (
-            <div className="col-span-full bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-card)] p-16 text-center flex flex-col items-center justify-center">
-              <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 dark:border-white/10 rounded-full flex items-center justify-center mb-6">
-                <Vote className="w-10 h-10 text-slate-300" />
+            <div className="col-span-full bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-card)] p-12 sm:p-16 text-center flex flex-col items-center justify-center">
+              <div className="w-20 h-20 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-full flex items-center justify-center mb-6">
+                <Vote className="w-10 h-10 text-slate-400" />
               </div>
-              <h3 className="text-xl font-bold text-[var(--color-text)] dark:text-white dark:text-slate-100 title-serif mb-2">{dt(`Nuk u gjet asnjë sondazh`)}</h3>
-              <p className="text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] text-sm max-w-sm">{dt(`Provoni të ndryshoni filtrin ose kthehuni më vonë për të votuar në vendimet e reja.`)}
+              <h3 className="text-xl font-bold text-[var(--color-text)] dark:text-white title-serif mb-2">
+                {dt(`Nuk u gjet asnjë sondazh`)}
+              </h3>
+              <p className="text-[var(--color-text-muted)] text-sm max-w-md">
+                {polls.length === 0
+                  ? 'Ende nuk ka sondazhe aktive të publikuara. Keni një çështje me rëndësi publike për komunën ose Kosovën? Propozojeni tani për votim publik.'
+                  : dt(`Provoni të ndryshoni filtrin ose kthehuni më vonë për të votuar në vendimet e reja.`)}
               </p>
+              <button
+                type="button"
+                onClick={openProposeModal}
+                className="mt-6 inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-rose-700"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Propozo një Sondazh
+              </button>
             </div>
           )}
         </div>
 
-        {/*
-          Strategic footer slot. Renders nothing unless a campaign targets the
-          `banner` position, so an unsold page simply ends rather than showing a
-          placeholder.
-        */}
+        {/* Footer ad slot */}
         <div className="mt-10">
           <AdBanner position="banner" className="mx-auto" />
         </div>
       </div>
+
+      {/* Propozo një Sondazh Modal */}
+      <AnimatePresence>
+        {isProposeOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/75 p-4 md:backdrop-blur-sm"
+            onClick={() => setIsProposeOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Propozo një Sondazh"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900"
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-white/10">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                      Propozo një Sondazh
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Kontrollohet me Gemini AI dhe shqyrtohet nga administratori para publikimit.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label={dt('Mbyll')}
+                  onClick={() => setIsProposeOpen(false)}
+                  className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleProposalSubmit}
+                className="flex-1 space-y-4 overflow-y-auto px-6 py-5"
+              >
+                {/* Hidden Anti-Spam Honeypot */}
+                <div className="sr-only" aria-hidden="true">
+                  <label htmlFor="poll-prop-website">Website</label>
+                  <input
+                    id="poll-prop-website"
+                    name="website"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={proposal.website}
+                    onChange={(e) => setProposal({ ...proposal, website: e.target.value })}
+                  />
+                </div>
+
+                {proposalError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200"
+                  >
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                    <span>{proposalError}</span>
+                  </div>
+                )}
+
+                <div>
+                  <label
+                    htmlFor="poll-prop-question"
+                    className="mb-1.5 block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Pyetja e sondazhit *
+                  </label>
+                  <input
+                    id="poll-prop-question"
+                    required
+                    maxLength={240}
+                    value={proposal.question}
+                    onChange={(e) => setProposal({ ...proposal, question: e.target.value })}
+                    placeholder="p.sh. A duhet të zgjerohen shtigjet e biçikletave në qendër?"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                  />
+                  {proposalFields.question && (
+                    <p className="mt-1 text-xs font-semibold text-rose-600">{proposalFields.question}</p>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label
+                      htmlFor="poll-prop-muni"
+                      className="mb-1.5 block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
+                      Komuna / Shtrirja
+                    </label>
+                    <select
+                      id="poll-prop-muni"
+                      value={proposal.municipality}
+                      onChange={(e) => setProposal({ ...proposal, municipality: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    >
+                      <option value="Nacionale">Nacionale (Gjithë Kosova)</option>
+                      {KOSOVO_MUNICIPALITIES.map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="poll-prop-cat"
+                      className="mb-1.5 block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
+                      Kategoria
+                    </label>
+                    <select
+                      id="poll-prop-cat"
+                      value={proposal.category}
+                      onChange={(e) => setProposal({ ...proposal, category: e.target.value })}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    >
+                      {PROPOSAL_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="poll-prop-desc"
+                    className="mb-1.5 block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
+                    Konteksti i shkurtër (opsional)
+                  </label>
+                  <textarea
+                    id="poll-prop-desc"
+                    rows={2}
+                    maxLength={600}
+                    value={proposal.description}
+                    onChange={(e) => setProposal({ ...proposal, description: e.target.value })}
+                    placeholder="Pse është e rëndësishme kjo pyetje për qytetarët?"
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      Opsionet e votimit (2–5) *
+                    </label>
+                    {proposal.options.length < 5 && (
+                      <button
+                        type="button"
+                        onClick={addProposalOption}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-rose-600 hover:underline dark:text-rose-400"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Shto opsion
+                      </button>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    {proposal.options.map((opt, idx) => (
+                      <div key={idx} className="flex items-center gap-2">
+                        <input
+                          required
+                          maxLength={120}
+                          value={opt}
+                          onChange={(e) => handleProposalOptionChange(idx, e.target.value)}
+                          placeholder={`Opsioni ${idx + 1}`}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                        />
+                        {proposal.options.length > 2 && (
+                          <button
+                            type="button"
+                            aria-label="Hiq opsionin"
+                            onClick={() => removeProposalOption(idx)}
+                            className="rounded-xl p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {proposalFields.options && (
+                    <p className="mt-1 text-xs font-semibold text-rose-600">{proposalFields.options}</p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setIsProposeOpen(false)}
+                    className="rounded-xl px-4 py-2.5 text-xs font-bold text-slate-500 hover:text-slate-800 dark:hover:text-white"
+                  >
+                    {dt('Anulo')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={proposing}
+                    className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-black uppercase tracking-wider text-white transition hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    {proposing ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Send className="h-4 w-4" />
+                    )}
+                    {proposing ? 'Po dërgohet...' : 'Dërgo propozimin'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

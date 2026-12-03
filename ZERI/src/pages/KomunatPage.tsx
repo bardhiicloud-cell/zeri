@@ -14,6 +14,7 @@ import { MUNICIPALITY_PHOTO_CREDITS } from '../lib/municipalityPhotoCredits';
 
 import { dt } from '@/src/lib/dt';
 import { PageHero } from '../components/layout/PageHero';
+import AdBanner from '../components/AdBanner.tsx';
 interface MunicipalityDetail {
   name: string;
   code: string;
@@ -563,6 +564,8 @@ export default function KomunatPage() {
             })}
           </ul>
         </details>
+
+        <AdBanner position="banner" municipality={expandedMuni || undefined} className="mt-8" />
 
       </div>
     </div>

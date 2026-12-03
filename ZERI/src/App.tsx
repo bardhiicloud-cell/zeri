@@ -77,7 +77,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { isGuestFirebaseUser, signInAsGuest } from './lib/guestSession';
 import { canReadAllReports, startPublicReports } from './lib/publicReportsApi';
 import { registerGuest, keepRegisteringGuest } from './lib/guestApi';
-import { doc, getDoc, collection, onSnapshot, query, orderBy, setDoc, getDocs, limit, where } from 'firebase/firestore';
+import { doc, getDoc, collection, onSnapshot, query, orderBy, setDoc, limit, where } from 'firebase/firestore';
 import { createGuestUser, getOrCreateGuestUser } from './lib/session';
 import { GA_CONFIG, hasAnalyticsConsent, onConsentChange } from './lib/consent';
 
@@ -146,6 +146,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/regjistri': 'Regjistri i Raporteve',
   '/registry': 'Regjistri i Raporteve',
   '/trackid': 'Gjej raportin me Track ID',
+  '/trackid/detaje': 'Gjej raportin me Track ID',
   '/lajmero': 'Lajmëro',
   '/moderimi-im': 'Moderimi i llogarisë sime',
   '/verifikimi': 'Kërko verifikimin',
@@ -156,6 +157,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/shendetesia': 'Regjistri Shëndetësor',
   '/semundjet': 'Regjistri Shëndetësor',
   '/sondazhet': 'Sondazhet Publike',
+  '/sondazhe': 'Sondazhet Publike',
   '/komunat': 'Komunat',
   '/transparenca': 'Qendra e Transparencës',
   '/sherbimet': 'Shërbimet',
@@ -183,6 +185,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/register': 'Regjistrohu',
   // Staff places. Without these the browser tab said "Page not found" on a page that was found.
   '/admin': 'Paneli i administrimit',
+  '/approvals': 'Miratimet',
   '/agent': 'Paneli i agjentit',
   '/menagjer': 'Menaxheri i agjentëve',
   '/monitorim': 'Menaxheri i agjentëve',
@@ -214,6 +217,11 @@ export function RuntimeTranslation() {
 function LangScope() {
   const { lang } = useParams();
   return <AppLayout>{isLocalePrefix(lang) ? undefined : <NotFoundPage />}</AppLayout>;
+}
+
+function LangAuthRoute({ element }: { element: React.ReactElement }) {
+  const { lang } = useParams();
+  return isLocalePrefix(lang) ? element : <AppLayout><NotFoundPage /></AppLayout>;
 }
 
 export function RouteTitle() {
@@ -303,51 +311,40 @@ export default function App() {
   const setAds = useStore(state => state.setAds);
   const setNotifications = useStore(state => state.setNotifications);
   const setAuditLogs = useStore(state => state.setAuditLogs);
+  const currentUserId = useStore(state => state.currentUser?.id);
+  const currentUserRole = useStore(state => state.currentUser?.role);
+
+  /**
+   * AdSense credentials, for superadmin only.
+   *
+   * Attached in its own effect keyed on the resolved user role so it actually
+   * subscribes after `onAuthStateChanged` resolves a superadmin session, without
+   * tearing down all public Firestore listeners on login/logout.
+   */
+  useEffect(() => {
+    if (currentUserRole !== 'superadmin') return;
+    const unsubscribePrivateSettings = onSnapshot(doc(db, 'settings', 'ads-private'), (docSnap) => {
+      if (!docSnap.exists()) return;
+      const data = docSnap.data();
+      useStore.getState().setSystemSettings({
+        ...useStore.getState().systemSettings,
+        adSenseEnabled: data.adSenseEnabled ?? false,
+        adSenseClientId: data.adSenseClientId || '',
+        adSenseSlot: data.adSenseSlot || '',
+        adSenseCode: data.adSenseCode || '',
+      });
+    }, () => {
+      // A non-superadmin staffer is denied this read by design; the panel
+      // simply shows the fields empty for them.
+    });
+    return () => {
+      unsubscribePrivateSettings();
+    };
+  }, [currentUserId, currentUserRole]);
 
   useEffect(() => {
     initialize();
     checkSLAs();
-
-    // Capture initial mock lists from store state
-    const initialDonationCauses = useStore.getState().donationCauses;
-    const initialPolls = useStore.getState().polls;
-    const initialAds = useStore.getState().ads;
-
-    const seedDatabaseIfEmpty = async (firebaseUser: any) => {
-      if (!firebaseUser || !firebaseUser.email || firebaseUser.email !== 'bardhiicloud@gmail.com') return;
-
-      // 2. Donation Causes
-      try {
-        const donationSnap = await getDocs(collection(db, "donationCauses"));
-        if (donationSnap.empty && initialDonationCauses.length > 0) {
-          initialDonationCauses.forEach(async (cause) => {
-            try {
-              await setDoc(doc(db, "donationCauses", cause.id), cause);
-            } catch (e) {
-              console.error("Error seeding donation cause", cause.id, e);
-            }
-          });
-        }
-      } catch (e) {
-        console.error("Error checking/seeding donations", e);
-      }
-
-      // 4. Ads
-      try {
-        const adsSnap = await getDocs(collection(db, "ads"));
-        if (adsSnap.empty && initialAds.length > 0) {
-          initialAds.forEach(async (ad) => {
-            try {
-              await setDoc(doc(db, "ads", ad.id), ad);
-            } catch (e) {
-              console.error("Error seeding ad", ad.id, e);
-            }
-          });
-        }
-      } catch (e) {
-        console.error("Error checking/seeding ads", e);
-      }
-    };
 
     // Every Firestore write (report creation, votes, comments) requires an
     // authenticated uid, so visitors are upgraded to an anonymous session.
@@ -488,22 +485,24 @@ export default function App() {
                 stopGuestRetry = keepRegisteringGuest(firebaseUser, profile => setCurrentUser(profile));
               }
             } else {
-              // Create profile for new users (including anonymous/guest)
-              userData = {
+              // Create minimal non-privileged profile for new users; firestore.rules
+              // forbids client writes containing privileged fields (email, role, points, badges, isVerified).
+              const safeProfile = {
                 id: firebaseUser.uid,
                 name: firebaseUser.displayName || 'Përdorues i Panjohur',
+                avatar: firebaseUser.photoURL || '',
+                createdAt: new Date().toISOString()
+              };
+              await setDoc(doc(db, "users", firebaseUser.uid), safeProfile);
+              userData = {
+                ...safeProfile,
                 email: firebaseUser.email || '',
-                role: isGuestFirebaseUser(firebaseUser) ? 'guest' : 'citizen',
+                role: 'citizen',
                 points: 0,
                 badges: [],
                 isVerified: firebaseUser.emailVerified || false,
-                createdAt: new Date().toISOString()
               };
-              await setDoc(doc(db, "users", firebaseUser.uid), userData);
               setCurrentUser(userData);
-            }
-            if (userData?.role === 'admin') {
-              await seedDatabaseIfEmpty(firebaseUser);
             }
             if (canAccessAdmin(userData)) {
               /**
@@ -621,7 +620,7 @@ export default function App() {
 
               new Notification("Përditësim i Statusit të Raportit", {
                 body: `Raporti "${newDoc.title}" ka ndryshuar statusin në "${statusText}".`,
-                icon: '/favicon.ico'
+                icon: '/favicon.png'
               });
             }
           }
@@ -681,23 +680,25 @@ export default function App() {
       limit(PUBLIC_LIMITS.donationCauses)
     );
     const unsubscribeDonations = onSnapshot(qDonations, (snapshot) => {
-      if (!snapshot.empty) {
-        const liveCauses = snapshot.docs.map(doc => {
-          const data = doc.data();
-          let createdAt = data.createdAt;
-          if (createdAt && typeof createdAt.toDate === 'function') {
-            createdAt = createdAt.toDate().toISOString();
-          } else if (createdAt && typeof createdAt === 'object' && createdAt.seconds) {
-            createdAt = new Date(createdAt.seconds * 1000).toISOString();
-          }
-          return {
-            ...data,
-            id: doc.id,
-            createdAt: createdAt || new Date().toISOString()
-          };
-        }) as any;
-        setDonationCauses(liveCauses);
+      if (snapshot.empty) {
+        setDonationCauses([]);
+        return;
       }
+      const liveCauses = snapshot.docs.map(doc => {
+        const data = doc.data();
+        let createdAt = data.createdAt;
+        if (createdAt && typeof createdAt.toDate === 'function') {
+          createdAt = createdAt.toDate().toISOString();
+        } else if (createdAt && typeof createdAt === 'object' && createdAt.seconds) {
+          createdAt = new Date(createdAt.seconds * 1000).toISOString();
+        }
+        return {
+          ...data,
+          id: doc.id,
+          createdAt: createdAt || new Date().toISOString()
+        };
+      }) as any;
+      setDonationCauses(liveCauses);
     }, (error) => {
       console.error("Gabim me rikthimin e donacioneve", error);
     });
@@ -740,34 +741,16 @@ export default function App() {
           adSlogan: data.adSlogan || 'Zgjidhni hapësirën e përshtatshme dhe promovoni shërbimet tuaja në platformë.',
           adWhatsApp: realContactOrEmpty(data.adWhatsApp),
         });
+        if (data.donationUrls && typeof data.donationUrls === 'object') {
+          useStore.setState({
+            donationUrls: {
+              charity: typeof data.donationUrls.charity === 'string' ? data.donationUrls.charity : '',
+              maintenance: typeof data.donationUrls.maintenance === 'string' ? data.donationUrls.maintenance : '',
+            },
+          });
+        }
       }
     });
-
-    /**
-     * AdSense credentials, for staff only.
-     *
-     * These live in a separate document because the public settings document is
-     * world-readable and a publisher id plus ad slot is enough to serve or spoof
-     * the platform's ads. Subscribing only for a superadmin avoids issuing a
-     * read that every citizen would be denied, which would otherwise show up as
-     * a permission error in the console on every page load.
-     */
-    const unsubscribePrivateSettings = canAccessAdmin(useStore.getState().currentUser)
-      ? onSnapshot(doc(db, 'settings', 'ads-private'), (docSnap) => {
-          if (!docSnap.exists()) return;
-          const data = docSnap.data();
-          useStore.getState().setSystemSettings({
-            ...useStore.getState().systemSettings,
-            adSenseEnabled: data.adSenseEnabled ?? false,
-            adSenseClientId: data.adSenseClientId || '',
-            adSenseSlot: data.adSenseSlot || '',
-            adSenseCode: data.adSenseCode || '',
-          });
-        }, () => {
-          // A non-superadmin staffer is denied this read by design; the panel
-          // simply shows the fields empty for them.
-        })
-      : () => {};
 
     const unsubscribePublicNotifications = onSnapshot(qPublicNotifications, snapshot => {
       publicNotifications = snapshot.docs.map(notificationDoc => {
@@ -805,8 +788,7 @@ export default function App() {
     );
     const unsubscribePolls = onSnapshot(qPolls, (snapshot) => {
       if (snapshot.empty) {
-        // Preserve the default active seed so the public survey page stays populated
-        // until admins create live poll records in Firestore.
+        setPolls([]);
         return;
       }
 
@@ -839,7 +821,6 @@ export default function App() {
       unsubscribeDonations();
       unsubscribeAds();
       unsubscribeSettings();
-      unsubscribePrivateSettings();
       unsubscribePublicNotifications();
       unsubscribePersonalNotifications?.();
       unsubscribeAuditLogs?.();
@@ -865,6 +846,8 @@ export default function App() {
               <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/:lang/login" element={<LangAuthRoute element={<LoginPage />} />} />
+            <Route path="/:lang/register" element={<LangAuthRoute element={<RegisterPage />} />} />
             <Route element={<AppLayout />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/detailed-registry" element={<DetailedRegistryPage />} />

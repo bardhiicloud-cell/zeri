@@ -3,11 +3,23 @@ import { fetchWithTimeout, isJsonResponse } from './timeouts';
 import {
   evaluateFileMetadataHeuristics,
   type CaptureSource,
+  type MediaVerificationFlow,
   type MediaVerificationResult,
   type ScannedMediaType,
 } from '../../server/aiMediaScanner';
+import type {
+  ContentVerificationResult,
+  VerificationFlow,
+} from '../../server/aiContentVerifier';
 
-export type { CaptureSource, MediaVerificationResult, ScannedMediaType };
+export type {
+  CaptureSource,
+  ContentVerificationResult,
+  MediaVerificationFlow,
+  MediaVerificationResult,
+  ScannedMediaType,
+  VerificationFlow,
+};
 
 /**
  * Converts an image File into a compressed JPEG base64 payload (max 1024px) for fast Gemini Vision inspection.
@@ -137,6 +149,7 @@ export async function scanMediaWithGemini(options: {
   file: File;
   mediaType: ScannedMediaType;
   captureSource: CaptureSource;
+  flow?: MediaVerificationFlow;
   context?: {
     title?: string;
     description?: string;
@@ -145,7 +158,7 @@ export async function scanMediaWithGemini(options: {
     lng?: number;
   };
 }): Promise<MediaVerificationResult> {
-  const { file, mediaType, captureSource, context } = options;
+  const { file, mediaType, captureSource, flow = 'report', context } = options;
 
   // 1. Instant local metadata & filename heuristics check
   const heuristics = evaluateFileMetadataHeuristics(
@@ -225,6 +238,7 @@ export async function scanMediaWithGemini(options: {
           frames,
           mediaType,
           captureSource,
+          flow,
           fileMeta: {
             name: file.name,
             sizeBytes: file.size,
@@ -330,4 +344,49 @@ export async function scanImageForTrackId(file: File): Promise<TrackIdScanRespon
       error: (err as Error)?.message || 'Fotoja nuk u lexua dot. Provoni një foto më të qartë ose shkruani kodin manualisht.',
     };
   }
+}
+
+/**
+ * Runs a real-time pre-submit AI content, anti-spam & fact check via `/api/v1/ai/verify-submission`.
+ * Gracefully falls back with `approved: true, degraded: true` if the server is offline or times out
+ * so real citizens are never blocked by a transient network outage.
+ */
+export async function verifySubmissionWithAI(input: {
+  flow: VerificationFlow;
+  title?: string;
+  body?: string;
+  extraFields?: Record<string, unknown>;
+  municipality?: string;
+}): Promise<ContentVerificationResult> {
+  try {
+    const headers = await authHeaders({ 'Content-Type': 'application/json' });
+    const response = await fetchWithTimeout(
+      '/api/v1/ai/verify-submission',
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(input),
+      },
+      10_000,
+    );
+
+    if (isJsonResponse(response)) {
+      const data = (await response.json().catch(() => null)) as ContentVerificationResult | null;
+      if (data && typeof data.approved === 'boolean' && typeof data.verdict === 'string') {
+        return data;
+      }
+    }
+  } catch {
+    /* network timeout or server unreachable — graceful degradation */
+  }
+
+  return {
+    approved: true,
+    score: 75,
+    verdict: 'approved',
+    flags: ['client_offline_fallback'],
+    reasonSq: 'Kontrolli automatik u krye në modalitetin bazik.',
+    degraded: true,
+    needsManualReview: true,
+  };
 }

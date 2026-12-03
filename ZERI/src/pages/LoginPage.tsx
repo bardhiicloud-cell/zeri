@@ -10,7 +10,7 @@ import { auth, db, signInWithGoogle, readGoogleRedirectResult, getUserRole } fro
 import { PROFILE_SYNC_FAILED, profileSyncError, syncOrCreateProfile } from '../lib/authSync';
 import toast from 'react-hot-toast';
 import { signInAsGuest } from '../lib/guestSession';
-import { signInWithEmailAndPassword, sendPasswordResetEmail, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail, GoogleAuthProvider, signOut } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { canAccessAdmin } from '../lib/adminPermissions';
 import { homeForRole } from '../lib/roleHome';
@@ -43,6 +43,12 @@ export default function LoginPage() {
         if (!sync.ok) throw profileSyncError(sync);
         const userDoc = await getDoc(doc(db, 'users', user.uid));
         const userData = userDoc.exists() ? userDoc.data() : {};
+        if (userData?.isBanned) {
+          await signOut(auth);
+          setError(t('login_error_banned'));
+          addAuditLog('Banned Login Attempt', 'danger', `Banned account tried to sign in`);
+          return;
+        }
         login({
           id: user.uid,
           name: userData.name || user.displayName || '',
@@ -50,7 +56,7 @@ export default function LoginPage() {
           role: userData.role || (await getUserRole()) || 'citizen',
           points: userData.points || 0,
           badges: userData.badges || [],
-          isVerified: true,
+          isVerified: Boolean(userData?.isVerified),
           phone: userData.phone,
           avatar: userData.avatar || user.photoURL || '',
           trustScore: userData.trustScore,
@@ -120,6 +126,7 @@ export default function LoginPage() {
         if (userDoc.exists()) {
           const userData = userDoc.data() as any;
           if (userData.isBanned) {
+            await signOut(auth);
             setError(t('login_error_banned'));
             addAuditLog('Banned Login Attempt', 'danger', `Banned account tried to sign in`);
           } else {
@@ -206,6 +213,12 @@ export default function LoginPage() {
       if (!userDoc?.exists() && !sync.ok) throw profileSyncError(sync);
       if (!sync.ok) console.warn('[LOGIN] profile sync failed but the profile exists; continuing.', sync.status, sync.serverMessage);
       const userData = userDoc?.exists() ? userDoc.data() : {};
+      if (userData?.isBanned) {
+        await signOut(auth);
+        setError(t('login_error_banned'));
+        addAuditLog('Banned Login Attempt', 'danger', `Banned account tried to sign in`);
+        return;
+      }
       login({
         id: user.uid,
         name: userData.name || user.displayName || '',
@@ -213,7 +226,7 @@ export default function LoginPage() {
         role: userData.role || (await getUserRole()) || 'citizen',
         points: userData.points || 0,
         badges: userData.badges || [],
-        isVerified: true,
+        isVerified: Boolean(userData?.isVerified),
         phone: userData.phone,
         avatar: userData.avatar || user.photoURL || '',
         trustScore: userData.trustScore,

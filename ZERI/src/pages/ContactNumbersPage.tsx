@@ -4,6 +4,7 @@ import { cn } from '../lib/utils';
 import { useLanguage } from '../lib/LanguageContext';
 import { motion } from 'framer-motion';
 import { PageHero } from '../components/layout/PageHero';
+import AdBanner from '../components/AdBanner.tsx';
 
 interface Contact {
   name: string;
@@ -244,8 +245,9 @@ export default function ContactNumbersPage() {
         </div>
 
       {/* Bottom Banner */}
-      
     </div>
+
+      <AdBanner position="banner" className="mt-8" />
     </motion.div>
   );
 }

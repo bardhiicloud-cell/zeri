@@ -1,8 +1,10 @@
 import type { Express, Request, RequestHandler, Response } from 'express';
 import type { Firestore } from 'firebase-admin/firestore';
 import { FieldValue } from 'firebase-admin/firestore';
-import { createIpRateLimiter } from './security';
+import { createIpRateLimiter, getClientIp } from './security';
 import { isEmailAddress } from './mailer';
+import { checkDuplicateAndBurst, isHoneypotTripped, isTooFastSubmission } from './antiSpam';
+import { verifySubmissionContent } from './aiContentVerifier';
 
 /**
  * Public contact form: a message from the Kontakt page to the platform team.
@@ -62,6 +64,8 @@ export interface ContactDeps {
   db: () => Firestore;
   /** Test seam: replaces the submit limiter. */
   limiter?: RequestHandler;
+  /** Opt-in duplicate check even when a custom `limiter` test seam is supplied. */
+  enforceDuplicateCheck?: boolean;
 }
 
 export function registerContactRoutes(app: Express, deps: ContactDeps): void {
@@ -73,18 +77,47 @@ export function registerContactRoutes(app: Express, deps: ContactDeps): void {
     message: 'Keni dërguar shumë mesazhe. Provoni përsëri pas pak.',
     code: 'CONTACT_RATE_LIMIT',
   });
+  const runDuplicateGuard = !deps.limiter || deps.enforceDuplicateCheck === true;
 
   app.post('/api/v1/public/contact', limiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
 
     // Honeypot: a real visitor never fills a field they cannot see. Answer as if it worked.
-    if (typeof (req.body as any)?.website === 'string' && (req.body as any).website.trim()) {
+    if (isHoneypotTripped(req.body)) {
       return res.status(202).json({ ok: true, reference: null, delivery: 'stored' });
+    }
+    if (isTooFastSubmission(req.body)) {
+      return res.status(400).json({ error: 'Mesazhi u dërgua shumë shpejt. Provoni përsëri.', code: 'TOO_FAST' });
     }
 
     const parsed = validateContact(req.body);
     if (parsed.ok === false) {
       return res.status(400).json({ error: 'Kontrolloni fushat e shënuara.', code: 'VALIDATION', fields: parsed.errors });
+    }
+
+    if (runDuplicateGuard) {
+      const dup = checkDuplicateAndBurst({
+        scope: 'contact',
+        identityKey: getClientIp(req),
+        text: `${parsed.value.subject}\n${parsed.value.message}`,
+        duplicateWindowMs: 10 * 60_000,
+        maxBurst: 4,
+        burstWindowMs: 10 * 60_000,
+      });
+      if (dup.ok === false) {
+        return res.status(dup.status).json({ error: dup.reasonSq, code: dup.code });
+      }
+    }
+
+    const ai = await verifySubmissionContent({
+      flow: 'contact',
+      title: parsed.value.subject,
+      body: parsed.value.message,
+      municipality: parsed.value.municipality,
+      extraFields: { topic: parsed.value.topic },
+    });
+    if (!ai.approved) {
+      return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
     }
 
     try {
@@ -94,13 +127,14 @@ export function registerContactRoutes(app: Express, deps: ContactDeps): void {
         ...parsed.value,
         reference,
         status: 'new',
+        aiVerification: { score: ai.score, verdict: ai.verdict, flags: ai.flags, degraded: Boolean(ai.degraded) },
         createdAt: FieldValue.serverTimestamp(),
         source: 'kontakt-page',
       });
       // The reference is only returned after the write succeeded.
       return res.status(201).json({ ok: true, reference, delivery: 'stored' });
-    } catch (error) {
-      console.error('[CONTACT] store failed:', error?.message);
+    } catch (error: unknown) {
+      console.error('[CONTACT] store failed:', (error as Error)?.message);
       return res.status(500).json({ error: 'Mesazhi nuk u ruajt. Provoni përsëri.', code: 'STORE_FAILED' });
     }
   });

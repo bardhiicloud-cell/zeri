@@ -3,25 +3,37 @@ import { auth, db } from './firebase';
 import { apiReady, markApiUnavailable } from './apiAvailability';
 import { ensureReportSession } from './reportSession';
 import { fetchWithTimeout, isJsonResponse, withTimeout } from './timeouts';
-import { validateDonationApplication, validateTip } from '../../server/submissionValidation';
+import {
+  validateDonationApplication,
+  validateHealthCase,
+  validateMedicineShortage,
+  validatePollProposal,
+  validateTip,
+} from '../../server/submissionValidation';
 
 /**
- * Citizen news tips (LJ-) and donation applications (DN-), with or without the API.
+ * Citizen news tips (LJ-), donation applications (DN-), health cases (HC-),
+ * medicine shortages (SH-), and poll proposals (PP-).
  *
- * The server route is preferred: it rate-limits per IP and reserves the reference in
- * the `trackingIds` registry. When no usable API is behind this host, the page writes
- * the record to Firestore itself, after the same validation the server applies
- * (server/submissionValidation.ts). The deployed firestore.rules do not accept these
- * browser writes yet (tests/rules/citizenSubmissions.rules.test.ts); the page then says
- * the service needs the server instead of failing silently. The citizen gets a Track
- * ID only once the record is stored, never before.
+ * The server route is preferred: it rate-limits per IP, runs honeypot/anti-spam +
+ * Gemini AI verification, and reserves the reference in `trackingIds`.
  */
 
 export interface SubmitResult {
   ok: boolean;
   reference: string | null;
+  id?: string | null;
+  trackingId?: string | null;
   error: string | null;
   fields: Record<string, string>;
+  aiVerification?: {
+    score?: number;
+    verdict?: string;
+    flags?: string[];
+    degraded?: boolean;
+  } | null;
+  /** True only when the backend API was unreachable/down (never on a 4xx refusal). */
+  serverUnavailable?: boolean;
 }
 
 const REFERENCE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -34,27 +46,61 @@ export function mintReference(prefix: 'LJ' | 'DN'): string {
   return `${prefix}-${body}`;
 }
 
-const fail = (error: string, fields: Record<string, string> = {}): SubmitResult => ({ ok: false, reference: null, error, fields });
+const fail = (error: string, fields: Record<string, string> = {}, serverUnavailable = false): SubmitResult => ({
+  ok: false,
+  reference: null,
+  id: null,
+  trackingId: null,
+  error,
+  fields,
+  aiVerification: null,
+  serverUnavailable,
+});
 
 /** Server first when it is usable; `null` means "write it directly". */
-async function viaServer(path: string, body: unknown): Promise<SubmitResult | null> {
+async function viaServer(
+  path: string,
+  body: unknown,
+  options?: { includeGuestAuth?: boolean },
+): Promise<SubmitResult | null> {
   if (!(await apiReady())) return null;
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const user = auth.currentUser;
-    if (user && !user.isAnonymous) {
+    if (user && (options?.includeGuestAuth || !user.isAnonymous)) {
       const token = await withTimeout(user.getIdToken(), 10000, 'timeout').catch(() => null);
       if (token) headers.Authorization = `Bearer ${token}`;
     }
-    const response = await fetchWithTimeout(path, { method: 'POST', headers, body: JSON.stringify(body) }, 20000);
+    const response = await fetchWithTimeout(path, { method: 'POST', headers, body: JSON.stringify(body) }, 25000);
     if (!isJsonResponse(response)) {
       markApiUnavailable();
       return null;
     }
-    const data = await response.json().catch(() => ({})) as { ok?: boolean; reference?: string; error?: string; fields?: Record<string, string> };
-    if (response.ok && data.reference) return { ok: true, reference: data.reference, error: null, fields: {} };
+    const data = await response.json().catch(() => ({})) as {
+      ok?: boolean;
+      id?: string;
+      reference?: string;
+      trackingId?: string;
+      error?: string;
+      fields?: Record<string, string>;
+      aiVerification?: SubmitResult['aiVerification'];
+    };
+    if (response.ok && (data.reference || data.trackingId || data.ok === true)) {
+      const ref = data.reference ?? data.trackingId ?? null;
+      return {
+        ok: true,
+        reference: ref,
+        id: data.id ?? null,
+        trackingId: data.trackingId ?? ref,
+        error: null,
+        fields: {},
+        aiVerification: data.aiVerification ?? null,
+      };
+    }
     // The server read it and refused it: say why, do not write around its decision.
-    if ([400, 409, 413, 422, 429].includes(response.status)) return fail(data.error || 'Dërgimi u refuzua.', data.fields ?? {});
+    if ([400, 403, 409, 413, 422, 429].includes(response.status)) {
+      return fail(data.error || 'Dërgimi u refuzua.', data.fields ?? {});
+    }
     markApiUnavailable();
     return null;
   } catch {
@@ -127,15 +173,44 @@ export async function submitDonationApplication(input: Record<string, unknown>):
   const uid = await sessionUid();
   if (!uid) return fail(NO_SESSION);
   const reference = mintReference('DN');
+  // Never write private applicant contact fields into the public `donationCauses` collection.
+  const { applicantName: _n, applicantPhone: _p, applicantEmail: _e, ...publicFields } = parsed.value;
   // `pending`: not shown publicly until an administrator approves it.
   const stored = await writeDirect('donationCauses', {
-    ...parsed.value,
+    ...publicFields,
     reference,
     status: 'pending',
     authorId: uid,
     createdAt: serverTimestamp(),
   });
   return outcome(stored, reference);
+}
+
+export async function submitPollProposal(input: Record<string, unknown>): Promise<SubmitResult> {
+  const parsed = validatePollProposal(input);
+  if (parsed.ok === false) return fail('Kontrolloni fushat e shënuara.', parsed.errors);
+
+  const server = await viaServer('/api/v1/public/poll-proposals', input);
+  if (server) return server;
+  return fail(SERVER_NEEDED, {}, true);
+}
+
+export async function submitHealthCaseViaApi(input: Record<string, unknown>): Promise<SubmitResult> {
+  const parsed = validateHealthCase(input);
+  if (parsed.ok === false) return fail('Kontrolloni fushat e shënuara.', parsed.errors);
+
+  const server = await viaServer('/api/v1/public/health-cases', input, { includeGuestAuth: true });
+  if (server) return server;
+  return fail(SERVER_NEEDED, {}, true);
+}
+
+export async function submitMedicineShortageViaApi(input: Record<string, unknown>): Promise<SubmitResult> {
+  const parsed = validateMedicineShortage(input);
+  if (parsed.ok === false) return fail('Kontrolloni fushat e shënuara.', parsed.errors);
+
+  const server = await viaServer('/api/v1/public/medicine-shortages', input, { includeGuestAuth: true });
+  if (server) return server;
+  return fail(SERVER_NEEDED, {}, true);
 }
 
 const DONATION_STAGE: Record<string, string> = { pending: 'Në pritje', submitted: 'Në pritje', approved: 'U aprovua', published: 'U aprovua', active: 'U aprovua', rejected: 'U refuzua' };

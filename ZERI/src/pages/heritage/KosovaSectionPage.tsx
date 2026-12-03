@@ -6,9 +6,13 @@ import { useHeritage } from '../../lib/heritage/api';
 import { entriesOf } from '../../lib/heritage/content';
 import { KOSOVA_SECTIONS, findSection } from '../../lib/heritage/types';
 import { PlateArt } from '../../components/heritage/HeritageArt';
+import { Photo } from '../../components/heritage/Photo';
+import { PHOTO_CREDITS } from '../../lib/heritage/photoCredits';
+import { entryPhotoFor, sectionPhotoFor } from '../../lib/heritage/sectionPhotos';
 import { Crumbs, sectionPath, useHeritageLang } from '../../components/heritage/Atoms';
 import { EntryCard } from '../../components/heritage/Blocks';
 import { Chronicle } from '../../components/heritage/Chronicle';
+import AdBanner from '../../components/AdBanner';
 import NotFoundPage from '../NotFoundPage';
 
 /** /kosova/:section — one of the ten chapters. Dated entries become a chronicle; the rest are catalogue cards. */
@@ -30,20 +34,54 @@ export default function KosovaSectionPage() {
   const index = KOSOVA_SECTIONS.findIndex((s) => s.id === section.id);
   const prev = KOSOVA_SECTIONS[index - 1];
   const next = KOSOVA_SECTIONS[index + 1];
+  const heroPhoto = sectionPhotoFor('kosova', section.id);
+  const heroCredit = heroPhoto ? PHOTO_CREDITS[heroPhoto.photo] : undefined;
 
   return (
-    <div data-no-translate className="hx hx-page -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8">
+    <div data-no-translate className="hx hx-page hx-state -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8">
       <div className="mx-auto max-w-[1100px] space-y-10 px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <Crumbs items={[{ to: '/', label: t('home') }, { to: '/kosova', label: t('kosovo') }, { label: section.title[lang] }]} />
 
-        <header className="hx-hero relative isolate overflow-hidden rounded-[28px]">
-          <div className="absolute inset-0 -z-10 opacity-80" aria-hidden="true"><PlateArt hue={section.hue} seed={index + 1} className="h-full w-full" /></div>
-          <div className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,rgba(7,13,32,.9)_0%,rgba(7,13,32,.55)_60%,rgba(7,13,32,.2)_100%)]" aria-hidden="true" />
-          <span className="hx-plate-numeral pointer-events-none absolute -bottom-3 right-4 text-[9rem] sm:text-[13rem]" aria-hidden="true">{section.numeral}</span>
+        <header className="hx-state-hero hx-grain relative isolate overflow-hidden rounded-[28px] shadow-[0_24px_60px_-36px_rgba(7,13,32,0.9)]">
+          <div className="absolute inset-0 -z-10 opacity-75" aria-hidden="true">
+            <PlateArt hue={section.hue} seed={index + 1} className="h-full w-full" />
+          </div>
+          {heroPhoto && (
+            <div className="absolute inset-0 -z-10" aria-hidden="true">
+              <Photo
+                name={heroPhoto.photo}
+                alt=""
+                bare
+                noCredit
+                position={heroPhoto.position ?? 'center'}
+                sizes="(max-width: 768px) 100vw, 1100px"
+                className="!absolute inset-0 !bg-transparent opacity-50"
+              />
+            </div>
+          )}
+          <div
+            className="absolute inset-0 -z-10"
+            style={{ background: 'linear-gradient(100deg, rgba(7,13,32,0.92) 0%, rgba(7,13,32,0.68) 58%, rgba(7,13,32,0.34) 100%)' }}
+            aria-hidden="true"
+          />
+          <span className="hx-plate-numeral pointer-events-none absolute -bottom-3 right-4 text-[9rem] opacity-75 sm:text-[13rem]" aria-hidden="true">{section.numeral}</span>
           <div className="relative space-y-3 p-6 sm:p-10 lg:p-14">
             <p className="hx-eyebrow" style={{ color: '#e8c36e' }}>{t('kosovo')} · {section.numeral}</p>
             <h1 className="hx-serif max-w-3xl text-4xl font-black leading-[0.98] text-white sm:text-6xl">{section.title[lang]}</h1>
             <p className="max-w-2xl text-base leading-relaxed text-slate-200">{section.lead[lang]}</p>
+            {heroPhoto && (
+              <p className="pt-2 text-[11px] font-semibold text-white/65">
+                {heroPhoto.caption[lang]}
+                {heroCredit && (
+                  <>
+                    {' · '}
+                    <a href={heroCredit.source} target="_blank" rel="noopener noreferrer" className="hover:text-white hover:underline">
+                      © {heroCredit.author} · {heroCredit.license}
+                    </a>
+                  </>
+                )}
+              </p>
+            )}
           </div>
         </header>
 
@@ -61,7 +99,9 @@ export default function KosovaSectionPage() {
         {cards.length > 0 && (
           <section aria-label={section.title[lang]} className="grid gap-4 md:grid-cols-2">
             {cards.map((e, i) => (
-              <div key={e.id} className={i === 0 && cards.length > 2 ? 'md:col-span-2' : ''}><EntryCard entry={e} lang={lang} lead={i === 0} /></div>
+              <div key={e.id} className={i === 0 && cards.length > 2 ? 'md:col-span-2' : ''}>
+                <EntryCard entry={e} lang={lang} lead={i === 0 && cards.length > 2} photo={entryPhotoFor(e)} />
+              </div>
             ))}
           </section>
         )}
@@ -84,6 +124,8 @@ export default function KosovaSectionPage() {
             <button type="button" onClick={() => navigate('/kosova')} className="hx-card p-4 text-right font-black">{t('allChapters')}</button>
           )}
         </nav>
+
+        <AdBanner position="banner" className="mt-10" />
       </div>
     </div>
   );

@@ -13,6 +13,7 @@ import { useLocation } from 'react-router-dom';
 import { KOSOVO_MUNICIPALITIES, KOSOVO_BOUNDS, MUNICIPALITY_COORDINATES } from '../lib/constants';
 import { ALL_KOSOVO_MUNICIPALITY_NEIGHBORHOODS, getMunicipalNeighborhoods } from '../lib/kosovoNeighborhoods';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
+import AdBanner from '../components/AdBanner.tsx';
 import { Report } from '../types';
 import { useLanguage } from '../lib/LanguageContext';
 import toast from 'react-hot-toast';
@@ -99,7 +100,6 @@ export default function MapPage() {
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
   const [activePreviewReport, setActivePreviewReport] = useState<Report | null>(null);
   const [isHudOpen, setIsHudOpen] = useState(window.innerWidth >= 1024);
-  const [isAdVisible, setIsAdVisible] = useState(false);
   // Starts in the site's own theme: a night map under a light page was the low-contrast default.
   const siteTheme = (): 'light' | 'dark' => (document.documentElement.classList.contains('dark') ? 'dark' : 'light');
   const [mapTheme, setMapTheme] = useState<'light' | 'dark' | 'satellite'>(siteTheme);
@@ -677,36 +677,6 @@ export default function MapPage() {
         </button>
       </div>
 
-      {/* Floating Center Ad Banner */}
-      {isAdVisible && (
-        <div className="absolute inset-0 z-[500] flex items-center justify-center p-4 sm:p-6 pointer-events-none bg-black/40 md:backdrop-blur-sm">
-          <div className="pointer-events-auto relative bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-2xl shadow-2xl max-w-2xl w-full animate-in zoom-in-95 duration-300 overflow-hidden flex flex-col">
-            <div className="p-3 bg-neutral-50 dark:bg-slate-900/50 border-b border-neutral-100 flex items-center justify-between z-10 shrink-0">
-              <div className="flex items-center gap-2">
-                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
-                 <span className="text-xs font-bold tracking-wide text-[var(--color-text-muted)]">
-                    {t('map_ad_space')}
-                 </span>
-              </div>
-              <button aria-label={dt('Mbyll')} 
-                onClick={() => setIsAdVisible(false)}
-                className="text-slate-400 hover:text-slate-700 dark:text-slate-300 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] hover:bg-neutral-100 p-1.5 rounded-2xl border border-transparent hover:border-slate-200/60 dark:border-white/10 transition-colors"
-                title={t('map_close_ad')}
-              >
-<X className="w-5 h-5" />
-              </button>
-            </div>
-             <div className="p-4 sm:p-6 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] flex-1">
-                <div className="text-center py-8 text-slate-600 dark:text-slate-400">
-                  <MapPin className="w-8 h-8 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-                  <p className="text-sm font-medium">{dt('Harta e raportimeve të gjithë Kosovës')}</p>
-                  <p className="text-xs mt-1">{dt('Kliko në ndonjë gjashtë për të shfaqur detajet')}</p>
-                </div>
-             </div>
-          </div>
-        </div>
-      )}
-
       {/* Map Content */}
       <div data-tour="map-canvas" className="flex-1 w-full bg-slate-900 z-0 relative min-h-[60vh] md:min-h-[500px]">
         <div className="absolute inset-0">
@@ -858,6 +828,14 @@ export default function MapPage() {
         </div>
         </div>
       </div>
+
+      {!isFullscreen && (
+        <AdBanner
+          position="banner"
+          municipality={selectedMunicipality || undefined}
+          className="mt-4"
+        />
+      )}
 
       {selectedReportId && (() => {
         const selectedReport = reports.find(r => r.id === selectedReportId);

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Pill, Plus, X, MapPin, Building2, CheckCircle2, Clock, BarChart3, Send, Loader2,
+  Pill, Plus, X, MapPin, Building2, CheckCircle2, Clock, BarChart3, Send, Loader2, ShieldCheck, AlertTriangle,
 } from 'lucide-react';
 import {
   Bar, BarChart, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -11,6 +11,8 @@ import { dt } from '@/src/lib/dt';
 import toast from 'react-hot-toast';
 import { cn } from '../../lib/utils';
 import { KOSOVO_MUNICIPALITIES, ALL_MUNICIPALITIES_OPTION } from '../../lib/constants';
+import { verifySubmissionWithAI } from '../../lib/aiMediaScanner';
+import { submitMedicineShortageViaApi } from '../../lib/directSubmissions';
 import type { MedicineShortage } from '../../types';
 
 /**
@@ -58,6 +60,8 @@ export function MedicineShortages() {
   const [municipalityFilter, setMunicipalityFilter] = useState<string>(ALL_MUNICIPALITIES_OPTION);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const formLoadedAtRef = useRef<number>(Date.now());
   const [form, setForm] = useState({
     medicineName: '',
     dose: '',
@@ -67,7 +71,18 @@ export function MedicineShortages() {
     quantityStatus: 'Ka mungesë totale' as NonNullable<MedicineShortage['quantityStatus']>,
     comment: '',
     isAnonymous: false,
+    website: '', // hidden honeypot
   });
+
+  const toggleForm = () => {
+    setShowForm((prev) => {
+      if (!prev) {
+        formLoadedAtRef.current = Date.now();
+        setAiError(null);
+      }
+      return !prev;
+    });
+  };
 
   // Public feed: verified only (rules deny the rest to non-staff/non-owner).
   useEffect(() => {
@@ -125,9 +140,72 @@ export function MedicineShortages() {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canReport || !form.medicineName.trim()) return;
+    if (saving || !form.medicineName.trim()) return;
+    if (form.institution.trim().length < 2) {
+      toast.error('Shkruani institucionin shëndetësor ose farmacinë (p.sh. QKUK, QKMF).');
+      return;
+    }
     setSaving(true);
+    setAiError(null);
     try {
+      // Pre-submit AI content & anti-spam check
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'medicine_shortage',
+        title: form.medicineName.trim(),
+        body: form.comment.trim(),
+        municipality: form.municipality,
+        extraFields: {
+          medicineName: form.medicineName.trim(),
+          dose: form.dose.trim(),
+          form: form.form.trim(),
+          institution: form.institution.trim(),
+          quantityStatus: form.quantityStatus,
+        },
+      });
+      if (!aiCheck.approved) {
+        const reason = aiCheck.reasonSq || 'Raportimi u refuzua nga kontrolli AI kundër spam-it.';
+        setAiError(reason);
+        toast.error(reason, { duration: 7000 });
+        return;
+      }
+
+      const apiResult = await submitMedicineShortageViaApi({
+        medicineName: form.medicineName.trim(),
+        dose: form.dose.trim(),
+        form: form.form.trim(),
+        institution: form.institution.trim(),
+        municipality: form.municipality,
+        quantityStatus: form.quantityStatus,
+        comment: form.comment.trim(),
+        isAnonymous: form.isAnonymous,
+        website: form.website,
+        formLoadedAt: formLoadedAtRef.current,
+      });
+
+      if (apiResult.ok) {
+        setShowForm(false);
+        setForm({ ...form, medicineName: '', dose: '', form: '', institution: '', comment: '', website: '' });
+        toast.success(
+          apiResult.reference && apiResult.reference !== 'OK'
+            ? `Mungesa u dërgua për verifikim (${apiResult.reference}).`
+            : dt('Mungesa u dërgua për verifikim.'),
+        );
+        return;
+      }
+
+      if (!apiResult.serverUnavailable) {
+        const fieldMsg = Object.values(apiResult.fields)[0];
+        const msg = fieldMsg || apiResult.error || dt('Raportimi dështoi.');
+        setAiError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      // Direct Firestore fallback ONLY if backend API is completely unreachable and user has a session
+      if (!uid) {
+        toast.error('Serveri nuk po përgjigjet tani. Provoni përsëri më vonë.');
+        return;
+      }
       const now = new Date().toISOString();
       await addDoc(collection(db, 'medicineShortages'), {
         medicineName: form.medicineName.trim(),
@@ -144,11 +222,11 @@ export function MedicineShortages() {
         status: 'pending',
       });
       setShowForm(false);
-      setForm({ ...form, medicineName: '', dose: '', form: '', institution: '', comment: '' });
+      setForm({ ...form, medicineName: '', dose: '', form: '', institution: '', comment: '', website: '' });
       toast.success(dt('Mungesa u dërgua për verifikim.'));
-    } catch (err) {
+    } catch (err: unknown) {
       console.error('Raportimi i mungesës dështoi:', err);
-      toast.error(err?.message || dt('Raportimi dështoi.'));
+      toast.error(err instanceof Error ? err.message : dt('Raportimi dështoi.'));
     } finally {
       setSaving(false);
     }
@@ -170,26 +248,50 @@ export function MedicineShortages() {
             {dt('Vetëm mungesat e verifikuara nga stafi ose komuna shfaqen publikisht.')}
           </p>
         </div>
-        {canReport && (
-          <button
-            type="button"
-            onClick={() => setShowForm((v) => !v)}
-            className={cn(
-              'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition',
-              showForm
-                ? 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/50'
-                : 'bg-blue-700 text-white hover:bg-blue-800',
-            )}
-          >
-            {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-            {showForm ? dt('Mbyll') : dt('Raporto Mungesë')}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={toggleForm}
+          className={cn(
+            'inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition',
+            showForm
+              ? 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:border-rose-900/50'
+              : 'bg-blue-700 text-white hover:bg-blue-800',
+          )}
+        >
+          {showForm ? <X className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          {showForm ? dt('Mbyll') : dt('Raporto Mungesë')}
+        </button>
       </div>
 
       {/* Report form */}
-      {showForm && canReport && (
+      {showForm && (
         <form onSubmit={submit} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-xs space-y-4">
+          {/* Hidden Anti-Spam Honeypot */}
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="ms-website">Website</label>
+            <input
+              id="ms-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={form.website}
+              onChange={(e) => setForm({ ...form, website: e.target.value })}
+            />
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl bg-blue-50/70 px-3 py-2 text-xs font-semibold text-blue-900 dark:bg-blue-950/30 dark:text-blue-200">
+            <ShieldCheck className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+            <span>Raportimi kontrollohet me AI kundër spam-it dhe verifikohet nga stafi para publikimit.</span>
+          </div>
+
+          {aiError && (
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-800 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+              <span>{aiError}</span>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{dt('Emri i Barnës / Medikamentit')} *</label>
@@ -204,8 +306,8 @@ export function MedicineShortages() {
               <input value={form.form} onChange={(e) => setForm({ ...form, form: e.target.value })} className={inputCls} placeholder="psh. tablet / shurup / injeksion" />
             </div>
             <div>
-              <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{dt('Farmacia / Institucioni')}</label>
-              <input value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })} className={inputCls} placeholder="psh. QKMF Prishtinë" />
+              <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{dt('Farmacia / Institucioni')} *</label>
+              <input required value={form.institution} onChange={(e) => setForm({ ...form, institution: e.target.value })} className={inputCls} placeholder="psh. QKMF Prishtinë" />
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">{dt('Komuna')}</label>

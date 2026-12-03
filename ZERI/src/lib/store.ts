@@ -90,6 +90,10 @@ export interface DonationCause {
   category: 'semundje' | 'shtepi' | 'ushqim' | 'veshmbathje' | 'tjera';
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
+  municipality?: string;
+  urgency?: 'urgjente' | 'mesatare' | 'normale';
+  targetAmountEur?: number;
+  aiVerification?: { score?: number; verdict?: string; degraded?: boolean };
 }
 
 /** Outcome of a poll vote, as decided by the server. */
@@ -240,103 +244,7 @@ export const useStore = create<AppState>()(
       reports: [],
       reportsStatus: 'loading',
       reportsError: null,
-      polls: [
-        {
-          id: 'poll-001',
-          question: 'Ku mendoni se duhet të investohet më shumë nga buxheti i komunës këtë vit?',
-          description: 'Zgjidhni një prioritet që ndikon më shumë në cilësinë e jetës së qytetarëve.',
-          options: [
-            { id: 'opt-1', text: 'Ndriçim publik dhe siguri', votes: 84 },
-            { id: 'opt-2', text: 'Rrugë dhe trotuare', votes: 142 },
-            { id: 'opt-3', text: 'Parqe dhe gjelbërim', votes: 97 },
-            { id: 'opt-4', text: 'Shkolla dhe çerdhe', votes: 115 }
-          ],
-          totalVotes: 438,
-          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 25 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Investime'
-        },
-        {
-          id: 'poll-002',
-          question: 'A jeni të kënaqur me menaxhimin e mbeturinave në lagjen tuaj?',
-          description: 'Ndihmoni ekipin e pastrimit dhe inspektimit të identifikojë sfidat më të rëndësishme.',
-          options: [
-            { id: 'opt-a', text: 'Po, shumë të kënaqur', votes: 45 },
-            { id: 'opt-b', text: 'Mesatarisht, ka vend për përmirësim', votes: 122 },
-            { id: 'opt-c', text: 'Jo, jemi shumë të pakënaqur', votes: 94 }
-          ],
-          totalVotes: 261,
-          createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 27 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Mjedis'
-        },
-        {
-          id: 'poll-003',
-          question: 'Cili është modelin më efektiv për rritjen e pjesëmarrjes qytetare në vendimmarrje?',
-          description: 'Ndërsa qyteti zhvillon mekanizma më të hapura, zbulo preferencën e komunitetit.',
-          options: [
-            { id: 'opt-1', text: 'Sondazhe online dhe konsultime të shkurtra', votes: 188 },
-            { id: 'opt-2', text: 'Takime lokale me qytetarët', votes: 132 },
-            { id: 'opt-3', text: 'Forum i hapur për ide dhe propozime', votes: 154 },
-            { id: 'opt-4', text: 'Pjesëmarrje direkte në buxhet', votes: 210 }
-          ],
-          totalVotes: 684,
-          createdAt: new Date(Date.now() - 11 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 34 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Pjesëmarrje'
-        },
-        {
-          id: 'poll-004',
-          question: 'Cili shërbim publik duhet të përmirësohet më shpejt për qytetarët?',
-          description: 'Përqendrimi i prioritetit ndihmon komuna të alokojë burimet në mënyrë më inteligjente.',
-          options: [
-            { id: 'opt-a', text: 'Shërbimet shëndetësore', votes: 267 },
-            { id: 'opt-b', text: 'Transporti publik', votes: 143 },
-            { id: 'opt-c', text: 'Pastrimi dhe mjedisi', votes: 175 },
-            { id: 'opt-d', text: 'Edukimi dhe fëmijët', votes: 201 }
-          ],
-          totalVotes: 786,
-          createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Shërbime'
-        },
-        {
-          id: 'poll-005',
-          question: 'A duhet të jetë platforma e raportimeve më e hapur për qytetarët në çdo komuna?',
-          description: 'Nëse platforma është e ndjeshme, të dhënat, përgjigjet dhe afatet duhet të jenë të qarta dhe të verifikueshme.',
-          options: [
-            { id: 'opt-1', text: 'Po, duhet të jetë e hapur dhe transparente', votes: 318 },
-            { id: 'opt-2', text: 'Po, por me kontroll më të fortë të privatësisë', votes: 224 },
-            { id: 'opt-3', text: 'Jo, mjafton një model standard', votes: 91 },
-            { id: 'opt-4', text: 'E paditur, duhet të riformulohet plotësisht', votes: 67 }
-          ],
-          totalVotes: 700,
-          createdAt: new Date(Date.now() - 22 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 41 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Transparencë'
-        },
-        {
-          id: 'poll-006',
-          question: 'Cila formë e bashkëpunimit qytetar do të përmirësonte më shumë reagimin ndaj problemeve?',
-          description: 'Përgjigjet ndihmojnë për prioritizimin e proceseve, reagimit dhe koordinimit me institucionet.',
-          options: [
-            { id: 'opt-a', text: 'Raportim me foto dhe video të verifikuara', votes: 287 },
-            { id: 'opt-b', text: 'Debate publike në kohë reale me institucionet', votes: 231 },
-            { id: 'opt-c', text: 'Notifikime automatike me statusin e raportit', votes: 194 },
-            { id: 'opt-d', text: 'Buxhetim qytetar dhe donorë lokalë', votes: 176 }
-          ],
-          totalVotes: 888,
-          createdAt: new Date(Date.now() - 18 * 24 * 60 * 60 * 1000).toISOString(),
-          expiresAt: new Date(Date.now() + 47 * 24 * 60 * 60 * 1000).toISOString(),
-          createdBy: 'admin',
-          category: 'Dizajn i platformës'
-        }
-      ],
+      polls: [],
       chats: [],
       liveMessages: [],
       categories: [
@@ -382,101 +290,21 @@ export const useStore = create<AppState>()(
       ads: [] as AdCampaign[],
       auditLogs: [],
       donationUrls: {
-        charity: 'https://example.com/donate-charity',
-        maintenance: 'https://example.com/donate-maintenance'
+        charity: '',
+        maintenance: ''
       },
-      donationCauses: [
-        {
-          id: 'DC-001',
-          title: 'Kalime të sigurta pranë shkollave',
-          description: 'Propozim për vendkalime të dukshme, ndriçim dhe sinjalistikë pranë shkollave, që nxënësit të lëvizin më sigurt çdo ditë.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-aliu',
-          category: 'shtepi',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-002',
-          title: 'Hapësira të gjelbra në lagje',
-          description: 'Shtëpia e vjetër e axhës Ramadan rrezikon të përmbytet me shiun e parë për shkak të dëmtimit të plotë të kulmit. Ju ftojmë të ndihmoni për blerjen e materialit ndërtimor.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-kulmi',
-          category: 'shtepi',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-003',
-          title: 'Pakot Ushqimore për familjet me asistencë sociale',
-          description: 'Synojmë të sigurojmë pako me ushqime bazike dhe higjienike për mbi 50 familje në nevojë ekstreme në lagjet tona këtë muaj. Çdo pako kushton rreth 35 euro dhe bën ndryshim në tryezën e tyre.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1542838132-92c53300491e?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-ushqim',
-          category: 'ushqim',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-004',
-          title: 'Mbulesat dhe veshmbathjet dimërore për fëmijët',
-          description: 'Me ftohjen e motit, shumë fëmijë të familjeve në nevojë nuk kanë xhaketa, këpucë të ngrohta apo mbulesa për netët e ftohta. Na ndihmoni t\'i dhurojmë ngrohtësi fëmijëve këtë dimër.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1489987707025-afc232f7ea0f?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-veshje',
-          category: 'veshmbathje',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-005',
-          title: 'Furnizim me drunj zjarri dhe ngrohje për familjet me fëmijë',
-          description: 'Disa familje në periferi nuk kanë mundësi financiare të sigurojnë lëndë djegëse për dimrin e ftohtë. Me këtë fushatë synojmë të blejmë dru zjarri për 20 shtëpi.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1543083477-4f785aeafaa9?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-ngrohje',
-          category: 'tjera',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 12 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-006',
-          title: 'Shtëpi e re për nënën Sofie dhe dy jetimët',
-          description: 'Nëna Sofie rrit e vetme dy jetimë në një barakë të vjetër që rrezikon të shembet nga lagështia dhe dëmtimet strukturore. Po mbledhim mjete për t\'u blerë një banesë të vogël sociale.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-sofie',
-          category: 'shtepi',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 15 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-007',
-          title: 'Blerja e pajisjeve shkollore për nxënësit jetimë',
-          description: 'Para fillimit të vitit të ri shkollor, dëshirojmë të pajisim 100 nxënës që kanë humbur prindërit me çanta, fletore, stilolapsa dhe mjete tjera të domosdoshme për mësim nxënie.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-shkolla',
-          category: 'tjera',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString()
-        },
-        {
-          id: 'DC-008',
-          title: 'Terapia fizike për veteranin bacën Selim',
-          description: 'Baca Selim ka nevojë për terapi fizike intensive dhe barna pas një sulmi në tru. Ndihma juaj do të lehtësojë dhimbjet e tij ditore dhe do t\'i mundësojë të ecë sërish.',
-          mediaType: 'image',
-          mediaUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&q=80&w=800',
-          donationUrl: 'https://gofund.me/example-selim',
-          category: 'semundje',
-          status: 'approved',
-          createdAt: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000).toISOString()
+      donationCauses: [],
+
+      updateDonationUrls: async (urls) => {
+        set({ donationUrls: urls });
+        try {
+          const { db } = await import('./firebase');
+          const { doc, setDoc } = await import('firebase/firestore');
+          await setDoc(doc(db, 'settings', 'general'), { donationUrls: urls }, { merge: true });
+        } catch (e) {
+          void reportStoreFailure('Lidhjet e donacioneve nuk u ruajtën. Kontrolloni lejet dhe provoni përsëri.', e);
         }
-      ],
-      
-      updateDonationUrls: (urls) => set({ donationUrls: urls }),
+      },
 
       addDonationCause: async (cause) => {
         const id = Math.random().toString(36).substring(2, 9);
@@ -1164,19 +992,25 @@ export const useStore = create<AppState>()(
           await updateDoc(doc(db, 'ads', id), { status });
         } catch(e) { void reportStoreFailure('Statusi i reklamës nuk u ndryshua. Kontrolloni lejet dhe provoni përsëri.', e); }
       },
-      incrementAdView: async (id) => {
+      incrementAdView: (id) => {
         try {
-          const { db } = await import('./firebase');
-          const { doc, increment, updateDoc } = await import('firebase/firestore');
-          await updateDoc(doc(db, 'ads', id), { views: increment(1) });
-        } catch(e) { console.error(e); }
+          void fetch(`/api/v1/ads/${encodeURIComponent(id)}/view`, {
+            method: 'POST',
+            keepalive: true,
+          }).catch(() => undefined);
+        } catch {
+          // Ignore network errors so visitor console stays clean.
+        }
       },
-      incrementAdClick: async (id) => {
+      incrementAdClick: (id) => {
         try {
-          const { db } = await import('./firebase');
-          const { doc, increment, updateDoc } = await import('firebase/firestore');
-          await updateDoc(doc(db, 'ads', id), { clicks: increment(1) });
-        } catch(e) { console.error(e); }
+          void fetch(`/api/v1/ads/${encodeURIComponent(id)}/click`, {
+            method: 'POST',
+            keepalive: true,
+          }).catch(() => undefined);
+        } catch {
+          // Ignore network errors so visitor console stays clean.
+        }
       },
       
       deleteUser: async (id) => {

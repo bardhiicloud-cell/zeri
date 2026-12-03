@@ -16,6 +16,7 @@ import { lookupDonationDirect } from '../lib/directSubmissions';
 import { apiReady } from '../lib/apiAvailability';
 import { fetchWithTimeout, isJsonResponse } from '../lib/timeouts';
 import { scanImageForTrackId } from '../lib/aiMediaScanner';
+import AdBanner from '../components/AdBanner.tsx';
 
 /**
  * "Raportet e mia" and "Gjej raportin me Track ID", one page.
@@ -423,6 +424,8 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
             <p className="px-1 pt-1 text-xs text-slate-600 dark:text-slate-400">{dt('Lista ruhet në këtë pajisje dhe në llogarinë tuaj. Raportet "Në pritje" nuk janë publike derisa t’i aprovojë stafi.')}</p>
           </section>
         )}
+
+        <AdBanner position="banner" className="mt-8" />
       </div>
     </div>
   );

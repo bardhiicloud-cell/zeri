@@ -36,6 +36,7 @@ import {
   apiRateLimiter,
   aiRateLimiter,
   authRateLimiter,
+  createIpRateLimiter,
   getClientIp,
   isSameOrigin,
   resolveAllowedOrigins,
@@ -62,6 +63,9 @@ import { registerTransparencyRoutes } from './server/transparency';
 import { registerReportCaseRoutes } from './server/reportCase';
 import { registerTrackLookupRoutes } from './server/trackLookup';
 import { registerAiMediaScannerRoutes } from './server/aiMediaScanner';
+import { registerAiContentVerifierRoutes, verifySubmissionContent } from './server/aiContentVerifier';
+import { registerHealthSubmissionRoutes } from './server/healthSubmissions';
+import { checkDuplicateAndBurst, hashIpForRateLimit, isHoneypotTripped, isTooFastSubmission } from './server/antiSpam';
 import { startRejectedPurge } from './server/rejectedPurge';
 import { registerPublicReportRoutes } from './server/publicReports';
 import { registerGuestNumberRoutes } from './server/guestNumbers';
@@ -92,8 +96,8 @@ import { registerHeritageRoutes } from './server/heritage';
 import { registerDebateInsightsRoutes } from './server/debateInsights';
 import { buildRoleClaims } from './server/roleClaims';
 import { isPlatformOwnerAccount, isProtectedOwner } from './server/owner';
-import { VoteError, castVote } from './server/polls';
-import { UpvoteError, castUpvote } from './server/upvotes';
+import { VoteError, castVote, isAnonymousOrGuestUser, pollVoteRateLimiter } from './server/polls';
+import { UpvoteError, castUpvote, upvoteRateLimiter } from './server/upvotes';
 import { buildReportDocument, parseReportInput } from './server/reports';
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -1844,7 +1848,7 @@ app.post('/api/v1/audit', requireAuth, requireAdmin, async (req, res) => {
  * (see server/upvotes.ts). The Firestore rules do not let anyone but the author
  * update a report, so the browser's own increment never persisted.
  */
-app.post('/api/v1/reports/:reportId/upvote', requireAuth, async (req, res) => {
+app.post('/api/v1/reports/:reportId/upvote', upvoteRateLimiter, requireAuth, async (req, res) => {
   if (adminUnavailable(res)) return;
 
   try {
@@ -1880,15 +1884,25 @@ app.get('/api/v1/admin/users/count', requireAuth, requireSection('users'), async
  * The only writer of poll counters (see server/polls.ts and the `polls` rule):
  * one vote per account, enforced by a document the client cannot write.
  */
-app.post('/api/v1/polls/:pollId/vote', requireAuth, async (req, res) => {
+app.post('/api/v1/polls/:pollId/vote', pollVoteRateLimiter, requireAuth, async (req, res) => {
   if (adminUnavailable(res)) return;
 
+  if (isAnonymousOrGuestUser(req.user)) {
+    return res.status(403).json({
+      error: 'Kërkohet llogari e regjistruar për të votuar në sondazhe.',
+      code: 'REGISTERED_ACCOUNT_REQUIRED',
+    });
+  }
+
   try {
+    const ipHash = hashIpForRateLimit(getClientIp(req));
     const result = await castVote(
       db(),
       String(req.params.pollId ?? '').trim(),
       req.user!.uid,
-      String(req.body?.optionId ?? '').trim()
+      String(req.body?.optionId ?? '').trim(),
+      Date.now(),
+      { ipHash, maxPerIp: 5 }
     );
     return res.status(201).json(result);
   } catch (error: any) {
@@ -2053,8 +2067,25 @@ app.post('/api/v1/municipality/work-facts', requireAuth, async (req, res) => {
  * degrades gracefully when the server is unreachable), so this is defence in
  * depth rather than a single point of enforcement.
  */
-app.post('/api/v1/reports', requireAuth, async (req, res) => {
+const reportSubmitLimiter = createIpRateLimiter({
+  windowMs: 15 * 60_000,
+  max: 8,
+  floodFactor: 2,
+  banMs: 30 * 60_000,
+  message: 'Keni dërguar shumë raportime në 15 minutat e fundit. Provoni përsëri më vonë.',
+  code: 'REPORT_RATE_LIMIT',
+});
+
+app.post('/api/v1/reports', reportSubmitLimiter, requireAuth, async (req, res) => {
   if (adminUnavailable(res)) return;
+
+  if (isHoneypotTripped(req.body)) {
+    return res.status(202).json({ id: 'ok', trackingId: 'OK', status: 'Pending Review' });
+  }
+  if (isTooFastSubmission(req.body)) {
+    return res.status(400).json({ error: 'Raportimi u dërgua shumë shpejt. Provoni përsëri.', code: 'TOO_FAST' });
+  }
+
   const actor = actingUser(req);
 
   // ── Field validation (server/reports.ts) ────────────────────────────────
@@ -2080,6 +2111,38 @@ app.post('/api/v1/reports', requireAuth, async (req, res) => {
     } catch (error: any) {
       console.error('[REPORTS] idempotency check failed:', error?.message);
     }
+  }
+
+  // ── Deterministic anti-spam, duplicate-hash & burst guard ────────────────
+  const dupBurst = checkDuplicateAndBurst({
+    scope: 'report',
+    identityKey: `${actor.uid}:${getClientIp(req)}`,
+    text: `${report.title}\n${report.description}`,
+    duplicateWindowMs: 10 * 60_000,
+    maxBurst: 5,
+    burstWindowMs: 10 * 60_000,
+  });
+  if (dupBurst.ok === false) {
+    return res.status(dupBurst.status).json({ error: dupBurst.reasonSq, code: dupBurst.code });
+  }
+
+  // ── Unified AI Content, Anti-Spam & Fact Verification ───────────────────
+  const aiCheck = await verifySubmissionContent({
+    flow: 'report',
+    title: report.title,
+    body: report.description,
+    municipality: report.municipality,
+    extraFields: {
+      category: report.category,
+      address: report.address,
+    },
+  });
+  if (!aiCheck.approved) {
+    return res.status(400).json({
+      error: aiCheck.reasonSq,
+      code: 'AI_CONTENT_REJECTED',
+      flags: aiCheck.flags,
+    });
   }
 
   // ── Duplicate-window check: same uid + same title within 10 minutes ──────
@@ -2122,13 +2185,22 @@ app.post('/api/v1/reports', requireAuth, async (req, res) => {
     return res.status(500).json({ error: 'Raportimi nuk u ruajt. Provoni përsëri.' });
   }
 
-  const reportDoc = buildReportDocument(report, {
-    uid: actor.uid,
-    nowMs,
-    trackingId: trackId,
-    createdAt: FieldValue.serverTimestamp(),
-    eventSuffix: randomBytes(3).toString('hex'),
-  });
+  const reportDoc = {
+    ...buildReportDocument(report, {
+      uid: actor.uid,
+      nowMs,
+      trackingId: trackId,
+      createdAt: FieldValue.serverTimestamp(),
+      eventSuffix: randomBytes(3).toString('hex'),
+    }),
+    aiVerification: {
+      score: aiCheck.score,
+      verdict: aiCheck.verdict,
+      flags: aiCheck.flags,
+      ...(aiCheck.factCheckNoteSq ? { factCheckNoteSq: aiCheck.factCheckNoteSq } : {}),
+      degraded: Boolean(aiCheck.degraded),
+    },
+  };
 
   try {
     // The client-chosen id only names the document (media lives under it); an id owned
@@ -2238,27 +2310,20 @@ registerTransparencyRoutes(app, { db });
 registerReportCaseRoutes(app, { requireAuth, db, actingUser, audit });
 registerTrackLookupRoutes(app, { db, verifyToken: async (token) => (await authAdmin().verifyIdToken(token)).uid });
 registerAiMediaScannerRoutes(app, { generateContent: generateContentWithFallback });
+registerAiContentVerifierRoutes(app);
 registerPublicReportRoutes(app, { db });
 registerGuestNumberRoutes(app, { requireAuth, db });
 registerReportPhotoRoutes(app, { requireAuth, db });
 registerGuestSessionRoutes(app, { createCustomToken: (uid, claims) => authAdmin().createCustomToken(uid, claims) });
 registerContactRoutes(app, { db });
-registerPublicSubmissionRoutes(app, {
-  db,
-  optionalUid: async (req) => {
-    const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
-    if (!m) return null;
-    try { return (await authAdmin().verifyIdToken(m[1])).uid; } catch { return null; }
-  },
-});
-registerNewsTipRoutes(app, {
-  requireAuth, db, actingUser, audit,
-  optionalUid: async (req) => {
-    const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
-    if (!m) return null;
-    try { return (await authAdmin().verifyIdToken(m[1])).uid; } catch { return null; }
-  },
-});
+const optionalUid = async (req: express.Request): Promise<string | null> => {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization ?? '');
+  if (!m) return null;
+  try { return (await authAdmin().verifyIdToken(m[1])).uid; } catch { return null; }
+};
+registerPublicSubmissionRoutes(app, { db, optionalUid });
+registerHealthSubmissionRoutes(app, { db, optionalUid });
+registerNewsTipRoutes(app, { requireAuth, db, actingUser, audit, optionalUid });
 const institutionMailer = createMailerFromEnv();
 registerInstitutionMailRoutes(app, {
   requireAuth, db, mailer: () => institutionMailer, actingUser, audit,

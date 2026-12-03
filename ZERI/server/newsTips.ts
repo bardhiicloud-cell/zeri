@@ -19,8 +19,10 @@ import { randomBytes } from 'node:crypto';
 import { reserveReference } from './trackingIds';
 import type { Express, Request, RequestHandler, Response } from 'express';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
-import { createIpRateLimiter } from './security';
+import { createIpRateLimiter, getClientIp } from './security';
 import { mayUseSection } from './policy';
+import { checkDuplicateAndBurst, isHoneypotTripped, isTooFastSubmission } from './antiSpam';
+import { verifySubmissionContent } from './aiContentVerifier';
 
 export const TIP_CATEGORY_LABEL: Record<string, string> = {
   korrupsion: 'Korrupsion', antipropagande: 'Antipropagandë', politike: 'Politikë', ekonomi: 'Ekonomi', siguri: 'Siguri',
@@ -135,22 +137,61 @@ export interface NewsTipDeps {
   audit: (action: string, req: Request, detail?: Record<string, unknown>) => void;
   optionalUid?: (req: Request) => Promise<string | null>;
   limiter?: RequestHandler;
+  enforceDuplicateCheck?: boolean;
 }
 
 export function registerNewsTipRoutes(app: Express, deps: NewsTipDeps): void {
   const limiter = deps.limiter ?? createIpRateLimiter({ windowMs: 60 * 60_000, max: 5, floodFactor: 2, banMs: 30 * 60_000, message: 'Keni dërguar shumë lajme. Provoni përsëri pas pak.', code: 'TIP_RATE_LIMIT' });
   const lookupLimiter = createIpRateLimiter({ windowMs: 60_000, max: 30, floodFactor: 2, banMs: 10 * 60_000, message: 'Shumë kërkesa. Provoni pas pak.', code: 'LOOKUP_RATE_LIMIT' });
+  const runDuplicateGuard = !deps.limiter || deps.enforceDuplicateCheck === true;
 
   app.post('/api/v1/public/news-tips', limiter, async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
+    if (isHoneypotTripped(req.body)) {
+      return res.status(202).json({ ok: true, id: 'ok', trackingId: 'OK', reference: 'OK' });
+    }
+    if (isTooFastSubmission(req.body)) {
+      return res.status(400).json({ error: 'Dërgesa u krye shumë shpejt. Provoni përsëri.', code: 'TOO_FAST' });
+    }
+
     const parsed = validateTip(req.body);
     if (parsed.ok === false) return res.status(400).json({ error: 'Kontrolloni fushat e shënuara.', code: 'VALIDATION', fields: parsed.errors });
+
+    if (runDuplicateGuard) {
+      const dup = checkDuplicateAndBurst({
+        scope: 'news_tip',
+        identityKey: getClientIp(req),
+        text: `${parsed.value.title}\n${parsed.value.body}`,
+        duplicateWindowMs: 15 * 60_000,
+        maxBurst: 3,
+        burstWindowMs: 10 * 60_000,
+      });
+      if (dup.ok === false) {
+        return res.status(dup.status).json({ error: dup.reasonSq, code: dup.code });
+      }
+    }
+
+    const ai = await verifySubmissionContent({
+      flow: 'news_tip',
+      title: parsed.value.title,
+      body: parsed.value.body,
+      municipality: parsed.value.municipality,
+      extraFields: {
+        category: parsed.value.category,
+        place: parsed.value.place,
+      },
+    });
+    if (!ai.approved) {
+      return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
+    }
+
     try {
       const uid = deps.optionalUid ? await deps.optionalUid(req).catch(() => null) : null;
       const db = deps.db();
       const reference = await reserveReference(db, { prefix: 'LJ', kind: 'news', ownerUid: uid, randomBytes });
       const ref = db.collection('newsTips').doc();
-      await ref.set({ ...parsed.value, reference, status: 'submitted', authorId: uid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      const aiVerification = { score: ai.score, verdict: ai.verdict, flags: ai.flags, degraded: Boolean(ai.degraded) };
+      await ref.set({ ...parsed.value, reference, status: 'submitted', authorId: uid, aiVerification, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
       return res.status(201).json({ ok: true, reference });
     } catch (error) {
       console.error('[newsTips] store failed:', (error as Error)?.message);

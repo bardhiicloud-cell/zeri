@@ -1,8 +1,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 
-const ROOT = 'C:/Users/bardh/.gemini/antigravity/scratch/zeri/ZERI';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..');
 const PHOTOS_DIR = path.join(ROOT, 'public/heritage/photos');
 const EMBLEM_PATH = path.join(ROOT, 'public/heritage/emblema-uck.webp');
 
@@ -159,7 +161,8 @@ async function main() {
     const srcPath = path.join(PHOTOS_DIR, srcFile);
     const buf = await fs.readFile(srcPath);
     const isPortrait = target === 'adem-jashari';
-    await writePair(target, buf, isPortrait, 'top');
+    const position = target === 'familja-haradinaj' ? 'attention' : 'top';
+    await writePair(target, buf, isPortrait, position);
   }
 
   // 2. Try downloading Wikimedia Commons photos first, fallback to Museum Plate

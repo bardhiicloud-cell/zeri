@@ -650,7 +650,6 @@ export default function LajmePage() {
               </button>
             </div>
           )}
-          <AdBanner position="feed" className="max-w-none" />
         </div>
 
         <BroadcastStrip placement="news" />
@@ -685,9 +684,6 @@ export default function LajmePage() {
                 </button>
               ))}
               {!latestArticles.length && !leadArticle && !newsLoadError && <p className="py-6 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{dt('Lajmet e reja të redaksisë do të shfaqen këtu.')}</p>}
-            </div>
-            <div className="mt-5">
-              <AdBanner position="sidebar" />
             </div>
           </aside>
 
@@ -1014,7 +1010,7 @@ export default function LajmePage() {
               </div>
               </div>
             </article>
-            {(index + 1) % 3 === 0 && index + 1 < archiveArticles.length && (
+            {(index + 1) % 6 === 0 && index + 1 < archiveArticles.length && (
               <div className="md:col-span-2 xl:col-span-3">
                 <AdBanner position="feed" className="max-w-none" />
               </div>
@@ -1131,8 +1127,6 @@ export default function LajmePage() {
             </header>
 
             <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8">
-              <AdBanner position="article" className="max-w-none" municipality={activeArticle.municipality} />
-
               {/* Cinematic feature header */}
               <section className="relative isolate overflow-hidden rounded-[28px] bg-slate-900 text-white shadow-2xl">
                 {activeArticle.imageUrl ? (
@@ -1155,6 +1149,8 @@ export default function LajmePage() {
                   </div>
                 </div>
               </section>
+
+              <AdBanner position="article" className="max-w-none" municipality={activeArticle.municipality} />
 
               <div className="grid gap-8 lg:grid-cols-[56px_minmax(0,1fr)_320px] lg:items-start xl:gap-10">
                 <aside aria-label={dt('Shpërndaje lajmin')} className="order-1 flex items-center gap-2 border-b border-slate-200 pb-4 dark:border-white/10 lg:sticky lg:top-24 lg:flex-col lg:items-start lg:border-0 lg:pb-0">
@@ -1215,8 +1211,6 @@ export default function LajmePage() {
                     </div>
                   )}
 
-                  <div className="mt-8"><AdBanner position="feed" className="max-w-none" municipality={activeArticle.municipality} /></div>
-
                   {/* Call to action */}
                   <section className="relative mt-8 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b2b57] to-[#14408a] p-6 text-white sm:p-8">
                     <div aria-hidden="true" className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-300/20 blur-2xl" />
@@ -1254,7 +1248,6 @@ export default function LajmePage() {
                     </div>
                   </section>
                   <AdBanner position="sidebar" municipality={activeArticle.municipality} />
-                  <AdBanner position="sidebar" municipality={activeArticle.municipality} />
                 </aside>
               </div>
 
@@ -1276,7 +1269,7 @@ export default function LajmePage() {
                 </section>
               )}
 
-              <AdBanner position="feed" className="max-w-none" municipality={activeArticle.municipality} />
+              <AdBanner position="banner" className="max-w-none" municipality={activeArticle.municipality} />
             </div>
           </div>
         )}

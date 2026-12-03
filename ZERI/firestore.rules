@@ -363,6 +363,12 @@ service cloud.firestore {
       }
     }
 
+    // Citizen poll proposals — created via server Admin SDK, reviewed by staff
+    match /pollProposals/{proposalId} {
+      allow read, update, delete: if isSuperAdmin() || isNewsAdmin() || isApprover();
+      allow create: if false;
+    }
+
     // ──────────────────────────────────────────────
     // Kosovo identity & history archive (server/heritage.ts)
     // ──────────────────────────────────────────────
@@ -553,8 +559,18 @@ service cloud.firestore {
         request.resource.data.title is string && request.resource.data.title.size() >= 5 && request.resource.data.title.size() <= 140 &&
         request.resource.data.description is string && request.resource.data.description.size() <= 3000 &&
         request.resource.data.createdAt == request.time &&
-        request.resource.data.keys().hasOnly(['title', 'description', 'category', 'mediaType', 'mediaUrl', 'donationUrl', 'reference', 'status', 'authorId', 'createdAt'])
+        request.resource.data.keys().hasOnly([
+          'title', 'description', 'category', 'mediaType', 'mediaUrl', 'donationUrl',
+          'reference', 'status', 'authorId', 'createdAt',
+          'municipality', 'urgency', 'targetAmountEur', 'aiVerification'
+        ])
       );
+    }
+
+    // Private beneficiary contact/banking details for donation causes — strictly staff-only, server-written
+    match /donationPrivate/{causeId} {
+      allow read, update, delete: if isSuperAdmin() || isApprover();
+      allow create: if false;
     }
 
     // ──────────────────────────────────────────────
@@ -1064,7 +1080,12 @@ service cloud.firestore {
           request.resource.data.authorId == request.auth.uid
         )
       );
-      allow update: if isHealthStaff() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow update: if isHealthStaff() ||
+                    (isAuthenticated() &&
+                     resource.data.authorId == request.auth.uid &&
+                     request.resource.data.status == resource.data.status &&
+                     request.resource.data.authorId == resource.data.authorId &&
+                     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['description', 'needs', 'updatedAt']));
       allow delete: if isSuperAdmin() || (isAuthenticated() && resource.data.authorId == request.auth.uid);
     }
 
@@ -1088,26 +1109,32 @@ service cloud.firestore {
                     request.resource.data.reportedDate is string &&
                     request.resource.data.isAnonymous is bool &&
                     request.resource.data.status == 'pending';
-      allow update: if isStaff() ||
-                    (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow update: if isHealthStaff() ||
+                    (isAuthenticated() &&
+                     resource.data.authorId == request.auth.uid &&
+                     request.resource.data.status == resource.data.status &&
+                     request.resource.data.authorId == resource.data.authorId &&
+                     request.resource.data.diff(resource.data).affectedKeys().hasOnly(['notes', 'dosage', 'updatedAt']));
       allow delete: if isAdmin() || isSuperAdmin() ||
                     (isAuthenticated() && resource.data.authorId == request.auth.uid);
     }
 
     // ──────────────────────────────────────────────
-    // Ad Requests — authenticated create, admin read
+    // Ad Requests — authenticated create, admin/adsadmin read
     // ──────────────────────────────────────────────
     match /adRequests/{requestId} {
       // Only authenticated users can read their own requests
       allow read: if isAuthenticated() && (
         resource.data.userId == request.auth.uid ||
-        isAdmin()
+        isAdmin() ||
+        isSuperAdmin() ||
+        isAdsAdmin()
       );
       allow create: if canAct() &&
                     request.resource.data.userId == request.auth.uid &&
                     request.resource.data.phone is string &&
                     request.resource.data.createdAt == request.time;
-      allow update, delete: if isAdmin();
+      allow update, delete: if isAdmin() || isSuperAdmin() || isAdsAdmin();
     }
 
     // ──────────────────────────────────────────────

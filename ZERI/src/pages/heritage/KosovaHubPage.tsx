@@ -8,9 +8,11 @@ import { EVIDENCE, EVIDENCE_STATUSES, KOSOVA_SECTIONS, UCK_SECTIONS, formatHerit
 import { PlateArt } from '../../components/heritage/HeritageArt';
 import { Photo } from '../../components/heritage/Photo';
 import { photoCreditText } from '../../lib/heritage/photoCredits';
+import { entryPhotoFor, sectionPhotoFor } from '../../lib/heritage/sectionPhotos';
 import { EvidenceBadge, entryPath, sectionPath, useHeritageLang, Crumbs } from '../../components/heritage/Atoms';
 import { EntryCard } from '../../components/heritage/Blocks';
 import { TourismSection, WhyVisitSection } from '../../components/heritage/Memorial';
+import AdBanner from '../../components/AdBanner';
 
 /**
  * /kosova — the front door of the identity & history experience.
@@ -147,12 +149,35 @@ export default function KosovaHubPage() {
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {KOSOVA_SECTIONS.map((s, i) => {
               const n = entriesOf(content, 'kosova', s.id).length;
+              const curated = sectionPhotoFor('kosova', s.id);
+              const creditText = curated ? photoCreditText(curated.photo) : undefined;
+              const isWide = i === 0 || i === KOSOVA_SECTIONS.length - 1;
               return (
-                <li key={s.id} className={i === 0 ? 'lg:col-span-2' : ''}>
+                <li key={s.id} className={isWide ? 'lg:col-span-2' : ''}>
                   <Link to={sectionPath('kosova', s.id)} className="hx-plate group flex h-full flex-col">
-                    <div className="relative h-36 sm:h-44">
+                    <div className="relative h-40 overflow-hidden sm:h-48">
                       <PlateArt hue={s.hue} seed={i + 1} className="absolute inset-0 h-full w-full" />
-                      <span className="hx-plate-numeral absolute bottom-2 right-4 text-7xl sm:text-8xl" aria-hidden="true">{s.numeral}</span>
+                      {curated && (
+                        <Photo
+                          name={curated.photo}
+                          alt={curated.caption[lang]}
+                          bare
+                          noCredit
+                          position={curated.position ?? 'center'}
+                          className="!absolute inset-0 transition duration-700 group-hover:scale-105"
+                        />
+                      )}
+                      <div
+                        className="pointer-events-none absolute inset-0"
+                        style={{ background: 'linear-gradient(155deg, rgba(7,15,42,0.28) 0%, rgba(7,15,42,0.58) 55%, rgba(7,15,42,0.82) 100%)' }}
+                        aria-hidden="true"
+                      />
+                      {creditText && (
+                        <span className="absolute bottom-2.5 left-3.5 max-w-[65%] truncate rounded bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white/80 backdrop-blur-sm">
+                          © {creditText}
+                        </span>
+                      )}
+                      <span className="hx-plate-numeral absolute bottom-2 right-4 text-7xl drop-shadow-[0_6px_18px_rgba(0,0,0,0.55)] sm:text-8xl" aria-hidden="true">{s.numeral}</span>
                     </div>
                     <div className="flex flex-1 flex-col gap-2 p-5">
                       <h3 className="hx-serif text-xl font-black leading-snug" style={{ color: 'var(--hx-ink)' }}>{s.title[lang]}</h3>
@@ -238,7 +263,9 @@ export default function KosovaHubPage() {
 
         {/* ── Featured ────────────────────────────────────────────────────── */}
         <section aria-label={lang === 'sq' ? 'Të zgjedhura' : 'Featured'} className="grid gap-4 md:grid-cols-3">
-          {entriesOf(content, 'kosova').filter((e) => e.featured).slice(0, 3).map((e, i) => <EntryCard key={e.id} entry={e} lang={lang} lead={i === 0} />)}
+          {entriesOf(content, 'kosova').filter((e) => e.featured).slice(0, 3).map((e) => (
+            <EntryCard key={e.id} entry={e} lang={lang} photo={entryPhotoFor(e)} />
+          ))}
         </section>
 
         {/* ── Trust ───────────────────────────────────────────────────────── */}
@@ -247,17 +274,26 @@ export default function KosovaHubPage() {
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: 'color-mix(in srgb, var(--hx-brass-2) 18%, transparent)', color: 'var(--hx-brass)' }}><ShieldCheck className="h-6 w-6" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1">
               <h2 id="hx-trust" className="hx-serif text-2xl font-black sm:text-3xl" style={{ color: 'var(--hx-ink)' }}>{t('trustTitle')}</h2>
-              <p className="hx-ink-2 mt-1 max-w-2xl text-sm leading-relaxed">{t('trustLead')}</p>
+              <p className="hx-ink-2 mt-1 max-w-2xl text-sm leading-relaxed">
+                {lang === 'sq'
+                  ? 'Çdo artikull dhe shifër historike lidhet me burime parësore, mban status të qartë prove dhe i nënshtrohet rishikimit redaksional me dy redaktorë dhe korrigjimeve publike.'
+                  : 'Every historical entry and figure links to primary sources, carries an explicit evidence status, and follows two-editor review standards with transparent public corrections.'}
+              </p>
             </div>
           </header>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[
-              [String(stats.verified), t('verifiedCount')],
-              [String(stats.unverified), t('unverifiedCount')],
-              [String(stats.sources), t('sourcesCount')],
-              [String(stats.uncheckedLinks), t('uncheckedLinks')],
+              [String(stats.total), lang === 'sq' ? 'artikuj të dokumentuar' : 'documented entries'],
+              [String(stats.sources), lang === 'sq' ? 'burime parësore institucionale' : 'primary institutional sources'],
+              [String(EVIDENCE_STATUSES.length), lang === 'sq' ? 'statuse prove të dalluara' : 'distinct evidence statuses'],
+              stats.verified > 0
+                ? [String(stats.verified), t('verifiedCount')]
+                : ['SQ · EN', lang === 'sq' ? 'arkiv dygjuhësh i hapur' : 'open bilingual archive'],
             ].map(([v, l]) => (
-              <div key={l}><dt className="hx-year text-4xl">{v}</dt><dd className="hx-ink-3 mt-1 text-xs font-semibold">{l}</dd></div>
+              <div key={l} className="rounded-2xl border hx-rule p-4" style={{ background: 'color-mix(in srgb, var(--hx-paper) 45%, var(--hx-card))' }}>
+                <dt className="hx-year text-3xl sm:text-4xl">{v}</dt>
+                <dd className="hx-ink-3 mt-1 text-xs font-semibold leading-snug">{l}</dd>
+              </div>
             ))}
           </dl>
           <div>
@@ -272,6 +308,8 @@ export default function KosovaHubPage() {
             </ul>
           </div>
         </section>
+
+        <AdBanner position="banner" className="mt-10" />
       </div>
     </div>
   );

@@ -13,7 +13,10 @@
   <url><loc>https://zeriqytetarve.com/projektet</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <url><loc>https://zeriqytetarve.com/Idea</loc><changefreq>daily</changefreq><priority>0.6</priority></url>
   <url><loc>https://zeriqytetarve.com/donacion</loc><changefreq>weekly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://zeriqytetarve.com/forum</loc><changefreq>hourly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://zeriqytetarve.com/transparenca</loc><changefreq>daily</changefreq><priority>0.8</priority></url>
+  <url><loc>https://zeriqytetarve.com/partneret</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://zeriqytetarve.com/zeri-qytetar</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://zeriqytetarve.com/lajmero</loc><changefreq>weekly</changefreq><priority>0.7</priority></url>
   <url><loc>https://zeriqytetarve.com/kontakt-numrat</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://zeriqytetarve.com/ndihma</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>
   <url><loc>https://zeriqytetarve.com/kontakt</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>

@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { AuraPage, AuraHero, AuraStats, AuraSection, AuraNote, AuraOrbit } from '../components/aura/Aura';
+import AdBanner from '../components/AdBanner.tsx';
 
 import { dt } from '@/src/lib/dt';
 
@@ -76,6 +77,8 @@ export default function ProjektetPage() {
             ))}
         </ul>
       </AuraSection>
+
+      <AdBanner position="banner" className="mt-8" />
     </AuraPage>
   );
 }

@@ -42,11 +42,21 @@ export const MARTYR_PROFILES: Readonly<Record<string, MartyrProfile>> = {
       'Born on 22 June 1962 in Lladoc, Podujevë. In 1989 he was closely tied to the “Çeta e Llapit”, an armed group that laid the foundation for what became the KLA. When the KLA was formally established in 1995 he and Zahir Pajaziti coordinated its first activities. He fell on 31 January 1997 in the Pestovë ambush.'),
     photo: { kind: 'statue', caption: l('Shtatorja e Hakif Zejnullahut', 'Statue of Hakif Zejnullahu') },
   },
+  'edmond-hoxha': {
+    bio: l(
+      'Student nga Juniku dhe një nga luftëtarët e hershëm të Ushtrisë Çlirimtare të Kosovës, i lidhur me bërthamat e para të rezistencës në Dukagjin e Llap. Ra më 31 janar 1997 në pritën e policisë serbe në Pestovë të Vushtrrisë, krah Zahir Pajazitit dhe Hakif Zejnullahut. Pas luftës iu dha titulli «Hero i Kosovës».',
+      'A student from Junik and one of the earliest fighters of the Kosovo Liberation Army, linked to the first nuclei of resistance in Dukagjin and Llap. He fell on 31 January 1997 in the Serbian police ambush at Pestovë, Vushtrri, alongside Zahir Pajaziti and Hakif Zejnullahu. After the war he was posthumously named a “Hero of Kosovo”.'),
+  },
   'luan-haradinaj': {
     bio: l(
       'Lindi më 17 nëntor 1973 në Gllogjan të Deçanit, një nga dhjetë fëmijët; vëllezërit e tij ishin Ramushi, Shkëlzeni dhe Dauti. Në nëntor 1993, bashkë me vëllezërit, formoi një nga bërthamat e para të rezistencës së armatosur në Dukagjin dhe në 1994 u emërua shef i logjistikës së UÇK-së. Shokët e njihnin për ndershmërinë, solidaritetin dhe kujdesin gjatë kalimit të kufirit, ndërsa rrugët i njihte më mirë se kushdo. Ra më 6 maj 1997 në Qafë Prush, në kufirin me Shqipërinë.',
       'Born on 17 November 1973 in Gllogjan, Deçan, one of ten children; his brothers included Ramush, Shkëlzen and Daut. In November 1993, with his brothers, he formed one of the first nuclei of armed resistance in Dukagjin, and in 1994 he was appointed the KLA’s chief of logistics. Comrades knew him for honesty, solidarity and the care he took on border crossings, which he knew better than anyone. He fell on 6 May 1997 at Qafë Prush on the Albanian border.'),
     photo: { kind: 'statue', caption: l('Shtatorja e Luan Haradinajt në Deçan', 'Statue of Luan Haradinaj in Deçan') },
+  },
+  'adrian-krasniqi': {
+    bio: l(
+      'Student i Fakultetit Ekonomik në Universitetin e Prishtinës dhe një nga komandantët e parë të bërthamave të UÇK-së në Dukagjin, krah Mujë Krasniqit. Ra më 16 tetor 1997 gjatë aksionit të UÇK-së ndaj stacionit të policisë serbe në Kliçinë të Pejës, duke u bërë ndër luftëtarët e parë të rënë me uniformën e UÇK-së. Mban titullin «Hero i Kosovës».',
+      'A student at the Faculty of Economics at the University of Pristina and one of the first commanders of KLA cells in Dukagjin alongside Mujë Krasniqi. He fell on 16 October 1997 during the KLA action against the Serbian police station in Kliçinë, Pejë, among the first fighters to fall in KLA uniform. He holds the title “Hero of Kosovo”.'),
   },
   'bahri-fazliu': {
     bio: l(
@@ -69,10 +79,20 @@ export const MARTYR_PROFILES: Readonly<Record<string, MartyrProfile>> = {
       'Born on 16 April 1967 in Orizare, Lipkovo, and living in Switzerland when, after the Prekaz massacre, he joined the KLA. On 11 March 1998 he entered Drenica with Fehmi Lladrovci, Bekim Berisha and Fatmir Limaj, and in the following weeks the General Staff made him commander in the Llapusha region. He fell on 25 August 1998 in Kleçkë. A KLA brigade bears the name “Ismet Jashari – Kumanova” and after the war he was declared a Hero of Kosovo.'),
     photo: { kind: 'statue', caption: l('Shtatorja e Ismet Jasharit në Prizren', 'Statue of Ismet Jashari in Prizren') },
   },
+  'ahmet-krasniqi': {
+    bio: l(
+      'Oficer karriere, Ministër i Mbrojtjes i Republikës së Kosovës në ekzil dhe komandant i Forcave të Armatosura të Republikës së Kosovës (FARK). Punoi për organizimin dhe stërvitjen e vullnetarëve shqiptarë për mbrojtjen e Kosovës. U vra më 21 shtator 1998 në Tiranë nga persona të maskuar; eshtrat e tij u rivarrosën me nderime shtetërore në Prishtinë më 2018.',
+      'A career military officer, Minister of Defence of the Republic of Kosovo in exile, and commander of the Armed Forces of the Republic of Kosova (FARK). He worked to organise and train Albanian volunteers for the defence of Kosovo. He was assassinated on 21 September 1998 in Tirana by masked gunmen; his remains were reinterred with state honours in Pristina in 2018.'),
+  },
   'fehmi-lladrovci': {
     bio: l(
       'Lindi më 15 maj 1956 dhe kreu shkollën teknike «19 Nëntori» në Prishtinë; mësuesi i tij, Fazli Graiqevci, i dha frymë patriotike. Studioi në Zagreb dhe në fillim të viteve ’80, bashkë me bashkëshorten Xhevë Krasniqi, u bë anëtar aktiv i Lëvizjes Popullore të Kosovës (LPK). Në shtator 1985 u arrestua dhe u dënua me 10 vjet burg; u lirua në 1991 me amnistinë kroate, luftoi në Kroaci dhe më pas jetoi në Mynih. Ra më 22 shtator 1998, krah për krah me Xhevën, në ofensivën e Drenicës Qendrore.',
       'Born on 15 May 1956, he finished the “19 Nëntori” technical school in Pristina; his teacher Fazli Graiqevci inspired his patriotism. He studied in Zagreb and in the early 1980s, with his wife Xhevë Krasniqi, became an active member of the People’s Movement of Kosovo (LPK). In September 1985 he was arrested and sentenced to ten years; released in 1991 under a Croatian amnesty, he fought in Croatia and later lived in Munich. He fell on 22 September 1998, side by side with Xhevë, in the Central Drenica offensive.'),
+  },
+  'xheve-lladrovci': {
+    bio: l(
+      'Arsimtare, veprimtare e Lëvizjes Popullore të Kosovës (LPK) dhe luftëtare e UÇK-së, bashkëshorte dhe bashkëluftëtare e Fehmi Lladrovcit. Luftoi me armë në dorë në Drenicë dhe ra më 22 shtator 1998, krah për krah me Fehmiun, në ofensivën e Drenicës Qendrore — duke mbetur simbol i pjesëmarrjes së grave në luftën çlirimtare. Mban titullin «Heroinë e Kosovës».',
+      'A teacher, activist of the People’s Movement of Kosovo (LPK) and KLA fighter, wife and comrade-in-arms of Fehmi Lladrovci. She fought under arms in Drenica and fell on 22 September 1998, side by side with Fehmi, in the Central Drenica offensive — becoming an enduring symbol of women in the liberation struggle. She holds the title “Hero of Kosovo”.'),
   },
   'muje-krasniqi': {
     bio: l(
@@ -128,6 +148,16 @@ export const MARTYR_PROFILES: Readonly<Record<string, MartyrProfile>> = {
       'Veprimtar i çështjes kombëtare. Më 17 janar 1982 u vra pranë Shtutgartit, në makinë me vëllezërit Jusuf e Bardhosh Gërvalla, në atentatin që u atribuua shërbimit sekret jugosllav. Emri i tij mbahet në kujtesë me bustin pranë ndërtesës së Radio Kosovës.',
       'A national-cause activist. On 17 January 1982 he was shot dead near Stuttgart, in a car with the brothers Jusuf and Bardhosh Gërvalla, in an assassination attributed to the Yugoslav secret service. His memory is kept by a bust beside the Radio Kosova building.'),
     photo: { kind: 'bust', caption: l('Busti i Kadri Zekës para Radio Kosovës', 'Bust of Kadri Zeka at the Radio Kosova building') },
+  },
+  'fahri-fazliu': {
+    bio: l(
+      'Veprimtar i lëvizjes ilegale kombëtare nga Llausha e Podujevës dhe vëllai i madh i Bahri Fazliut. Më 2 nëntor 1989, në moshën 26-vjeçare, u rrethua nga forcat policore jugosllave në Bregun e Diellit në Prishtinë bashkë me Afrim Zhitinë; pas më shumë se gjashtë orësh qëndrese të armatosur ranë të dy. Nderohet si pararendës i UÇK-së dhe «Hero i Kosovës».',
+      'An activist of the underground national movement from Llaushë, Podujevë, and elder brother of Bahri Fazliu. On 2 November 1989, aged 26, he was surrounded by Yugoslav police forces in Bregu i Diellit, Pristina, together with Afrim Zhitia; both fell after more than six hours of armed resistance. He is honoured as a forerunner of the KLA and a “Hero of Kosovo”.'),
+  },
+  'afrim-zhitia': {
+    bio: l(
+      'Student dhe udhëheqës i rezistencës ilegale nga Lluga e Podujevës, aktiv në organizimin e demonstratave dhe të lëvizjes çlirimtare në fund të viteve ’80. Më 2 nëntor 1989, në moshën 24-vjeçare, ra në Bregun e Diellit në Prishtinë krah Fahri Fazliut, pas mbi gjashtë orësh luftimesh në bazën e tyre të rrethuar. Kujtohet ndër pararendësit e luftës çlirimtare dhe mban titullin «Hero i Kosovës».',
+      'A student and leader of the underground resistance from Llugë, Podujevë, active in organising demonstrations and the liberation movement in the late 1980s. On 2 November 1989, aged 24, he fell in Bregu i Diellit, Pristina, alongside Fahri Fazliu after more than six hours of fighting at their besieged base. Remembered among the foremost forerunners of the liberation war, he holds the title “Hero of Kosovo”.'),
   },
 
   'agim-shala': {

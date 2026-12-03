@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { dt } from '../lib/dt';
 import { AuraHero, AuraNote, AuraOrbit } from '../components/aura/Aura';
 import {
@@ -10,6 +10,9 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import { collection, onSnapshot, addDoc, query, updateDoc, doc, where, limit } from 'firebase/firestore';
 import { auth, db, readPrivateHealthDocument, uploadPrivateHealthDocument } from '../lib/firebase.ts';
+import { isGuestFirebaseUser } from '../lib/guestSession';
+import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { submitHealthCaseViaApi } from '../lib/directSubmissions';
 import { useStore } from '../lib/store';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import { STAFF_LIMITS } from '../lib/loadLimits';
@@ -65,6 +68,13 @@ export default function HealthRegistryPage() {
   // Photo viewer modal
   const [previewPhoto, setPreviewPhoto] = useState<{ url: string; title: string; documentType?: 'image' | 'pdf' } | null>(null);
   const [isUploadingDocument, setIsUploadingDocument] = useState(false);
+  const [documentVerified, setDocumentVerified] = useState(false);
+  const formLoadedAtRef = useRef<number>(Date.now());
+
+  const openRegisterModal = () => {
+    formLoadedAtRef.current = Date.now();
+    setIsRegisterModalOpen(true);
+  };
 
   // GoFundMe contribution modal
   const [goFundMeModalCase, setGoFundMeModalCase] = useState<HealthCase | null>(null);
@@ -93,6 +103,7 @@ export default function HealthRegistryPage() {
     imageUrl: '',
     documentType: 'image',
     documentName: '',
+    website: '',
   });
 
   // Health records are private by design; only the signed-in owner's cases load here.
@@ -219,12 +230,26 @@ export default function HealthRegistryPage() {
   const urgentCount = cases.filter(c => c.urgency === 'Urgjente').length;
   const withDocCount = cases.filter(c => c.imageUrl).length;
 
-  // Store health documents in the private Storage namespace, not inline in Firestore.
+  // Store health documents in the private Storage namespace, after AI authenticity/safety scan.
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setIsUploadingDocument(true);
+    setDocumentVerified(false);
     try {
+      const scan = await scanMediaWithGemini({
+        file,
+        mediaType: file.type === 'application/pdf' ? 'document' : 'image',
+        captureSource: 'gallery',
+        flow: 'health_doc',
+      });
+      if (!scan.approved || scan.shouldDelete) {
+        toast.error(
+          scan.reasonSq || 'Dokumenti u refuzua nga kontrolli AI (foto artificiale, stock ose përmbajtje e palejuar).',
+          { duration: 7000 }
+        );
+        return;
+      }
       const path = await uploadPrivateHealthDocument(file, 'registry');
       setForm(prev => ({
         ...prev,
@@ -232,7 +257,12 @@ export default function HealthRegistryPage() {
         documentType: file.type === 'application/pdf' ? 'pdf' : 'image',
         documentName: file.name,
       }));
-      toast.success('Dokumenti u ngarkua në hapësirën private shëndetësore.');
+      setDocumentVerified(true);
+      toast.success(
+        scan.degraded
+          ? 'Dokumenti u ngarkua në hapësirën private shëndetësore.'
+          : 'Dokumenti u verifikua nga AI dhe u ngarkua në hapësirën private shëndetësore.'
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Dokumenti nuk u ngarkua.');
     } finally {
@@ -284,15 +314,27 @@ export default function HealthRegistryPage() {
 
       const isAnonymousCase = form.isAnonymous;
       const firebaseUser = auth.currentUser;
-      const canStorePrivateExtras = Boolean(firebaseUser && !firebaseUser.isAnonymous && !isAnonymousCase);
-      // HC-<time>-<4 random>: the random part comes from the platform CSPRNG and is
-      // always four symbols (Math.random().toString(36) could come out shorter).
-      const randomPart = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
-      const trackingId = `HC-${Date.now().toString(36).toUpperCase()}-${randomPart}`;
-      const newCaseData: Omit<HealthCase, 'id'> = {
-        trackingId,
-        ...(firebaseUser ? { authorId: firebaseUser.uid } : {}),
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      const canStorePrivateExtras = Boolean(firebaseUser && !isGuestFirebaseUser(firebaseUser) && !isAnonymousCase);
+
+      // STRICT PII REDACTION: Never send patient fullName, contactName, contactPhone, or neighborhood to AI.
+      const aiCheck = await verifySubmissionWithAI({
+        flow: 'health_case',
+        title: diagnosis,
+        body: form.description.trim().slice(0, 2000),
+        extraFields: {
+          category: form.category,
+          diagnosis,
+          needs: needsArray,
+          donationUrl: canStorePrivateExtras ? form.donationUrl.trim() : '',
+        },
+      });
+      if (!aiCheck.approved) {
+        toast.error(aiCheck.reasonSq || 'Kërkesa u refuzua nga kontrolli i sigurisë dhe anti-spam.', { duration: 7000 });
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      const apiPayload: Record<string, unknown> = {
         fullName: isAnonymousCase ? '' : form.fullName.trim(),
         age: Number(form.age),
         gender: form.gender,
@@ -307,45 +349,128 @@ export default function HealthRegistryPage() {
         contactPhone: isAnonymousCase ? '' : form.contactPhone.trim(),
         contactName: isAnonymousCase ? '' : form.contactName.trim(),
         isAnonymous: isAnonymousCase,
-        contactVisibility: 'admin_only',
-        hospitalPrivacyNotice: isAnonymousCase
-          ? 'RAST ANONIM: Nuk është mbledhur emër ose kontakt. Të dhënat shëndetësore janë konfidenciale dhe të qasshme vetëm për stafin e autorizuar.'
-          : 'Kontakti i pacientit është i qasshëm vetëm për administratorët e autorizuar; nuk publikohet në platformë.',
+        consentToProcessing: true,
         supportAmountNeeded: Number(form.supportAmountNeeded) || 0,
-        supportAmountRaised: 0,
-        ...(canStorePrivateExtras && form.donationUrl.trim() ? { donationUrl: form.donationUrl.trim() } : {}),
+        donationUrl: canStorePrivateExtras ? form.donationUrl.trim() : '',
+        imageUrl: canStorePrivateExtras ? form.imageUrl : '',
         ...(canStorePrivateExtras && form.imageUrl ? {
-          imageUrl: form.imageUrl,
           documentType: form.documentType,
           documentName: form.documentName,
         } : {}),
-        hospitalNotified: false,
-        status: 'pending',
-        createdAt: new Date().toISOString(),
-        consentToProcessing: true,
+        website: form.website ?? '',
+        formLoadedAt: formLoadedAtRef.current,
       };
 
-      // Bounded: on a dead link the write never settles and the button spun forever.
-      const docRef = await withTimeout(addDoc(collection(db, 'healthRegistry'), {
-        ...newCaseData,
-        healthCondition: diagnosis
-      }), 30000, 'Serveri nuk u përgjigj në kohë. Kontrolloni lidhjen dhe provoni përsëri.');
-      
-      if (currentUser && auth.currentUser) {
-        setCases(prev => [{ id: docRef.id, ...newCaseData }, ...prev]);
+      const apiResult = await submitHealthCaseViaApi(apiPayload);
+      let finalId = '';
+      let finalTrackingId = '';
+
+      if (apiResult.ok) {
+        finalId = apiResult.id || `hc_${Date.now()}`;
+        finalTrackingId = apiResult.trackingId || apiResult.reference || '';
+      } else if (!apiResult.serverUnavailable) {
+        const firstFieldErr = Object.values(apiResult.fields)[0];
+        toast.error(firstFieldErr || apiResult.error || 'Kërkesa u refuzua. Kontrolloni të dhënat.', { duration: 7000 });
+        return;
+      } else {
+        // Fallback to direct Firestore write ONLY when backend API is completely unreachable.
+        const randomPart = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[b % 31]).join('');
+        finalTrackingId = `HC-${Date.now().toString(36).toUpperCase()}-${randomPart}`;
+        const fallbackCaseData: Omit<HealthCase, 'id'> = {
+          trackingId: finalTrackingId,
+          ...(firebaseUser ? { authorId: firebaseUser.uid } : {}),
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          fullName: isAnonymousCase ? '' : form.fullName.trim(),
+          age: Number(form.age),
+          gender: form.gender,
+          municipality: form.municipality,
+          neighborhood: isAnonymousCase ? '' : (form.neighborhood || 'Qendër').trim().slice(0, 120),
+          category: form.category,
+          diagnosis,
+          diagnosedYear: Number(form.diagnosedYear),
+          urgency: form.urgency,
+          needs: needsArray,
+          description: form.description.trim().slice(0, 2000),
+          contactPhone: isAnonymousCase ? '' : form.contactPhone.trim(),
+          contactName: isAnonymousCase ? '' : form.contactName.trim(),
+          isAnonymous: isAnonymousCase,
+          contactVisibility: 'admin_only',
+          hospitalPrivacyNotice: isAnonymousCase
+            ? 'RAST ANONIM: Nuk është mbledhur emër ose kontakt. Të dhënat shëndetësore janë konfidenciale dhe të qasshme vetëm për stafin e autorizuar.'
+            : 'Kontakti i pacientit është i qasshëm vetëm për administratorët e autorizuar; nuk publikohet në platformë.',
+          supportAmountNeeded: Number(form.supportAmountNeeded) || 0,
+          supportAmountRaised: 0,
+          ...(canStorePrivateExtras && form.donationUrl.trim() ? { donationUrl: form.donationUrl.trim() } : {}),
+          ...(canStorePrivateExtras && form.imageUrl ? {
+            imageUrl: form.imageUrl,
+            documentType: form.documentType,
+            documentName: form.documentName,
+          } : {}),
+          hospitalNotified: false,
+          status: 'pending',
+          createdAt: nowIso,
+          consentToProcessing: true,
+        };
+
+        const docRef = await withTimeout(addDoc(collection(db, 'healthRegistry'), {
+          ...fallbackCaseData,
+          healthCondition: diagnosis
+        }), 30000, 'Serveri nuk u përgjigj në kohë. Kontrolloni lidhjen dhe provoni përsëri.');
+        finalId = docRef.id;
       }
 
-      saveGuestReportHistory({
-        id: docRef.id,
-        trackingId,
-        title: `Rast shëndetësor: ${form.category}`,
-        category: form.category,
-        status: 'pending',
-        municipality: form.municipality,
-        createdAt: newCaseData.createdAt,
-      });
-      setIssuedTrackingId(trackingId);
+      if (finalTrackingId && finalTrackingId !== 'OK') {
+        if (currentUser && auth.currentUser) {
+          const optimisticCase: HealthCase = {
+            id: finalId,
+            trackingId: finalTrackingId,
+            authorId: auth.currentUser.uid,
+            expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            fullName: isAnonymousCase ? '' : form.fullName.trim(),
+            age: Number(form.age),
+            gender: form.gender,
+            municipality: form.municipality,
+            neighborhood: isAnonymousCase ? '' : (form.neighborhood || 'Qendër').trim().slice(0, 120),
+            category: form.category,
+            diagnosis,
+            diagnosedYear: Number(form.diagnosedYear),
+            urgency: form.urgency,
+            needs: needsArray,
+            description: form.description.trim().slice(0, 2000),
+            contactPhone: isAnonymousCase ? '' : form.contactPhone.trim(),
+            contactName: isAnonymousCase ? '' : form.contactName.trim(),
+            isAnonymous: isAnonymousCase,
+            contactVisibility: 'admin_only',
+            supportAmountNeeded: Number(form.supportAmountNeeded) || 0,
+            supportAmountRaised: 0,
+            ...(canStorePrivateExtras && form.donationUrl.trim() ? { donationUrl: form.donationUrl.trim() } : {}),
+            ...(canStorePrivateExtras && form.imageUrl ? {
+              imageUrl: form.imageUrl,
+              documentType: form.documentType,
+              documentName: form.documentName,
+            } : {}),
+            hospitalNotified: false,
+            status: 'pending',
+            createdAt: nowIso,
+            consentToProcessing: true,
+          };
+          setCases(prev => prev.some(item => item.id === finalId) ? prev : [optimisticCase, ...prev]);
+        }
+
+        saveGuestReportHistory({
+          id: finalId,
+          trackingId: finalTrackingId,
+          title: `Rast shëndetësor: ${form.category}`,
+          category: form.category,
+          status: 'pending',
+          municipality: form.municipality,
+          createdAt: nowIso,
+        });
+        setIssuedTrackingId(finalTrackingId);
+      }
+
       setIsRegisterModalOpen(false);
+      setDocumentVerified(false);
       setForm({
         fullName: '',
         age: 45,
@@ -365,10 +490,9 @@ export default function HealthRegistryPage() {
         supportAmountNeeded: 0,
         donationUrl: '',
         imageUrl: '',
-        // Both fields are part of the form contract: leaving them behind kept
-        // the previous case's PDF label attached to the next submission.
         documentType: 'image',
-        documentName: ''
+        documentName: '',
+        website: '',
       });
     } catch (err: unknown) {
       console.error(err);
@@ -376,7 +500,7 @@ export default function HealthRegistryPage() {
         ? err.code
         : '';
       toast.error(errorCode === 'permission-denied'
-        ? 'Firebase nuk e ka aktivizuar ende dërgimin pa kyçje. Publikoni firestore.rules të përditësuara dhe provoni përsëri.'
+        ? 'Kërkesa nuk u dërgua për momentin. Kontrolloni lidhjen ose kyçuni në llogari dhe provoni përsëri.'
         : err instanceof Error ? `Kërkesa nuk u dërgua: ${err.message}` : 'Kërkesa nuk u dërgua. Provoni përsëri.');
     } finally {
       setIsSubmitting(false);
@@ -537,7 +661,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
             title={dt('Kujdes i organizuar. Të dhëna të mbrojtura.')}
             subtitle={dt('Një hapësirë e sigurt për të paraqitur nevoja shëndetësore, ndjekur kërkesat e tua dhe gjetur institucionin përkatës. Rastet dhe dokumentet mjekësore nuk janë publike.')}
             actions={<>
-              <button data-tour="health-register" onClick={() => setIsRegisterModalOpen(true)} className="au-btn au-btn-light"><Plus className="h-4 w-4" aria-hidden="true" /><span>{dt('Regjistro Rast / Kërko Ndihmë')}</span></button>
+              <button data-tour="health-register" onClick={openRegisterModal} className="au-btn au-btn-light"><Plus className="h-4 w-4" aria-hidden="true" /><span>{dt('Regjistro Rast / Kërko Ndihmë')}</span></button>
               {currentUser && auth.currentUser && cases.length > 0 && (
                 <button onClick={handleExportCSV} className="au-btn au-btn-glass" title={dt('Shkarko evidencën në formatin CSV / Excel')}>
                   <Download className="h-4 w-4" aria-hidden="true" /><span>{dt('Shkarko CSV')}</span>
@@ -663,7 +787,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                 <p className="au-sub mx-auto mt-1 max-w-sm text-[13px]">
                   {currentUser && auth.currentUser ? 'Regjistro një rast për të ndjekur shqyrtimin dhe hapat e mbështetjes.' : 'Dërgo kërkesë shëndetësore anonime ose me identitet. Merrni një Track ID për ta ndjekur.'}
                 </p>
-                <button onClick={() => setIsRegisterModalOpen(true)} className="au-btn au-btn-primary mt-4">{dt('Regjistro Rast të Ri')}</button>
+                <button onClick={openRegisterModal} className="au-btn au-btn-primary mt-4">{dt('Regjistro Rast të Ri')}</button>
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -997,15 +1121,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                   </div>
                 )}
 
-                {/*
-                  Strategic footer slot at the end of the registry. The health module is
-                  the one place on the platform where a citizen arrives anxious, so the
-                  banner is kept at the very bottom and renders nothing when unsold — it is
-                  never allowed to sit between the reader and a case.
-                */}
-                <AdBanner position="banner" className="mx-auto" />
-
-                        {/* TAB 3: HOSPITAL & QKMF DIRECTORY (38 MUNICIPALITIES) */}
+                {/* TAB 3: HOSPITAL & QKMF DIRECTORY (38 MUNICIPALITIES) */}
         {activeTab === 'hospitalDirectory' && (
           <div className="space-y-4">
             <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-xs">
@@ -1069,6 +1185,14 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
             </div>
           </div>
         )}
+
+        {/*
+          Strategic footer slot at the true bottom of the registry (below all tabs).
+          Renders nothing when unsold — never sits between the reader and a case or tab.
+        */}
+        <div className="pt-4">
+          <AdBanner position="banner" className="mx-auto" />
+        </div>
       </div>
 
       {/* REGISTRATION MODAL WITH PHOTO UPLOAD (z-[9999] TO PREVENT ANY GLITCHES) */}
@@ -1111,9 +1235,10 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                 form={form}
                 setForm={setForm}
                 neighborhoods={currentAvailableNeighborhoods}
-                canAttach={Boolean(auth.currentUser && !auth.currentUser.isAnonymous)}
+                canAttach={Boolean(auth.currentUser && !isGuestFirebaseUser(auth.currentUser))}
                 isSubmitting={isSubmitting}
                 isUploadingDocument={isUploadingDocument}
+                documentVerified={documentVerified}
                 onPickDocument={handlePhotoSelect}
                 onSubmit={() => void handleRegisterSubmit()}
                 onClose={() => setIsRegisterModalOpen(false)}
