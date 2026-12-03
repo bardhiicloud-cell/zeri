@@ -1,7 +1,8 @@
 import { PenSquare, FileText, Users, Building2, Heart } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
 import { BrandMark } from '@/src/components/BrandLogo';
-import { HeroScene } from '@/src/components/HeroScenes';
+import nationalHeroDay from '@/src/assets/images/national-hero-day.webp';
+import nationalHeroNight from '@/src/assets/images/national-hero-night.webp';
 
 const CHIPS = [
   { icon: Users, label: 'Qytetarët raportojnë', tone: 'text-blue-600 bg-blue-500/15 dark:text-blue-300' },
@@ -9,9 +10,14 @@ const CHIPS = [
   { icon: Heart, label: 'Komuniteti përmirësohet', tone: 'text-rose-600 bg-rose-500/15 dark:text-rose-300' },
 ];
 
+const HERO_IMG_CLASS =
+  'absolute bottom-0 right-0 h-full w-full object-cover object-[72%_bottom] opacity-90 sm:w-auto sm:max-w-none sm:object-contain sm:opacity-100 lg:right-44 xl:right-56 [mask-image:linear-gradient(90deg,transparent_0%,black_16%,black_100%)] lg:[mask-image:linear-gradient(90deg,transparent_0%,black_14%,black_88%,transparent_100%)]';
+
 /**
  * Hero shown on Ballina when the scope is "Gjithë Kosova".
- * Day and night are both illustrated SVG scenes (HeroScenes.tsx).
+ * Features a Kosovo cultural and civic panorama (Skanderbeg, Kulla, Mosque,
+ * Cathedral, National Library, Prizren Stone Bridge & Fortress, Sahat Kulla,
+ * and Sharr/Rugova peaks) in matching day and night illustrations.
  */
 export function NationalHero({ onReport, onViewReports }: { onReport: () => void; onViewReports: () => void }) {
   return (
@@ -20,15 +26,21 @@ export function NationalHero({ onReport, onViewReports }: { onReport: () => void
       className="relative isolate w-full overflow-hidden rounded-[28px] border border-sky-200/70 dark:border-white/10 shadow-[0_20px_60px_-30px_rgba(30,64,175,0.45)] dark:shadow-[0_20px_60px_-30px_rgba(0,0,0,0.9)]"
     >
       {/* ── Day scene ── */}
-      <div aria-hidden="true" className="absolute inset-0 -z-10 dark:hidden">
-        <HeroScene variant="day" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.92)_0%,rgba(255,255,255,0.75)_60%,transparent_92%)] sm:bg-[linear-gradient(90deg,rgba(255,255,255,0.93)_0px,rgba(255,255,255,0.72)_360px,transparent_540px)]" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,#f0f7ff_0%,#e8f3fe_38%,#d5eafd_72%,#cce4fc_100%)] dark:hidden"
+      >
+        <img src={nationalHeroDay} alt="" decoding="async" fetchPriority="high" className={HERO_IMG_CLASS} />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(240,247,255,0.92)_0%,rgba(240,247,255,0.72)_54%,transparent_88%)] sm:bg-[linear-gradient(90deg,rgba(240,247,255,0.94)_0px,rgba(240,247,255,0.74)_340px,transparent_500px)]" />
       </div>
 
       {/* ── Night scene ── */}
-      <div aria-hidden="true" className="absolute inset-0 -z-10 hidden dark:block">
-        <HeroScene variant="night" />
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,0.88)_0%,rgba(2,6,23,0.7)_60%,transparent_92%)] sm:bg-[linear-gradient(90deg,rgba(2,6,23,0.88)_0px,rgba(2,6,23,0.66)_360px,transparent_540px)]" />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 -z-10 hidden bg-[linear-gradient(100deg,#00071a_0%,#030e26_38%,#071b3c_72%,#0a1e43_100%)] dark:block"
+      >
+        <img src={nationalHeroNight} alt="" decoding="async" fetchPriority="high" className={HERO_IMG_CLASS} />
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,7,26,0.88)_0%,rgba(0,7,26,0.68)_54%,transparent_88%)] sm:bg-[linear-gradient(90deg,rgba(0,7,26,0.88)_0px,rgba(0,7,26,0.62)_340px,transparent_500px)]" />
       </div>
 
       <div className="relative flex flex-col gap-6 p-5 sm:p-7 lg:flex-row lg:items-center lg:justify-between lg:p-9">
