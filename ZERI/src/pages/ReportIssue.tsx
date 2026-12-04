@@ -651,6 +651,8 @@ export default function ReportIssue() {
           mediaType: type,
           captureSource: inferredSource,
           flow: 'report',
+          originalFileName: picked.name,
+          originalLastModified: picked.lastModified,
           context: {
             title,
             description,
@@ -1211,18 +1213,22 @@ export default function ReportIssue() {
                  </div>
                )}
                
-               {mediaItems.length > 0 && (
-                 <div className="bg-blue-900 border-l-4 border-emerald-400 rounded-l-xl p-3 md:p-5 flex gap-3 text-white items-start">
-                   <Sparkles className="w-4 h-4 md:w-5 md:h-5 flex-shrink-0 text-emerald-300" />
-                   <p className="text-xs md:text-xs font-bold tracking-wide leading-relaxed">
-                     {mediaItems.some(m => m.scanStatus === 'scanning')
-                       ? dt('Gemini AI po skanon dëshminë tuaj për autenticitet gjeografik në Kosovë, detektim kundër AI dhe përputhshmëri ligjore...')
-                       : mediaItems.every(m => m.scanInfo?.degraded)
-                         ? dt('Dëshmia kaloi kontrollin bazik të sigurisë. Mund të vazhdoni te hapi tjetër.')
-                         : dt('Dëshmitë u kontrolluan nga Gemini AI (autentike nga Kosova dhe në përputhje me ligjin). Mund të vazhdoni te hapi tjetër.')}
-                   </p>
-                 </div>
-               )}
+               {mediaItems.length > 0 && (() => {
+                 const isScanningNow = mediaItems.some(m => m.scanStatus === 'scanning');
+                 const isDegradedOnly = !isScanningNow && mediaItems.every(m => m.scanInfo?.degraded);
+                 return (
+                   <div className={`${isDegradedOnly ? 'bg-amber-950/95 border-amber-400' : 'bg-blue-900 border-emerald-400'} border-l-4 rounded-l-xl p-3 md:p-5 flex gap-3 text-white items-start`}>
+                     <Sparkles className={`w-4 h-4 md:w-5 md:h-5 flex-shrink-0 ${isDegradedOnly ? 'text-amber-300' : 'text-emerald-300'}`} />
+                     <p className="text-xs md:text-xs font-bold tracking-wide leading-relaxed">
+                       {isScanningNow
+                         ? dt('Gemini AI po skanon dëshminë tuaj për autenticitet gjeografik në Kosovë, detektim kundër AI dhe përputhshmëri ligjore...')
+                         : isDegradedOnly
+                           ? dt('Dëshmia kaloi kontrollin bazik të sigurisë. Mund të vazhdoni te hapi tjetër.')
+                           : dt('Dëshmitë u kontrolluan nga Gemini AI (autentike nga Kosova dhe në përputhje me ligjin). Mund të vazhdoni te hapi tjetër.')}
+                     </p>
+                   </div>
+                 );
+               })()}
             </div>
 
             {mediaError && (

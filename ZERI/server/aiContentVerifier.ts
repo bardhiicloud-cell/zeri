@@ -54,7 +54,12 @@ let verifierClient: GoogleGenAI | null = null;
 let verifierKeySnapshot: string | undefined;
 
 function getVerifierAI(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const apiKey = (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GENAI_API_KEY ||
+    ''
+  ).trim();
   if (!apiKey || apiKey === 'MOCK_KEY_FOR_SAFETY') return null;
   if (!verifierClient || verifierKeySnapshot !== apiKey) {
     verifierKeySnapshot = apiKey;

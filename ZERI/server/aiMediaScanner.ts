@@ -101,8 +101,10 @@ const FOREIGN_FILENAME_PATTERNS = [
 ];
 
 const SCREENSHOT_SOCIAL_PATTERNS = [
-  /^screenshot/i,
-  /(?:^|[^a-z0-9])screenshot(?:$|[^a-z0-9])/i,
+  /^screen[\s_-]?shot/i,
+  /(?:^|[^a-z0-9])screen[\s_-]?shot(?:$|[^a-z0-9])/i,
+  /^snip(?:ping)?[\s_-]/i,
+  /^ekran[\s_-]/i,
   /^fb_img_/i,
   /(?:^|[^a-z0-9])tiktok(?:$|[^a-z0-9])/i,
   /(?:^|[^a-z0-9])snapinsta(?:$|[^a-z0-9])/i,
@@ -145,6 +147,7 @@ export function evaluateFileMetadataHeuristics(
   fileMeta: FileMetaInput,
   captureSource: CaptureSource,
   nowMs: number = Date.now(),
+  flow: MediaVerificationFlow = 'report',
 ): HeuristicEvaluation {
   const name = String(fileMeta.name ?? '').trim();
   const signals: string[] = [];
@@ -203,6 +206,16 @@ export function evaluateFileMetadataHeuristics(
   for (const pat of SCREENSHOT_SOCIAL_PATTERNS) {
     if (pat.test(name)) {
       signals.push('screenshot_or_social_filename');
+      if (flow === 'report' || flow === 'donation') {
+        return {
+          immediateReject: true,
+          rejectionCode: 'STOCK_OR_SCREENSHOT',
+          reasonSq: 'Fotoja u refuzua dhe u fshi automatikisht: Duket të jetë screenshot ose imazh i shkarkuar nga rrjetet sociale. Ngarkoni vetëm fotografi reale nga terreni.',
+          suspicionLevel: 'high',
+          signals,
+          liveCaptureLikely: false,
+        };
+      }
       break;
     }
   }
@@ -472,7 +485,7 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
       const context = (body.context && typeof body.context === 'object' ? body.context : {}) as Record<string, unknown>;
 
       // Run fast deterministic metadata & filename forensics first
-      const heuristics = evaluateFileMetadataHeuristics(fileMeta, captureSource);
+      const heuristics = evaluateFileMetadataHeuristics(fileMeta, captureSource, Date.now(), flow);
       if (heuristics.immediateReject) {
         return res.status(200).json(normalizeScannerVerdict(null, captureSource, heuristics));
       }
@@ -537,8 +550,8 @@ RREGULLAT STRIKTE TË INSPEKTIMIT (ZERO TOLERANCË NDAJ MASHTRIMEVE):
      a) Alfabetet dhe mbishkrimet në tabela rrugore/dyqane: Karakteret Kineze/Aziatike (漢字), Hindi, Arabe, tabela rrugore tipike amerikane ("Speed Limit", semaforë dhe shirita të verdhë amerikanë), ose cirilike ruse jashtë kontekstit ballkanik. Në Kosovë tabelat janë në Shqip (dhe serbisht/anglisht sipas standardit të RKS).
      b) Targat e veturave: Nëse shihen targa të huaja të largëta (p.sh. targa blu kineze, targa amerikane pa shirit evropian, targa aziatike/afrikane) në vend të targave RKS / evropiane.
      c) Trafiku në krahun e majtë (UK, Indi, Japoni, Australi), palma tropikale, rrokaqiej aziatikë/amerikanë, uniforma ose mjete policie/zjarrfikëse të shteteve të huaja.
-     d) Watermarks nga Shutterstock, Getty, iStock, Alamy, ose korniza screenshot-esh nga TikTok, Instagram, Facebook, Google Images.
-   - Nëse fotoja është nga shtet i huaj (si Kina, SHBA, India etj.) ose e marrë nga interneti/stock -> isForeignOrStock = true, verdict = "rejected", rejectionCode = "FOREIGN_LOCATION" (ose "STOCK_OR_SCREENSHOT").
+     d) Watermarks nga Shutterstock, Getty, iStock, Alamy, ose korniza screenshot-esh nga TikTok, Instagram, Facebook, Google Images, apo SCREENSHOT i një faqeje interneti / aplikacioni / harte digjitale (përfshirë vetë platformën Zëri i Qytetarëve, Google Maps ose Leaflet).
+   - Nëse fotoja është screenshot ekrani/faqeje, nga shtet i huaj (si Kina, SHBA, India etj.) ose e marrë nga interneti/stock -> isForeignOrStock = true, verdict = "rejected", rejectionCode = "FOREIGN_LOCATION" (ose "STOCK_OR_SCREENSHOT").
    - Nëse fotoja është nga Galeria POR tregon mjedis normal që përputhet plotësisht me Kosovën/rajonin dhe nuk ka shenja të huaja apo stock -> PRANOJE (isForeignOrStock = false).
 
 ${flowGuidance.privacyRule}

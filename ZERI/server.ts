@@ -126,10 +126,22 @@ export {
 } from './server/firebaseAdmin';
 
 
+function resolveGeminiApiKey(): string {
+  const raw = (
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.GOOGLE_GENAI_API_KEY ||
+    ''
+  ).trim();
+  return raw && raw !== 'MOCK_KEY_FOR_SAFETY' ? raw : '';
+}
+
 let aiClient: GoogleGenAI | null = null;
+let aiClientKeySnapshot = '';
 function getAI(): GoogleGenAI {
-  if (!aiClient) {
-    const key = process.env.GEMINI_API_KEY;
+  const key = resolveGeminiApiKey();
+  if (!aiClient || aiClientKeySnapshot !== key) {
+    aiClientKeySnapshot = key;
     if (!key) {
       console.warn("VINI RE: Variabla e mjedisit GEMINI_API_KEY mungon. Karakteristikat e AI mund të dështojnë.");
     }
@@ -416,7 +428,7 @@ async function generateContentWithFallback(options: {
                         errString.includes('unauthorized') ||
                         errString.includes('key');
 
-  const hasApiKey = !!process.env.GEMINI_API_KEY;
+  const hasApiKey = Boolean(resolveGeminiApiKey());
 
   if (isQuotaOrAuth || !hasApiKey) {
     console.warn("[AI Fallback Engine] Active fallback engaged due to quota limitation or missing API key.");
@@ -941,6 +953,7 @@ app.get('/api/health', (_req, res) => {
     // at all. A page that knows the server has no data source can use its local
     // copy directly instead of issuing a request it knows will be refused.
     dataSource: hasAdminCredentials ? 'firestore' : 'unavailable',
+    aiConfigured: Boolean(resolveGeminiApiKey()),
   });
 });
 

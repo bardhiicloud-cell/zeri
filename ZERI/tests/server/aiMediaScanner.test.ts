@@ -23,6 +23,23 @@ describe('AI Media & Track-ID Scanner (Kosovo Authenticity, Anti-AI & Legal Comp
     );
     expect(res.immediateReject).toBe(true);
     expect(res.rejectionCode).toBe('STOCK_OR_SCREENSHOT');
+
+    const screenshotRes = evaluateFileMetadataHeuristics(
+      { name: 'Screenshot 2026-12-04 141558.png', mimeType: 'image/png' },
+      'gallery',
+      Date.now(),
+      'report',
+    );
+    expect(screenshotRes.immediateReject).toBe(true);
+    expect(screenshotRes.rejectionCode).toBe('STOCK_OR_SCREENSHOT');
+
+    const healthDocRes = evaluateFileMetadataHeuristics(
+      { name: 'Screenshot_receta.png', mimeType: 'image/png' },
+      'gallery',
+      Date.now(),
+      'health_doc',
+    );
+    expect(healthDocRes.immediateReject).toBe(false);
   });
 
   it('blocks and flags deletion for photos from foreign countries (e.g., China, India, USA)', () => {

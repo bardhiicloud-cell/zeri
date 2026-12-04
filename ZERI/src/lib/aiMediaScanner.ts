@@ -150,6 +150,8 @@ export async function scanMediaWithGemini(options: {
   mediaType: ScannedMediaType;
   captureSource: CaptureSource;
   flow?: MediaVerificationFlow;
+  originalFileName?: string;
+  originalLastModified?: number;
   context?: {
     title?: string;
     description?: string;
@@ -158,17 +160,21 @@ export async function scanMediaWithGemini(options: {
     lng?: number;
   };
 }): Promise<MediaVerificationResult> {
-  const { file, mediaType, captureSource, flow = 'report', context } = options;
+  const { file, mediaType, captureSource, flow = 'report', originalFileName, originalLastModified, context } = options;
+  const effectiveName = originalFileName || file.name;
+  const effectiveLastModified = originalLastModified ?? file.lastModified;
 
   // 1. Instant local metadata & filename heuristics check
   const heuristics = evaluateFileMetadataHeuristics(
     {
-      name: file.name,
+      name: effectiveName,
       sizeBytes: file.size,
-      lastModified: file.lastModified,
+      lastModified: effectiveLastModified,
       mimeType: file.type,
     },
     captureSource,
+    Date.now(),
+    flow,
   );
 
   if (heuristics.immediateReject) {
@@ -240,9 +246,9 @@ export async function scanMediaWithGemini(options: {
           captureSource,
           flow,
           fileMeta: {
-            name: file.name,
+            name: effectiveName,
             sizeBytes: file.size,
-            lastModified: file.lastModified,
+            lastModified: effectiveLastModified,
             width,
             height,
             mimeType: file.type,
