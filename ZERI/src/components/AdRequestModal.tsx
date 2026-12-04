@@ -11,6 +11,7 @@ import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import toast from 'react-hot-toast';
 
 import { dt } from '@/src/lib/dt';
+import { postPublic } from '../lib/publicSubmit';
 import { PaymentInstructions } from './forum/PaymentInstructions';
 import { createPaymentOrder, formatEur, getPaymentConfig, type BankDetails, type PaymentConfig, type PaymentOrder } from '../lib/debateApi';
 /**
@@ -43,6 +44,8 @@ export function AdRequestModal({ isOpen, onClose, initialPostId, initialPostCont
   const [selectedPackage, setSelectedPackage] = useState<'1_week' | '2_weeks' | '1_month'>('1_week');
   const [destinationUrl, setDestinationUrl] = useState('');
   const [adNotes, setAdNotes] = useState(initialPostContent ? `Promovim për postimin ID: ${initialPostId}` : '');
+  const [websiteHp, setWebsiteHp] = useState('');
+  const [formLoadedAt] = useState(() => Date.now());
 
   const packages = AD_PACKAGES;
 
@@ -61,41 +64,62 @@ export function AdRequestModal({ isOpen, onClose, initialPostId, initialPostCont
       return;
     }
 
-    // The adRequests create rule requires a signed-in uid, a `phone` string and a
-    // server timestamp. Earlier versions sent `contactPhone` and an ISO date, so
-    // every request was rejected and the user saw a generic error.
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
-      toast.error(dt('Kyçuni për të dërguar kërkesën për reklamim.'));
-      return;
-    }
-
     setIsSubmitting(true);
     try {
       const selectedPkgObj = packages.find(p => p.id === selectedPackage);
-      const requestRef = await addDoc(collection(db, 'adRequests'), {
-        userId: uid,
+      const apiRes = await postPublic('/api/v1/public/ad-inquiries', {
+        name: businessName.trim(),
         businessName: businessName.trim(),
         phone: contactPhone.trim(),
-        contactPhone: contactPhone.trim(),
-        contactEmail: contactEmail.trim(),
+        email: contactEmail.trim(),
         targetMunicipality,
         packageId: selectedPackage,
         packageName: selectedPkgObj?.name || '1 Javë',
         packagePrice: selectedPkgObj?.price || '',
         destinationUrl: destinationUrl.trim(),
-        adNotes: adNotes.trim(),
-        postId: initialPostId || null,
-        status: 'pending',
-        paymentStatus: 'awaiting_confirmation',
-        createdAt: serverTimestamp()
+        notes: adNotes.trim(),
+        postId: initialPostId || '',
+        website: websiteHp,
+        formLoadedAt,
       });
 
-      // Ask for a payment code when this package has a price; otherwise the team follows up.
-      const priced = config?.adPackagePrices?.[selectedPackage] !== undefined && (config.methods?.iban || config.methods?.paysera);
-      if (priced) {
+      let requestId: string | null = apiRes.ok ? (apiRes.id ?? null) : null;
+
+      if (!apiRes.ok) {
+        if (apiRes.status >= 400 && apiRes.status < 500) {
+          toast.error(apiRes.error || dt('Gabim gjatë dërgimit të kërkesës. Ju lutem provoni përsëri.'));
+          return;
+        }
+        const uid = auth.currentUser?.uid;
+        if (!uid) {
+          toast.error(apiRes.error || dt('Gabim gjatë dërgimit të kërkesës. Ju lutem provoni përsëri.'));
+          return;
+        }
+        const requestRef = await addDoc(collection(db, 'adRequests'), {
+          userId: uid,
+          businessName: businessName.trim(),
+          phone: contactPhone.trim(),
+          contactPhone: contactPhone.trim(),
+          contactEmail: contactEmail.trim(),
+          targetMunicipality,
+          packageId: selectedPackage,
+          packageName: selectedPkgObj?.name || '1 Javë',
+          packagePrice: selectedPkgObj?.price || '',
+          destinationUrl: destinationUrl.trim(),
+          adNotes: adNotes.trim(),
+          postId: initialPostId || null,
+          status: 'pending',
+          paymentStatus: 'awaiting_confirmation',
+          createdAt: serverTimestamp()
+        });
+        requestId = requestRef.id;
+      }
+
+      // Ask for a payment code when signed in and this package has a price; otherwise the team follows up.
+      const priced = Boolean(auth.currentUser && requestId && config?.adPackagePrices?.[selectedPackage] !== undefined && (config.methods?.iban || config.methods?.paysera));
+      if (priced && requestId) {
         try {
-          const result = await createPaymentOrder({ kind: 'ad-package', packageId: selectedPackage, adRequestId: requestRef.id });
+          const result = await createPaymentOrder({ kind: 'ad-package', packageId: selectedPackage, adRequestId: requestId });
           setPayment(result);
           toast.success(dt('Kërkesa u dërgua. Përfundoni pagesën me kodin më poshtë.'));
           return;
@@ -194,6 +218,16 @@ export function AdRequestModal({ isOpen, onClose, initialPostId, initialPostCont
 
         {/* Form Inputs */}
         <form onSubmit={handleSubmit} className="space-y-4">
+          <input
+            type="text"
+            name="website"
+            value={websiteHp}
+            onChange={e => setWebsiteHp(e.target.value)}
+            tabIndex={-1}
+            autoComplete="off"
+            aria-hidden="true"
+            className="hidden"
+          />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">

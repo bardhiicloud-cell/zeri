@@ -19,7 +19,7 @@ export default function RrethProjektitPage() {
   const pillars = [
     { icon: Clock, t: 'Eliminimi i Burokracisë', d: 'Raportoni një problem të lagjes nga telefoni ose kompjuteri, me foto dhe vendndodhje, pa u paraqitur në sportel.' },
     { icon: Eye, t: 'Transparencë për raportet e aprovuara', d: 'Raportet e aprovuara shfaqen në regjistrin publik dhe në hartë, me status dhe historik veprimesh. Raportet në pritje, kontakti i qytetarit dhe shënimet e brendshme nuk publikohen.' },
-    { icon: Users, t: 'Pjesëmarrje Qytetare', d: 'Sondazhet, komuniteti dhe laboratori i ideve i japin qytetarit hapësirë të shprehet. Platforma nuk garanton që një komunë ose institucion do t’i pranojë propozimet.' },
+    { icon: Users, t: 'Pjesëmarrje Qytetare', d: 'Sondazhet, laboratori i ideve, regjistri shëndetësor dhe ndihmat qytetare i japin çdo qytetari hapësirë të sigurt të shprehet. Platforma nuk garanton që një komunë ose institucion do t’i pranojë propozimet.' },
   ];
 
   return (

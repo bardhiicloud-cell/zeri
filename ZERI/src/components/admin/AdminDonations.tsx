@@ -1,9 +1,19 @@
 import { dt } from '@/src/lib/dt';
 import { useState } from 'react';
 import { useStore, DonationCause } from '../../lib/store';
-import { Heart, Plus, Trash2, Link as LinkIcon, Image, Type, Edit3, Download } from 'lucide-react';
+import { Heart, Plus, Trash2, Link as LinkIcon, Image, Type, Edit3, Download, MapPin, ShieldCheck, Phone, Mail, Lock } from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
+import toast from 'react-hot-toast';
+import { db } from '../../lib/firebase';
+import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import DecisionBar from './DecisionBar';
 import { askConfirm } from '../../lib/dialogs';
+
+interface PrivateApplicantContact {
+  applicantName?: string;
+  applicantPhone?: string;
+  applicantEmail?: string;
+}
 
 export default function AdminDonations({ extended }: { extended?: boolean }) {
   const donationCauses = useStore(state => state.donationCauses);
@@ -15,12 +25,43 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [newCause, setNewCause] = useState<Omit<DonationCause, 'id' | 'createdAt'>>({ title: '', description: '', category: 'shtepi', status: 'approved', mediaType: 'image', mediaUrl: '', donationUrl: '' });
+  const [privateContacts, setPrivateContacts] = useState<Record<string, PrivateApplicantContact | 'none' | 'loading'>>({});
+  const [newCause, setNewCause] = useState<Omit<DonationCause, 'id' | 'createdAt'>>({
+    title: '',
+    description: '',
+    category: 'shtepi',
+    status: 'approved',
+    mediaType: 'image',
+    mediaUrl: '',
+    donationUrl: '',
+    municipality: 'Nacionale',
+    urgency: 'normale',
+    targetAmountEur: 0,
+  });
+
+  const loadPrivateContact = async (causeId: string) => {
+    setPrivateContacts((prev) => ({ ...prev, [causeId]: 'loading' }));
+    try {
+      const snap = await getDoc(doc(db, 'donationPrivate', causeId));
+      if (snap.exists()) {
+        const data = snap.data() as PrivateApplicantContact;
+        setPrivateContacts((prev) => ({
+          ...prev,
+          [causeId]: data.applicantName || data.applicantPhone || data.applicantEmail ? data : 'none',
+        }));
+      } else {
+        setPrivateContacts((prev) => ({ ...prev, [causeId]: 'none' }));
+      }
+    } catch {
+      toast.error('Kontakti privat nuk u ngarkua.');
+      setPrivateContacts((prev) => ({ ...prev, [causeId]: 'none' }));
+    }
+  };
 
   const handleDownloadCSV = () => {
-    const headers = ['ID', 'Titulli', 'Përshkrimi', 'Statusi', 'Kategoria', 'URL Donacionit', 'Data e Krijimit'];
+    const headers = ['ID', 'Titulli', 'Përshkrimi', 'Statusi', 'Kategoria', 'Komuna', 'Urgjenca', 'Shuma EUR', 'URL Donacionit', 'Data e Krijimit'];
     const csvRows = [headers.join(',')];
-    
+
     donationCauses.forEach(c => {
       const row = [
         c.id,
@@ -28,12 +69,15 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
         `"${c.description.replace(/"/g, '""')}"`,
         c.status,
         c.category,
+        `"${(c.municipality || 'Nacionale').replace(/"/g, '""')}"`,
+        c.urgency || 'normale',
+        c.targetAmountEur ?? 0,
         c.donationUrl,
         c.createdAt
       ];
       csvRows.push(row.join(','));
     });
-    
+
     const csvContent = csvRows.join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -47,23 +91,39 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
 
   const handleAdd = () => {
     if (!newCause.title || !newCause.description || !newCause.mediaUrl) {
-      alert("Të gjitha fushat janë të detyrueshme!");
+      toast.error('Të gjitha fushat e detyrueshme duhet të plotësohen.');
       return;
     }
-    
+
     if (editingId) {
       updateDonationCause(editingId, newCause);
       setEditingId(null);
     } else {
       addDonationCause({ ...newCause, status: 'approved' });
     }
-    
-    setNewCause({ title: '', description: '', category: 'shtepi', status: 'approved', mediaType: 'image', mediaUrl: '', donationUrl: '' });
+
+    setNewCause({
+      title: '',
+      description: '',
+      category: 'shtepi',
+      status: 'approved',
+      mediaType: 'image',
+      mediaUrl: '',
+      donationUrl: '',
+      municipality: 'Nacionale',
+      urgency: 'normale',
+      targetAmountEur: 0,
+    });
     setIsAdding(false);
   };
 
   const handleEdit = (cause: DonationCause) => {
-    setNewCause(cause);
+    setNewCause({
+      ...cause,
+      municipality: cause.municipality || 'Nacionale',
+      urgency: cause.urgency || 'normale',
+      targetAmountEur: cause.targetAmountEur ?? 0,
+    });
     setEditingId(cause.id);
     setIsAdding(true);
   };
@@ -71,7 +131,18 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
   const cancelEdit = () => {
     setIsAdding(false);
     setEditingId(null);
-    setNewCause({ title: '', description: '', category: 'shtepi', status: 'approved', mediaType: 'image', mediaUrl: '', donationUrl: '' });
+    setNewCause({
+      title: '',
+      description: '',
+      category: 'shtepi',
+      status: 'approved',
+      mediaType: 'image',
+      mediaUrl: '',
+      donationUrl: '',
+      municipality: 'Nacionale',
+      urgency: 'normale',
+      targetAmountEur: 0,
+    });
   };
 
   /** Which pile is open. Rejected appeals are kept and visible, never silently deleted. */
@@ -168,6 +239,27 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
                 <input type="url" value={newCause.donationUrl} onChange={e => setNewCause({...newCause, donationUrl: e.target.value})} className="w-full border border-slate-200/60 dark:border-white/10 rounded-2xl p-2.5 text-sm focus:border-rose-600 outline-none" placeholder={dt(`https://...`)} />
               </div>
             </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{dt(`Komuna`)}</label>
+                <select value={newCause.municipality || 'Nacionale'} onChange={e => setNewCause({ ...newCause, municipality: e.target.value })} className="w-full border border-slate-200/60 dark:border-white/10 rounded-2xl p-2.5 text-sm focus:border-rose-600 outline-none bg-white dark:bg-slate-900">
+                  <option value="Nacionale">Nacionale</option>
+                  {KOSOVO_MUNICIPALITIES.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">{dt(`Urgjenca`)}</label>
+                <select value={newCause.urgency || 'normale'} onChange={e => setNewCause({ ...newCause, urgency: e.target.value as DonationCause['urgency'] })} className="w-full border border-slate-200/60 dark:border-white/10 rounded-2xl p-2.5 text-sm focus:border-rose-600 outline-none bg-white dark:bg-slate-900">
+                  <option value="normale">Normale</option>
+                  <option value="mesatare">Mesatare</option>
+                  <option value="urgjente">Urgjente</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Shuma e synuar (EUR)</label>
+                <input type="number" min={0} max={500000} value={newCause.targetAmountEur ?? 0} onChange={e => setNewCause({ ...newCause, targetAmountEur: Number(e.target.value) || 0 })} className="w-full border border-slate-200/60 dark:border-white/10 rounded-2xl p-2.5 text-sm focus:border-rose-600 outline-none" />
+              </div>
+            </div>
             <div className="flex justify-end gap-3 mt-4">
               <button onClick={cancelEdit} className="px-5 py-2 text-sm font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/50 dark:bg-slate-800/50 rounded-2xl transition">{dt(`Anulo`)}</button>
               <button onClick={handleAdd} className="px-5 py-2 text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-2xl transition">{editingId ? 'Përditëso Rastin' : 'Ruaj Rastin'}</button>
@@ -220,8 +312,61 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
             </div>
             <div className="flex flex-1 flex-col p-5">
               <h3 className="mb-2 font-bold text-slate-900 dark:text-white">{cause.title}</h3>
-              <span className="mb-2 w-max rounded border border-slate-100 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 dark:border-white/5 dark:bg-slate-800">#{cause.id.substring(0, 8)}</span>
-              <p className="mb-4 line-clamp-3 text-sm text-neutral-600 dark:text-slate-400">{cause.description}</p>
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                <span className="rounded border border-slate-100 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] text-slate-400 dark:border-white/5 dark:bg-slate-800">#{cause.id.substring(0, 8)}</span>
+                {cause.municipality && (
+                  <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                    <MapPin className="h-3 w-3" />{cause.municipality}
+                  </span>
+                )}
+                {cause.urgency && (
+                  <span className={`rounded px-2 py-0.5 text-[11px] font-bold uppercase ${cause.urgency === 'urgjente' ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : cause.urgency === 'mesatare' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                    {cause.urgency}
+                  </span>
+                )}
+                {typeof cause.targetAmountEur === 'number' && cause.targetAmountEur > 0 && (
+                  <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                    €{cause.targetAmountEur.toLocaleString('sq-AL')}
+                  </span>
+                )}
+                {cause.aiVerification && (
+                  <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${cause.aiVerification.degraded ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}`}>
+                    <ShieldCheck className="h-3 w-3" />AI {typeof cause.aiVerification.score === 'number' ? `${cause.aiVerification.score}%` : 'OK'}
+                  </span>
+                )}
+              </div>
+              <p className="mb-3 line-clamp-3 text-sm text-neutral-600 dark:text-slate-400">{cause.description}</p>
+              <div className="mb-3">
+                {privateContacts[cause.id] === undefined ? (
+                  <button
+                    type="button"
+                    onClick={() => loadPrivateContact(cause.id)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300"
+                  >
+                    <Lock className="h-3 w-3" />Kontakti privat i aplikuesit
+                  </button>
+                ) : privateContacts[cause.id] === 'loading' ? (
+                  <span className="text-xs text-slate-400">Po ngarkohet kontakti...</span>
+                ) : privateContacts[cause.id] === 'none' ? (
+                  <span className="text-xs text-slate-400">Nuk ka kontakt privat të ruajtur.</span>
+                ) : (
+                  <div className="rounded-xl border border-amber-200/70 bg-amber-50/70 p-2.5 text-xs text-slate-700 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-slate-200 space-y-1">
+                    {(privateContacts[cause.id] as PrivateApplicantContact).applicantName && (
+                      <div className="font-bold">{(privateContacts[cause.id] as PrivateApplicantContact).applicantName}</div>
+                    )}
+                    {(privateContacts[cause.id] as PrivateApplicantContact).applicantPhone && (
+                      <a href={`tel:${(privateContacts[cause.id] as PrivateApplicantContact).applicantPhone}`} className="flex items-center gap-1.5 text-blue-700 hover:underline dark:text-blue-300">
+                        <Phone className="h-3 w-3" />{(privateContacts[cause.id] as PrivateApplicantContact).applicantPhone}
+                      </a>
+                    )}
+                    {(privateContacts[cause.id] as PrivateApplicantContact).applicantEmail && (
+                      <a href={`mailto:${(privateContacts[cause.id] as PrivateApplicantContact).applicantEmail}`} className="flex items-center gap-1.5 text-blue-700 hover:underline dark:text-blue-300">
+                        <Mail className="h-3 w-3" />{(privateContacts[cause.id] as PrivateApplicantContact).applicantEmail}
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
               <div className="mb-3 flex items-center justify-between text-xs text-slate-400">
                 <span>{new Date(cause.createdAt).toLocaleDateString('sq-AL')}</span>
                 {cause.donationUrl && (

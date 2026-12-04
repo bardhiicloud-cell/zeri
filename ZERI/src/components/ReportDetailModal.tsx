@@ -7,6 +7,8 @@ import { sq } from 'date-fns/locale';
 import { ThumbsUp, MessageCircle, MapPin, X, Send, User as UserIcon, Edit3, Trash2, Share2, Wand2, ArrowUpRight, ChevronLeft, ChevronRight, ImageOff, FileText, Music, Download } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { validateComment } from '../lib/moderation';
+import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import toast from 'react-hot-toast';
 import { useLanguage } from '../lib/LanguageContext';
 import { ReportTimeline } from './reports/ReportTimeline';
 import { statusLabel } from '../lib/reportStatus';
@@ -199,7 +201,7 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
       }
     } else {
       navigator.clipboard.writeText(url);
-      alert("Linku është kopjuar!");
+      toast.success('Linku është kopjuar!');
     }
   };
 
@@ -207,21 +209,32 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
     setEditForm(prev => ({ ...prev, images: prev.images.filter((_, i) => i !== index) }));
   };
 
-  const handleAddComment = (e: React.FormEvent) => {
+  const handleAddComment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!commentText.trim()) return;
+    const cleanComment = commentText.trim();
+    if (!cleanComment) return;
     if (!currentUser) {
-      alert("Kërkohet kyçje për të komentuar.");
+      toast.error('Kërkohet kyçje për të komentuar.');
       return;
     }
 
-    const validation = validateComment(commentText);
+    const validation = validateComment(cleanComment);
     if (!validation.valid) {
-      alert(validation.error);
+      toast.error(validation.error || 'Komenti nuk u pranua.');
       return;
     }
 
-    addComment(report.id, commentText, currentUser);
+    const ai = await verifySubmissionWithAI({
+      flow: 'comment',
+      body: cleanComment,
+      municipality: report.location?.municipality,
+    });
+    if (!ai.approved) {
+      toast.error(ai.reasonSq || 'Komenti nuk kaloi kontrollin e sigurisë.');
+      return;
+    }
+
+    addComment(report.id, cleanComment, currentUser);
     setCommentText('');
   };
 

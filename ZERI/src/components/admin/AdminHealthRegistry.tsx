@@ -911,9 +911,20 @@ export default function AdminHealthRegistry() {
                         <p className="font-bold text-slate-900 dark:text-white truncate" title={c.diagnosis}>
                           {c.diagnosis}
                         </p>
-                        <span className="inline-block mt-0.5 px-2 py-0.5 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 rounded text-[11px] font-bold">
-                          {c.category}
-                        </span>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                          <span className="inline-block px-2 py-0.5 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 rounded text-[11px] font-bold">
+                            {c.category}
+                          </span>
+                          {(() => {
+                            const ai = (c as HealthCase & { aiVerification?: { score?: number; degraded?: boolean } }).aiVerification;
+                            if (!ai) return null;
+                            return (
+                              <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${ai.degraded ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}`}>
+                                <ShieldCheck className="h-3 w-3" />AI {typeof ai.score === 'number' ? `${ai.score}%` : 'OK'}
+                              </span>
+                            );
+                          })()}
+                        </div>
                       </td>
 
                       {/* Urgency */}

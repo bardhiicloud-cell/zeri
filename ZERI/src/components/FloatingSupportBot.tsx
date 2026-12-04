@@ -7,6 +7,7 @@ import { useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { db } from '../lib/firebase';
 import { cn } from '../lib/utils';
+import { validateComment } from '../lib/moderation';
 import {
   createAgentTrackId,
   isSupportDepartment,
@@ -209,8 +210,17 @@ export default function FloatingSupportBot() {
   };
 
   const handleSend = async (text: string) => {
-    const clean = text.trim();
+    const clean = text.trim().slice(0, 1000);
     if (!clean || !chatId || !isReady || isTyping || status === 'resolved') return;
+    if (messages.filter((m) => m.role === 'user').length >= 60) {
+      setError('Keni arritur limitin e mesazheve për këtë bisedë.');
+      return;
+    }
+    const spamCheck = validateComment(clean);
+    if (!spamCheck.valid) {
+      setError(spamCheck.error || 'Mesazhi nuk lejohet.');
+      return;
+    }
 
     const userMessage = createMessage('user', clean);
     const asksForAgent = /\/agent|agjent|njeri real|support/i.test(clean);

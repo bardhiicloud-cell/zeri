@@ -6,13 +6,14 @@ import { cn } from '../lib/utils';
 import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { AD_FREE_SECTIONS, getAdSectionFromPath } from '../lib/adSections';
 import {
-  ExternalLink, Phone, MessageCircle, Mail, Sparkles,
-  MapPin, X, Send, ArrowUpRight, LogIn
+  ExternalLink, Phone, MessageCircle, Sparkles,
+  MapPin, X, Send, ArrowUpRight
 } from 'lucide-react';
 import { auth, db } from '../lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { realContactOrEmpty } from '../lib/placeholderContacts';
+import { postPublic } from '../lib/publicSubmit';
 
 const SanitizedAdHtml = React.lazy(() => import('./SanitizedAdHtml'));
 
@@ -36,7 +37,6 @@ export default function AdBanner({ position, className, municipality }: AdBanner
   const ads = useStore(state => state.ads);
   const systemSettings = useStore(state => state.systemSettings);
   const userMunicipality = useStore(state => state.userMunicipality);
-  const currentUser = useStore(state => state.currentUser);
   const incrementAdView = useStore(state => state.incrementAdView);
   const incrementAdClick = useStore(state => state.incrementAdClick);
   const location = useLocation();
@@ -54,8 +54,10 @@ export default function AdBanner({ position, className, municipality }: AdBanner
     businessName: '',
     phone: '',
     email: '',
-    notes: ''
+    notes: '',
+    website: '',
   });
+  const [formLoadedAt] = useState(() => Date.now());
 
   const adsSignature = (ads || [])
     .map(ad => `${ad.id}:${ad.status}:${ad.position}:${ad.section}:${ad.target}:${ad.mediaType}:${ad.mediaUrl}:${ad.title}:${ad.targetUrl}`)
@@ -141,34 +143,51 @@ export default function AdBanner({ position, className, municipality }: AdBanner
       return;
     }
 
-    // Same contract as AdRequestModal: the create rule needs the signed-in uid.
-    const uid = auth.currentUser?.uid;
-    if (!uid) {
-      toast.error(dt('Kyçuni për të dërguar kërkesën, ose na telefononi direkt.'));
-      return;
-    }
-
     setIsSubmitting(true);
     try {
-      await addDoc(collection(db, 'adRequests'), {
-        userId: uid,
+      const apiRes = await postPublic('/api/v1/public/ad-inquiries', {
         name: inquiryForm.name.trim(),
         businessName: inquiryForm.businessName.trim(),
         phone: inquiryForm.phone.trim(),
-        contactPhone: inquiryForm.phone.trim(),
-        contactEmail: inquiryForm.email.trim(),
-        userEmail: inquiryForm.email.trim(),
+        email: inquiryForm.email.trim(),
         targetMunicipality: municipality || 'Të gjitha Komunat',
+        position: String(position),
         postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${municipality || 'Nacionale'}`,
-        adNotes: inquiryForm.notes.trim(),
         notes: inquiryForm.notes.trim(),
-        status: 'pending',
-        createdAt: serverTimestamp()
+        website: inquiryForm.website,
+        formLoadedAt,
       });
+
+      if (!apiRes.ok) {
+        if (apiRes.status >= 400 && apiRes.status < 500) {
+          toast.error(apiRes.error || dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
+          return;
+        }
+        const uid = auth.currentUser?.uid;
+        if (!uid) {
+          toast.error(apiRes.error || dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
+          return;
+        }
+        await addDoc(collection(db, 'adRequests'), {
+          userId: uid,
+          name: inquiryForm.name.trim(),
+          businessName: inquiryForm.businessName.trim(),
+          phone: inquiryForm.phone.trim(),
+          contactPhone: inquiryForm.phone.trim(),
+          contactEmail: inquiryForm.email.trim(),
+          userEmail: inquiryForm.email.trim(),
+          targetMunicipality: municipality || 'Të gjitha Komunat',
+          postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${municipality || 'Nacionale'}`,
+          adNotes: inquiryForm.notes.trim(),
+          notes: inquiryForm.notes.trim(),
+          status: 'pending',
+          createdAt: serverTimestamp()
+        });
+      }
 
       toast.success(dt('Kërkesa u dërgua me sukses! Do t\'ju kontaktojmë së shpejti.'));
       setShowInquiryModal(false);
-      setInquiryForm({ name: '', businessName: '', phone: '', email: '', notes: '' });
+      setInquiryForm({ name: '', businessName: '', phone: '', email: '', notes: '', website: '' });
     } catch (err) {
       console.error('Gabim gjatë dërgimit të kërkesës:', err);
       toast.error(dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
@@ -304,14 +323,12 @@ export default function AdBanner({ position, className, municipality }: AdBanner
 
   // Contact Info from System Settings (administered in Admin panel)
   const contactPhone = realContactOrEmpty(systemSettings?.adContactPhone);
-  const contactEmail = realContactOrEmpty(systemSettings?.adContactEmail);
   const adSlogan = systemSettings?.adSlogan || 'Përzgjidhni hapësirën që i përshtatet biznesit tuaj dhe promovoni shërbimet tuaja në platformë.';
   const cleanPhone = contactPhone.replace(/\s+/g, '');
   const cleanWhatsApp = (realContactOrEmpty(systemSettings?.adWhatsApp) || contactPhone || '').replace(/[^0-9+]/g, '');
 
   const isCompact = pos === 'sidebar' || pos === 'mobile-nav';
   const isTopStrip = pos === 'top';
-  const isSignedIn = Boolean(auth.currentUser?.uid || (currentUser && currentUser.role !== 'guest' && auth.currentUser));
 
   return (
     <>
@@ -557,78 +574,17 @@ export default function AdBanner({ position, className, municipality }: AdBanner
               </div>
             </div>
 
-            {!isSignedIn ? (
-              <div className="space-y-4">
-                <div className="rounded-xl border border-blue-200 bg-blue-50/70 p-4 text-sm text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-100">
-                  <p className="font-semibold leading-relaxed">
-                    {dt('Kyçuni për të dërguar kërkesën, ose na telefononi direkt.')}
-                  </p>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <Link
-                      to="/login"
-                      onClick={() => setShowInquiryModal(false)}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2 text-xs font-black text-white shadow-xs transition hover:bg-blue-800"
-                    >
-                      <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>{dt('Kyçuni')}</span>
-                    </Link>
-                    <Link
-                      to="/partneret"
-                      onClick={() => setShowInquiryModal(false)}
-                      className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-4 py-2 text-xs font-bold text-blue-800 transition hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200"
-                    >
-                      <span>{dt('Paketat')}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </div>
-
-                {(cleanPhone || cleanWhatsApp || contactEmail) && (
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    {cleanPhone && (
-                      <a
-                        href={`tel:${cleanPhone}`}
-                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
-                      >
-                        <Phone className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                        <span>{contactPhone}</span>
-                      </a>
-                    )}
-                    {cleanWhatsApp && (
-                      <a
-                        href={`https://wa.me/${cleanWhatsApp.replace('+', '')}?text=${encodeURIComponent(dt('Përshëndetje! Jam i interesuar për reklamim në platformën Qytetari.'))}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200"
-                      >
-                        <MessageCircle className="w-4 h-4 text-emerald-600" aria-hidden="true" />
-                        <span>{dt('WhatsApp')}</span>
-                      </a>
-                    )}
-                    {contactEmail && (
-                      <a
-                        href={`mailto:${contactEmail}`}
-                        className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 sm:col-span-2 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
-                      >
-                        <Mail className="w-4 h-4 text-blue-600" aria-hidden="true" />
-                        <span>{contactEmail}</span>
-                      </a>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex justify-end border-t border-slate-100 pt-3 dark:border-white/10">
-                  <button
-                    type="button"
-                    onClick={() => setShowInquiryModal(false)}
-                    className="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-                  >
-                    {dt('Mbyll')}
-                  </button>
-                </div>
-              </div>
-            ) : (
               <form onSubmit={handleInquirySubmit} className="space-y-4">
+                <input
+                  type="text"
+                  name="website"
+                  value={inquiryForm.website}
+                  onChange={e => setInquiryForm({ ...inquiryForm, website: e.target.value })}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  aria-hidden="true"
+                  className="hidden"
+                />
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
                     {dt('Emri & Mbiemri *')}
@@ -711,7 +667,6 @@ export default function AdBanner({ position, className, municipality }: AdBanner
                   </button>
                 </div>
               </form>
-            )}
           </div>
         </div>
       )}

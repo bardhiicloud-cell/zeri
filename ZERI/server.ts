@@ -73,6 +73,7 @@ import { registerReportPhotoRoutes } from './server/reportPhotos';
 import { registerGuestSessionRoutes } from './server/guestSession';
 import { registerContactRoutes } from './server/contactMessages';
 import { registerPublicSubmissionRoutes } from './server/publicSubmissions';
+import { registerPublicLeaderboardRoute } from './server/publicLeaderboard';
 import { createMailerFromEnv } from './server/mailer';
 import { cheapestPlanWith, hasFeature as planHasFeature, normalizePlan as normalizeMunicipalityPlan } from './server/municipalityPlans';
 import { registerUserModerationRoutes } from './server/userModeration';
@@ -2322,6 +2323,7 @@ const optionalUid = async (req: express.Request): Promise<string | null> => {
   try { return (await authAdmin().verifyIdToken(m[1])).uid; } catch { return null; }
 };
 registerPublicSubmissionRoutes(app, { db, optionalUid });
+registerPublicLeaderboardRoute(app, { db });
 registerHealthSubmissionRoutes(app, { db, optionalUid });
 registerNewsTipRoutes(app, { requireAuth, db, actingUser, audit, optionalUid });
 const institutionMailer = createMailerFromEnv();

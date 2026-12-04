@@ -6,6 +6,7 @@ import { createIpRateLimiter, getClientIp } from './security';
 import { clean, type ContactDeps } from './contactMessages';
 import {
   checkDuplicateAndBurst,
+  checkExternalUrlSafety,
   isHoneypotTripped,
   isTooFastSubmission,
 } from './antiSpam';
@@ -315,4 +316,147 @@ export function registerPublicSubmissionRoutes(app: Express, deps: SubmissionDep
       aiVerification: { score: ai.score, verdict: ai.verdict, flags: ai.flags, degraded: Boolean(ai.degraded) },
     }, req, res);
   });
+
+  const adInquiryLimiter = deps.limiter ?? createIpRateLimiter({
+    windowMs: 60 * 60_000,
+    max: 5,
+    floodFactor: 2,
+    banMs: 60 * 60_000,
+    message: 'Keni dërguar shumë kërkesa për reklamim. Provoni përsëri më vonë.',
+    code: 'AD_INQUIRY_RATE_LIMIT',
+  });
+
+  app.post('/api/v1/public/ad-inquiries', adInquiryLimiter, async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    if (isHoneypotTripped(req.body)) return res.status(202).json({ ok: true, id: 'ok' });
+    if (isTooFastSubmission(req.body)) {
+      return res.status(400).json({ error: 'Dërgesa u krye shumë shpejt. Provoni përsëri.', code: 'TOO_FAST' });
+    }
+
+    const parsed = validateAdInquiry(req.body);
+    if (parsed.ok === false) return res.status(400).json({ error: 'Kontrolloni fushat e shënuara.', code: 'VALIDATION', fields: parsed.errors });
+    const v = parsed.value;
+
+    if (runDuplicateGuard) {
+      const dup = checkDuplicateAndBurst({
+        scope: 'ad_inquiry',
+        identityKey: getClientIp(req),
+        text: `${v.businessName || v.name}|${v.phone}|${v.notes}`,
+        duplicateWindowMs: 15 * 60_000,
+        maxBurst: 3,
+        burstWindowMs: 10 * 60_000,
+      });
+      if (dup.ok === false) return res.status(dup.status).json({ error: dup.reasonSq, code: dup.code });
+    }
+
+    const ai = await verifySubmissionContent({
+      flow: 'contact',
+      title: v.businessName || v.name,
+      body: v.notes || `Kërkesë reklamimi nga ${v.businessName || v.name}`,
+      municipality: v.targetMunicipality,
+    });
+    if (!ai.approved) {
+      return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
+    }
+
+    try {
+      const uid = deps.optionalUid ? await deps.optionalUid(req).catch(() => null) : null;
+      const ref = deps.db().collection('adRequests').doc();
+      const aiVerification = { score: ai.score, verdict: ai.verdict, flags: ai.flags, degraded: Boolean(ai.degraded) };
+      await ref.set({
+        userId: uid ?? null,
+        name: v.name || v.businessName,
+        businessName: v.businessName || v.name,
+        phone: v.phone,
+        contactPhone: v.phone,
+        contactEmail: v.email,
+        userEmail: v.email,
+        targetMunicipality: v.targetMunicipality,
+        packageId: v.packageId || null,
+        packageName: v.packageName || null,
+        packagePrice: v.packagePrice || '',
+        destinationUrl: v.destinationUrl,
+        adNotes: v.notes,
+        notes: v.notes,
+        postId: v.postId || (v.position ? `Pozicioni: ${v.position} | Komuna: ${v.targetMunicipality}` : null),
+        status: 'pending',
+        paymentStatus: 'awaiting_confirmation',
+        aiVerification,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      return res.status(201).json({ ok: true, id: ref.id, aiVerification });
+    } catch (error: unknown) {
+      console.error('[AD_INQUIRIES] store failed:', (error as Error)?.message || error);
+      return res.status(503).json({ error: 'Kërkesa nuk u ruajt tani. Provoni përsëri.', code: 'UNAVAILABLE' });
+    }
+  });
+}
+
+export interface AdInquiryInput {
+  name: string;
+  businessName: string;
+  phone: string;
+  email: string;
+  targetMunicipality: string;
+  packageId: '' | '1_week' | '2_weeks' | '1_month';
+  packageName: string;
+  packagePrice: string;
+  destinationUrl: string;
+  position: string;
+  notes: string;
+  postId: string;
+}
+
+const AD_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const AD_PACKAGE_IDS = new Set(['1_week', '2_weeks', '1_month']);
+
+export function validateAdInquiry(body: unknown): Result<AdInquiryInput> {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  const name = clean(b.name, 120);
+  const businessName = clean(b.businessName, 140);
+  const phone = clean(b.phone ?? b.contactPhone, 40);
+  const email = clean(b.email ?? b.contactEmail, 140);
+  const targetMunicipality = clean(b.targetMunicipality, 80) || 'Të gjitha Komunat';
+  const rawPkg = clean(b.packageId, 20);
+  const packageId = (AD_PACKAGE_IDS.has(rawPkg) ? rawPkg : '') as AdInquiryInput['packageId'];
+  const packageName = clean(b.packageName, 60);
+  const packagePrice = clean(b.packagePrice, 40);
+  const destinationUrl = clean(b.destinationUrl, 500);
+  const position = clean(b.position, 60);
+  const notes = clean(b.notes ?? b.adNotes, 1500);
+  const postId = clean(b.postId, 160);
+
+  const errors: Record<string, string> = {};
+  if (name.length < 2 && businessName.length < 2) {
+    errors.businessName = 'Shënoni emrin ose emrin e biznesit.';
+  }
+  if (phone.length < 6) {
+    errors.phone = 'Shënoni një numër telefoni të vlefshëm.';
+  }
+  if (email && !AD_EMAIL_RE.test(email)) {
+    errors.email = 'Emaili nuk është i vlefshëm.';
+  }
+  if (destinationUrl) {
+    const urlCheck = checkExternalUrlSafety(destinationUrl);
+    if (urlCheck.blocked) errors.destinationUrl = urlCheck.reasonSq;
+  }
+
+  if (Object.keys(errors).length) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      name,
+      businessName,
+      phone,
+      email,
+      targetMunicipality,
+      packageId,
+      packageName,
+      packagePrice,
+      destinationUrl,
+      position,
+      notes,
+      postId,
+    },
+  };
 }

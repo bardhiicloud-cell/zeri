@@ -1,22 +1,58 @@
 import { dt } from '@/src/lib/dt';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../../lib/store';
-import { Plus, Trash2, Calendar, MapPin, Edit3, X, Search, Vote, CheckSquare, Square } from 'lucide-react';
+import { Plus, Trash2, Calendar, MapPin, Edit3, X, Search, Vote, CheckSquare, Square, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
+import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
+import toast from 'react-hot-toast';
+import { db } from '../../lib/firebase';
 import { format } from 'date-fns';
 import { cn } from '../../lib/utils';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import { motion, AnimatePresence } from 'framer-motion';
 import { askConfirm } from '../../lib/dialogs';
 
+interface PollProposalDoc {
+  id: string;
+  question: string;
+  description?: string;
+  municipality?: string;
+  category?: string;
+  options: string[];
+  status?: 'pending' | 'approved' | 'rejected';
+  aiVerification?: { score?: number; verdict?: string; degraded?: boolean };
+}
+
 export default function AdminPolls() {
   const polls = useStore(state => state.polls);
   const createPoll = useStore(state => state.createPoll);
   const updatePoll = useStore(state => state.updatePoll);
   const deletePoll = useStore(state => state.deletePoll);
-  
+
+  const [activeTab, setActiveTab] = useState<'polls' | 'proposals'>('polls');
+  const [proposals, setProposals] = useState<PollProposalDoc[]>([]);
+  const [sourceProposalId, setSourceProposalId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [editingPollId, setEditingPollId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const q = query(collection(db, 'pollProposals'), orderBy('createdAt', 'desc'), limit(50));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        setProposals(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PollProposalDoc, 'id'>) })));
+      },
+      () => {
+        /* ignore if rules/index not yet deployed */
+      },
+    );
+    return () => unsub();
+  }, []);
+
+  const pendingProposals = useMemo(
+    () => proposals.filter((p) => (p.status ?? 'pending') === 'pending'),
+    [proposals],
+  );
   
   // Pagination & Multi-select
   const [currentPage, setCurrentPage] = useState(1);
@@ -111,16 +147,49 @@ export default function AdminPolls() {
       updatePoll(editingPollId, submittedData);
     } else {
       createPoll(submittedData);
+      if (sourceProposalId) {
+        updateDoc(doc(db, 'pollProposals', sourceProposalId), { status: 'approved' }).catch(() => undefined);
+        setSourceProposalId(null);
+      }
     }
-    
+
     setIsCreating(false);
     setEditingPollId(null);
     setNewPoll(initialPollState);
   };
 
+  const promoteProposal = (proposal: PollProposalDoc) => {
+    const in14Days = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+    const formattedDate = new Date(in14Days.getTime() - in14Days.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    setSourceProposalId(proposal.id);
+    setEditingPollId(null);
+    setNewPoll({
+      question: proposal.question,
+      description: proposal.description || '',
+      image: '',
+      category: proposal.category || '',
+      municipality: proposal.municipality || '',
+      expiresAt: formattedDate,
+      options: (proposal.options || []).map((text, idx) => ({ id: String(idx + 1), text, votes: 0, icon: '🗳️' })),
+    });
+    setActiveTab('polls');
+    setIsCreating(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const rejectProposal = async (proposalId: string) => {
+    try {
+      await updateDoc(doc(db, 'pollProposals', proposalId), { status: 'rejected' });
+      toast.success('Propozimi u refuzua.');
+    } catch {
+      toast.error('Veprimi dështoi.');
+    }
+  };
+
   const cancelEdit = () => {
     setIsCreating(false);
     setEditingPollId(null);
+    setSourceProposalId(null);
     setNewPoll(initialPollState);
   };
 
@@ -167,6 +236,98 @@ export default function AdminPolls() {
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('polls')}
+          className={cn(
+            'rounded-xl px-4 py-2 text-xs font-bold transition',
+            activeTab === 'polls'
+              ? 'bg-slate-900 text-white dark:bg-indigo-600'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300',
+          )}
+        >
+          {dt('Sondazhe')} ({polls.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('proposals')}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition',
+            activeTab === 'proposals'
+              ? 'bg-slate-900 text-white dark:bg-indigo-600'
+              : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300',
+          )}
+        >
+          <Sparkles className="h-3.5 w-3.5" />
+          Propozimet e Qytetarëve
+          {pendingProposals.length > 0 && (
+            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
+              {pendingProposals.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'proposals' && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {pendingProposals.length === 0 ? (
+            <div className="col-span-full rounded-2xl border-2 border-dashed border-slate-200/70 py-12 text-center text-sm text-slate-500 dark:border-white/10 dark:text-slate-400">
+              Nuk ka propozime sondazhesh në pritje.
+            </div>
+          ) : (
+            pendingProposals.map((prop) => (
+              <div key={prop.id} className="flex flex-col rounded-2xl border border-slate-200/70 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  {prop.municipality && (
+                    <span className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-950/40 dark:text-sky-300">
+                      <MapPin className="h-3 w-3" />{prop.municipality}
+                    </span>
+                  )}
+                  {prop.category && (
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {prop.category}
+                    </span>
+                  )}
+                  {prop.aiVerification && (
+                    <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-bold ${prop.aiVerification.degraded ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}`}>
+                      <ShieldCheck className="h-3 w-3" />AI {typeof prop.aiVerification.score === 'number' ? `${prop.aiVerification.score}%` : 'OK'}
+                    </span>
+                  )}
+                </div>
+                <h3 className="font-bold text-slate-900 dark:text-white">{prop.question}</h3>
+                {prop.description && <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{prop.description}</p>}
+                <ul className="mt-3 space-y-1 text-xs text-slate-700 dark:text-slate-300">
+                  {(prop.options || []).map((opt, idx) => (
+                    <li key={idx} className="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-slate-800/70">
+                      {idx + 1}. {opt}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex gap-2 pt-3 border-t border-slate-100 dark:border-white/5">
+                  <button
+                    type="button"
+                    onClick={() => promoteProposal(prop)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />Kthe në Sondazh
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => rejectProposal(prop.id)}
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-300 transition"
+                  >
+                    {dt('Refuzo')}
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {activeTab === 'polls' && (
+      <>
       <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm dark:shadow-none border border-slate-100 dark:border-white/5">
          <div className="relative w-full sm:w-96">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -402,6 +563,8 @@ export default function AdminPolls() {
             </button>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
