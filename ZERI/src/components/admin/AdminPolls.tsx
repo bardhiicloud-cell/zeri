@@ -335,8 +335,8 @@ export default function AdminPolls() {
               type="text" 
               placeholder={dt(`Kërko me emër ose përshkrim...`)}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm font-medium placeholder:text-slate-400 focus:bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
+              onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
+              className="w-full pl-11 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
             />
          </div>
          {selectedIds.size > 0 && (
@@ -363,33 +363,33 @@ export default function AdminPolls() {
            <div className="space-y-6">
               <div>
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Çështja (Pyetja kryesore)`)}</label>
-                <input required type="text" value={newPoll.question} onChange={e => setNewPoll({...newPoll, question: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`psh. Cila është gjendja e rrugëve?`)} />
+                <input required type="text" value={newPoll.question} onChange={e => setNewPoll({...newPoll, question: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`psh. Cila është gjendja e rrugëve?`)} />
               </div>
               
               <div>
                 <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Përshkrimi (Detajet)`)}</label>
-                <textarea value={newPoll.description} onChange={e => setNewPoll({...newPoll, description: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium min-h-[100px]" placeholder={dt(`Detaje shtesë mbi sondazhin...`)} />
+                <textarea value={newPoll.description} onChange={e => setNewPoll({...newPoll, description: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium min-h-[100px]" placeholder={dt(`Detaje shtesë mbi sondazhin...`)} />
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Afati i Përfundimit`)}</label>
-                  <input required type="datetime-local" value={newPoll.expiresAt} onChange={e => setNewPoll({...newPoll, expiresAt: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" />
+                  <input required type="datetime-local" value={newPoll.expiresAt} onChange={e => setNewPoll({...newPoll, expiresAt: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" />
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Kategoria`)}</label>
-                  <input type="text" value={newPoll.category} onChange={e => setNewPoll({...newPoll, category: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`psh. Infrastrukturë`)} />
+                  <input type="text" value={newPoll.category} onChange={e => setNewPoll({...newPoll, category: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`psh. Infrastrukturë`)} />
                 </div>
               </div>
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Imazhi (URL - Opsionale)`)}</label>
-                   <input type="url" value={newPoll.image} onChange={e => setNewPoll({...newPoll, image: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`https://...`)} />
+                   <input type="url" value={newPoll.image} onChange={e => setNewPoll({...newPoll, image: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium" placeholder={dt(`https://...`)} />
                 </div>
                 <div>
                    <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-2">{dt(`Targeti Lokal`)}</label>
-                   <select value={newPoll.municipality} onChange={e => setNewPoll({...newPoll, municipality: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium appearance-none">
+                   <select value={newPoll.municipality} onChange={e => setNewPoll({...newPoll, municipality: e.target.value})} className="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl text-sm outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition font-medium appearance-none">
                      <option value="">{dt(`Nacionale (E Gjithë Kosova)`)}</option>
                      {KOSOVO_MUNICIPALITIES.map(m => (
                        <option key={m} value={m}>{m}</option>
@@ -463,17 +463,23 @@ export default function AdminPolls() {
                  </button>
               </div>
                
-              <div className="absolute top-4 right-4 flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity z-20">
+              <div className="absolute top-4 right-4 flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity z-20">
                 <button 
+                  type="button"
                   onClick={() => startEditing(poll)}
-                  className="w-8 h-8 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-white/10 rounded-2xl shadow-sm dark:shadow-none flex items-center justify-center hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-200 transition-colors"
+                  className="w-8 h-8 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-white/10 rounded-2xl shadow-sm dark:shadow-none flex items-center justify-center hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:text-indigo-600 dark:hover:text-indigo-400 hover:border-indigo-200 transition-colors"
                   title={dt(`Ndrysho`)}
                 >
                   <Edit3 className="w-4 h-4" />
                 </button>
                 <button 
-                  onClick={() => deletePoll(poll.id)}
-                  className="w-8 h-8 bg-white dark:bg-slate-900 text-rose-500 border border-slate-200/60 dark:border-white/10 rounded-2xl shadow-sm dark:shadow-none flex items-center justify-center hover:bg-rose-50 hover:border-rose-200 transition-colors"
+                  type="button"
+                  onClick={() => {
+                    if (window.confirm(`Jeni i sigurt që dëshironi të fshini sondazhin "${poll.question}"?`)) {
+                      deletePoll(poll.id);
+                    }
+                  }}
+                  className="w-8 h-8 bg-white dark:bg-slate-900 text-rose-500 border border-slate-200/60 dark:border-white/10 rounded-2xl shadow-sm dark:shadow-none flex items-center justify-center hover:bg-rose-50 dark:hover:bg-rose-950/60 hover:border-rose-200 transition-colors"
                   title={dt(`Fshij Sondazhin`)}
                 >
                   <Trash2 className="w-4 h-4" />
@@ -489,7 +495,7 @@ export default function AdminPolls() {
               
               <div className={cn("p-5 flex-1 flex flex-col", !poll.image && "pt-12")}>
                 <div className="flex flex-wrap gap-2 mb-4">
-                   <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 text-[11px] uppercase font-bold tracking-widest rounded border border-indigo-100">
+                   <span className="px-2.5 py-1 bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] uppercase font-bold tracking-widest rounded border border-indigo-100 dark:border-indigo-400/20">
                      {poll.category || 'Të Përgjithshme'}
                    </span>
                    {poll.municipality && (
@@ -500,21 +506,20 @@ export default function AdminPolls() {
                    )}
                 </div>
                 
-                 <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-snug mb-2 title-serif tracking-tight truncate-2-lines">{poll.question}</h3>
+                 <h3 className="text-lg font-bold text-slate-900 dark:text-white leading-snug mb-2 title-serif tracking-tight line-clamp-2">{poll.question}</h3>
                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-6 line-clamp-2 md:line-clamp-3 leading-relaxed">{poll.description}</p>
                  
                  <div className="space-y-3 mb-6">
                    {poll.options.map(opt => {
                      const percent = poll.totalVotes && poll.totalVotes > 0 ? Math.round((opt.votes / poll.totalVotes) * 100) : 0;
                      return (
-                       <div key={opt.id} className="relative group/opt">
-                         <div className="flex justify-between text-xs font-bold text-slate-700 dark:text-slate-300 z-10 relative px-3 py-2.5 items-center">
-                           <span className="flex items-center gap-2 truncate pr-2 z-10 mix-blend-difference text-white">{opt.icon} <span className="drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none">{opt.text}</span></span>
-                           <span className="shrink-0 z-10 text-white drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none">{percent}%</span>
+                       <div key={opt.id} className="space-y-1.5">
+                         <div className="flex justify-between gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 items-center">
+                           <span className="flex items-center gap-2 truncate">{opt.icon} <span className="truncate">{opt.text}</span></span>
+                           <span className="shrink-0 tabular-nums text-indigo-700 dark:text-indigo-300">{percent}% ({opt.votes})</span>
                          </div>
-                         <div className="absolute inset-0 bg-slate-100 dark:bg-slate-800/50 rounded-2xl w-full overflow-hidden">
-                           <div className="absolute inset-y-0 left-0 bg-indigo-500 transition-all duration-1000" style={{ width: `${percent}%` }} />
-                           <div className="absolute inset-y-0 left-0 w-full bg-slate-800 opacity-0 group-hover/opt:opacity-10 transition-opacity" />
+                         <div className="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full w-full overflow-hidden">
+                           <div className="h-full bg-indigo-500 rounded-full transition-all duration-700" style={{ width: `${percent}%` }} />
                          </div>
                        </div>
                      );

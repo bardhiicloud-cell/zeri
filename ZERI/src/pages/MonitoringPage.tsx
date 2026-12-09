@@ -666,33 +666,31 @@ export default function MonitoringPage() {
               <p className="text-xs text-slate-500">{dt('Nuk ka veprime të regjistruara akoma.')}</p>
             ) : (
               <ul className="space-y-2">
-                {municipalityLoad
-                  .filter((m) => m.municipality !== ALL_SCOPE)
-                  .slice(0, 12)
-                  .map((m) => {
-                    const max = Math.max(1, municipalityLoad[0]?.actions ?? 1);
-                    return (
-                      <li key={m.municipality} className="flex items-center gap-3">
-                        <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-700 dark:text-slate-200">
-                          {m.municipality}
+                {(() => {
+                  const realMunis = municipalityLoad.filter((m) => m.municipality !== ALL_SCOPE).slice(0, 12);
+                  const max = Math.max(1, realMunis[0]?.actions ?? 1);
+                  return realMunis.map((m) => (
+                    <li key={m.municipality} className="flex items-center gap-3">
+                      <span className="w-28 shrink-0 truncate text-xs font-bold text-slate-700 dark:text-slate-200">
+                        {m.municipality}
+                      </span>
+                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <span
+                          className={`block h-full rounded-full ${m.flagged > 0 ? 'bg-gradient-to-r from-amber-500 to-rose-500' : 'bg-blue-600'}`}
+                          style={{ width: `${Math.round((m.actions / max) * 100)}%` }}
+                        />
+                      </span>
+                      <span className="w-10 shrink-0 text-right text-xs font-black text-slate-700 dark:text-slate-200">
+                        {m.actions}
+                      </span>
+                      {m.flagged > 0 && (
+                        <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                          {m.flagged}
                         </span>
-                        <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                          <span
-                            className={`block h-full rounded-full ${m.flagged > 0 ? 'bg-gradient-to-r from-amber-500 to-rose-500' : 'bg-blue-600'}`}
-                            style={{ width: `${Math.round((m.actions / max) * 100)}%` }}
-                          />
-                        </span>
-                        <span className="w-10 shrink-0 text-right text-xs font-black text-slate-700 dark:text-slate-200">
-                          {m.actions}
-                        </span>
-                        {m.flagged > 0 && (
-                          <span className="shrink-0 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-black text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
-                            {m.flagged}
-                          </span>
-                        )}
-                      </li>
-                    );
-                  })}
+                      )}
+                    </li>
+                  ));
+                })()}
               </ul>
             )}
           </div>
@@ -788,7 +786,7 @@ export default function MonitoringPage() {
                 <button
                   key={row.agent.id}
                   type="button"
-                  onClick={() => { setInspectId(row.agent.id); setTab('pulse'); }}
+                  onClick={() => { setInspectId(row.agent.id); setTab('actor'); }}
                   className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 dark:border-white/10 dark:bg-slate-900 dark:hover:border-white/20"
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -797,25 +795,25 @@ export default function MonitoringPage() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">{row.agent.name}</span>
-                      <span className="block truncate text-xs text-slate-500">
+                      <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
                         {row.agent.email || dt('Pa email')} · {row.agent.role}
                       </span>
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-xs">
                     {dormant && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 font-bold text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
                         <Clock className="h-3 w-3" /> {dt('I heshtur')}
                       </span>
                     )}
                     {row.last24h > 0 && (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700">{row.last24h} · 24h</span>
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">{row.last24h} · 24h</span>
                     )}
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {row.total} {dt('veprime')}
                     </span>
                     {row.flagged > 0 && (
-                      <span className="rounded-full bg-rose-100 px-2 py-0.5 font-bold text-rose-700">{row.flagged} ⚑</span>
+                      <span className="rounded-full bg-rose-100 px-2 py-0.5 font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">{row.flagged} ⚑</span>
                     )}
                     <ChevronRight className="h-4 w-4 text-slate-400" />
                   </span>
@@ -841,7 +839,7 @@ export default function MonitoringPage() {
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => { setInspectId(m.id); setTab('pulse'); }}
+                  onClick={() => { setInspectId(m.id); setTab('actor'); }}
                   className="flex w-full items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left transition-colors hover:border-slate-300 dark:border-white/10 dark:bg-slate-900 dark:hover:border-white/20"
                 >
                   <span className="flex min-w-0 items-center gap-3">
@@ -852,11 +850,11 @@ export default function MonitoringPage() {
                       <span className="block truncate text-sm font-bold text-slate-900 dark:text-white">
                         {m.municipality || m.name}
                       </span>
-                      <span className="block truncate text-xs text-slate-500">{m.email}</span>
+                      <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{m.email}</span>
                     </span>
                   </span>
                   <span className="flex shrink-0 items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 font-bold text-blue-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
                       <MapPin className="h-3 w-3" /> {muniReports.length} {dt('punë')}
                     </span>
                     <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
@@ -939,8 +937,8 @@ export default function MonitoringPage() {
               {dt('Nuk ka veprime që përputhen me filtrin.')}
             </p>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
-              <table className="w-full text-left text-xs">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white dark:border-white/10 dark:bg-slate-900">
+              <table className="w-full min-w-[600px] text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 dark:bg-slate-800">
                   <tr>
                     <th className="px-4 py-2 font-semibold">{dt('Kush')}</th>

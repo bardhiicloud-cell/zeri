@@ -10,7 +10,7 @@ import {
 import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { TOP_NAV, LEGAL_NAV, type NavLink as NavLinkDef } from '../../lib/navigation';
+import { TOP_NAV, LEGAL_NAV, isNavActive, type NavLink as NavLinkDef } from '../../lib/navigation';
 import { canAccessAdmin } from '../../lib/adminPermissions';
 import { useThemePreference } from '../../lib/themePreference';
 import { ResponseNotificationsBell } from '../NewNewsBadge';
@@ -55,8 +55,7 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
     setOpenDropdown((current) => (current === name ? 'none' : name));
 
   const currentLanguage = LANGUAGE_OPTIONS.find((l) => l.code === language) ?? LANGUAGE_OPTIONS[0];
-  const isActive = (path: string) =>
-    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
+  const isActive = (path: string) => isNavActive(path, location.pathname);
   const handleLogout = async () => {
     try {
       await signOut(auth);

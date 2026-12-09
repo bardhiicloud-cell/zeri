@@ -50,12 +50,12 @@ export default function RrethProjektitPage() {
         </div>
       </AuraSection>
 
-      <AuraSection id="how" kicker={dt('Rrjedha')} title={dt('Si Funksionon Platforma (Qysh Tek)?')}>
+      <AuraSection id="how" kicker={dt('Rrjedha')} title={dt('Si funksionon')}>
         <p className="au-sub mb-3 text-[13px]">{dt('Nga momenti kur një qytetar vëren një problem deri te mbyllja e raportit:')}</p>
         <ol className="au-list">
           {steps.map((s, i) => (
             <li key={s.t} className="flex gap-3 px-4 py-3.5">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--au-accent)] text-[12px] font-semibold text-white">{i + 1}</span>
+              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--au-accent)] text-[12px] font-semibold text-white dark:text-[#00142e]">{i + 1}</span>
               <div><h3 className="text-[15px] font-semibold">{dt(s.t)}</h3><p className="au-sub mt-0.5 text-[13px] leading-relaxed">{dt(s.d)}</p></div>
             </li>
           ))}
@@ -65,12 +65,12 @@ export default function RrethProjektitPage() {
       <AuraSection id="coverage" kicker={dt('Shtrirja Gjeografike')} title={dt('Raportimi është i hapur për të 38 komunat')}
         action={<Link to="/komunat" className="text-[13px] font-semibold text-[var(--au-accent)]">{dt('Shiko Listën e Komunave')} →</Link>}>
         <p className="au-sub mb-3 max-w-2xl text-[13px]">{dt('Mund të zgjidhni çdo komunë të Kosovës kur dërgoni një raport. Sa shpejt trajtohet varet nga institucioni përgjegjës.')}</p>
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
           {['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë', 'Podujevë'].map(muni => (
-            <div key={muni} className="au-tile flex flex-col items-center p-2.5 text-center">
+            <Link key={muni} to={`/transparenca?municipality=${encodeURIComponent(muni)}`} className="au-tile au-tile-link flex flex-col items-center p-2.5 text-center">
               <MunicipalityShield name={muni} size="sm" className="mb-1.5" />
               <span className="text-xs font-medium">{muni}</span>
-            </div>
+            </Link>
           ))}
         </div>
       </AuraSection>

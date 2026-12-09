@@ -60,6 +60,7 @@ export default function PollsPage() {
   const [votedPolls, setVotedPolls] = useState<string[]>([]);
   const [votedOptions, setVotedOptions] = useState<Record<string, string>>({});
   const [expandedResults, setExpandedResults] = useState<string[]>([]);
+  const [votingPollId, setVotingPollId] = useState<string | null>(null);
   const [showAuthNotice, setShowAuthNotice] = useState(false);
 
   // "Propozo një Sondazh" modal state
@@ -90,17 +91,19 @@ export default function PollsPage() {
     setIsProposeOpen(true);
   };
 
+  const voteStorageScope = currentUser?.id ? `:${currentUser.id}` : '';
+
   useEffect(() => {
     try {
-      const savedPolls = localStorage.getItem('voted_polls');
-      const savedOptions = localStorage.getItem('voted_poll_options');
-      if (savedPolls) setVotedPolls(JSON.parse(savedPolls));
-      if (savedOptions) setVotedOptions(JSON.parse(savedOptions));
+      const savedPolls = localStorage.getItem(`voted_polls${voteStorageScope}`) ?? (voteStorageScope ? null : localStorage.getItem('voted_polls'));
+      const savedOptions = localStorage.getItem(`voted_poll_options${voteStorageScope}`) ?? (voteStorageScope ? null : localStorage.getItem('voted_poll_options'));
+      setVotedPolls(savedPolls ? JSON.parse(savedPolls) : []);
+      setVotedOptions(savedOptions ? JSON.parse(savedOptions) : {});
     } catch {
       setVotedPolls([]);
       setVotedOptions({});
     }
-  }, []);
+  }, [voteStorageScope]);
 
   // Deep-link support: `?poll=<id>` ensures the shared poll is visible, scrolled into view, and highlighted.
   useEffect(() => {
@@ -137,14 +140,15 @@ export default function PollsPage() {
     setVotedPolls(newVoted);
     setVotedOptions(newOptions);
     try {
-      localStorage.setItem('voted_polls', JSON.stringify(newVoted));
-      localStorage.setItem('voted_poll_options', JSON.stringify(newOptions));
+      localStorage.setItem(`voted_polls${voteStorageScope}`, JSON.stringify(newVoted));
+      localStorage.setItem(`voted_poll_options${voteStorageScope}`, JSON.stringify(newOptions));
     } catch {
       toast.error('Vota u regjistrua, por pajisja nuk ruajti zgjedhjen lokalisht.');
     }
   };
 
   const handleVote = async (pollId: string, optionId: string) => {
+    if (votingPollId === pollId) return;
     if (!isRegisteredVoter) {
       setShowAuthNotice(true);
       toast.error(
@@ -157,24 +161,29 @@ export default function PollsPage() {
       toast.error(dt('Keni votuar tashmë'));
       return;
     }
-    const result = await votePoll(pollId, optionId);
-    if (result.status !== 'voted') {
-      if (result.status === 'already_voted') {
-        toast.error(dt('Keni votuar tashmë'));
-        persistVote(pollId, result.votedOptionId || optionId);
-      } else if (result.status === 'expired') {
-        toast.error(dt('Ky sondazh ka përfunduar.'));
-      } else if (result.status === 'unauthorized') {
-        setShowAuthNotice(true);
-        toast.error('Identifikohu me një llogari të regjistruar për të votuar.');
-      } else {
-        toast.error(result.message || dt('Vota nuk u regjistrua. Provoni përsëri.'));
+    setVotingPollId(pollId);
+    try {
+      const result = await votePoll(pollId, optionId);
+      if (result.status !== 'voted') {
+        if (result.status === 'already_voted') {
+          toast.error(dt('Keni votuar tashmë'));
+          persistVote(pollId, result.votedOptionId || optionId);
+        } else if (result.status === 'expired') {
+          toast.error(dt('Ky sondazh ka përfunduar.'));
+        } else if (result.status === 'unauthorized') {
+          setShowAuthNotice(true);
+          toast.error('Identifikohu me një llogari të regjistruar për të votuar.');
+        } else {
+          toast.error(result.message || dt('Vota nuk u regjistrua. Provoni përsëri.'));
+        }
+        return;
       }
-      return;
+      toast.success(dt('Vota juaj u regjistrua. Faleminderit për kontributin!'));
+      persistVote(pollId, optionId);
+      setExpandedResults((current) => (current.includes(pollId) ? current : [...current, pollId]));
+    } finally {
+      setVotingPollId(null);
     }
-    toast.success(dt('Vota juaj u regjistrua. Faleminderit për kontributin!'));
-    persistVote(pollId, optionId);
-    setExpandedResults((current) => (current.includes(pollId) ? current : [...current, pollId]));
   };
 
   const toggleResults = (pollId: string) => {
@@ -683,7 +692,7 @@ export default function PollsPage() {
                         </button>
                       )}
 
-                      {!isClosed && !hasVoted && (
+                      {!isClosed && !hasVoted && !canReveal && !isRevealed && (
                         <p className="flex items-center justify-center gap-1.5 pt-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
                           <Lock className="h-3 w-3" aria-hidden="true" />
                           {dt('Rezultatet hapen pasi të votoni.')}

@@ -20,6 +20,7 @@ if (legacyHashRoute.startsWith('/')) {
 }
 
 function mount() {
+  document.documentElement.classList.remove('js-boot');
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <ErrorBoundary>

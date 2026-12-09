@@ -74,13 +74,14 @@ export function AuraHero({ tone = 'blue', eyebrow, icon: Icon, title, subtitle, 
   );
 }
 
-/** Row of 2-4 compact numbers for a hero aside. */
+/** Row of 1-4 compact numbers for a hero aside. */
 export function AuraStats({ items }: { items: Array<{ value: React.ReactNode; label: string }> }) {
+  const mobileCols = items.length <= 1 ? 'grid-cols-1' : items.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
   return (
-    <dl className="grid grid-cols-3 gap-2 md:grid-cols-1 md:gap-1.5">
+    <dl className={cn('grid gap-2 md:grid-cols-1 md:gap-1.5', mobileCols)}>
       {items.map(i => (
-        <div key={i.label} className="rounded-xl bg-white/10 px-3 py-2.5 backdrop-blur md:flex md:items-baseline md:justify-between md:gap-3">
-          <dd className="text-[20px] font-semibold leading-none tabular-nums sm:text-[22px]">{i.value}</dd>
+        <div key={i.label} className="min-w-0 rounded-xl bg-white/10 px-3 py-2.5 backdrop-blur md:flex md:items-baseline md:justify-between md:gap-3">
+          <dd className="break-words text-[18px] font-semibold leading-none tabular-nums sm:text-[22px]">{i.value}</dd>
           <dt className="mt-1 text-xs leading-tight text-white/65 md:mt-0 md:text-right">{i.label}</dt>
         </div>
       ))}

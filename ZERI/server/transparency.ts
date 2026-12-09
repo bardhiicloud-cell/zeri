@@ -222,21 +222,25 @@ export function registerTransparencyRoutes(app: Express, deps: TransparencyDeps)
       .slice(0, SAMPLE_SIZE));
 
     const months = monthsBetween(query.from, query.to);
-    const monthly = await Promise.all(months.map(async month => ({
-      month: month.key,
-      received: await countWhere(q => q.where('status', 'in', [...STATUSES]), { from: month.start, to: month.end }),
-    })));
+    const monthly = await Promise.all(months.map(async month => {
+      const [received, resolved] = await Promise.all([
+        countWhere(q => q.where('status', 'in', [...STATUSES]), { from: month.start, to: month.end }),
+        countWhere(q => q.where('status', 'in', ['Resolved', 'Closed']), { from: month.start, to: month.end }),
+      ]);
+      return { month: month.key, received, resolved };
+    }));
 
     // Per municipality, only when the reader has not already chosen one.
     const byMunicipality = query.municipality
       ? []
       : (await Promise.all(KOSOVO_MUNICIPALITIES.map(async name => {
         const inArea = (q: FirebaseFirestore.Query) => q.where('location.municipality', '==', name);
-        const [received, resolved] = await Promise.all([
+        const [received, published, resolved] = await Promise.all([
           countWhere(q => inArea(q).where('status', 'in', [...STATUSES])),
+          countWhere(q => inArea(q).where('status', 'in', ['Approved', 'Assigned', 'In Progress', 'Overdue', 'Resolved', 'Closed'])),
           countWhere(q => inArea(q).where('status', 'in', ['Resolved', 'Closed'])),
         ]);
-        return { municipality: name, received, resolved, resolutionRate: pct(resolved, received) };
+        return { municipality: name, received, published, resolved, resolutionRate: pct(resolved, published) };
       }))).filter(row => row.received > 0).sort((a, b) => b.received - a.received);
 
     // The latest finished cases, as published: title, place, date and the municipality's

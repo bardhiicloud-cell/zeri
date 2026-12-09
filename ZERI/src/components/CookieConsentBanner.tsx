@@ -24,9 +24,22 @@ import {
  * NearbyAlerts never asks for geolocation. Rejecting is exactly as easy as
  * accepting, as Article 9 requires.
  */
+function readInitialGateState(): { ageRequired: boolean; isOpen: boolean } {
+  if (typeof window === 'undefined') return { ageRequired: false, isOpen: false };
+  try {
+    if (window.localStorage.getItem(AGE_VERIFICATION_KEY) !== 'passed') {
+      return { ageRequired: true, isOpen: false };
+    }
+    return { ageRequired: false, isOpen: !hasDecided() };
+  } catch {
+    return { ageRequired: false, isOpen: false };
+  }
+}
+
 export default function CookieConsentBanner() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [ageRequired, setAgeRequired] = useState(false);
+  const [gateInit] = useState(readInitialGateState);
+  const [isOpen, setIsOpen] = useState(gateInit.isOpen);
+  const [ageRequired, setAgeRequired] = useState(gateInit.ageRequired);
   const [ageInput, setAgeInput] = useState('');
   const [ageError, setAgeError] = useState('');
   const [isUnderage, setIsUnderage] = useState(false);
@@ -34,16 +47,6 @@ export default function CookieConsentBanner() {
   const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-
-  // Ask age before showing consent. Store only that the threshold was passed,
-  // never the entered age or date of birth.
-  useEffect(() => {
-    if (window.localStorage.getItem(AGE_VERIFICATION_KEY) !== 'passed') {
-      setAgeRequired(true);
-    } else if (!hasDecided()) {
-      setIsOpen(true);
-    }
-  }, []);
 
   // Lock body scroll while the banner is up so the page behind it cannot move.
   useEffect(() => {
@@ -380,10 +383,11 @@ export function CookiePreferencesButton({ className }: { className?: string }) {
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
+    if (!isOpen) return;
     const stored = readConsent();
     setAnalytics(stored?.analytics ?? false);
     setMarketing(stored?.marketing ?? false);
-  }, []);
+  }, [isOpen]);
 
   const save = useCallback((next: { analytics: boolean; marketing: boolean }) => {
     setIsSaving(true);

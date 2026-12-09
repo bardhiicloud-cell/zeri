@@ -34,7 +34,7 @@ const CLAUSES: Clause[] = [
     body: [
       'Platforma shërben për: raportimin qytetar të problemeve publike; përcjelljen transparente të statusit dhe afateve të zgjidhjes; pjesëmarrjen në diskutime dhe konsultime; matjen e qëndrueshmërisë së shërbimeve komunale; dhe qasjen në informacione zyrtare të institucioneve.',
       'Platforma nuk zëvendëson kanalet zyrtare të emergjencës dhe nuk zëvendëson procedurat administrative të njëjtësisë, të regjistrimit apo të gjykatave.',
-      'Të dhënat e shfaqura janë me natyrë vetëraportuese dhe mund të jenë të paplotësuara ose të pavërteta. Ato nuk janë akt konvendë dhe nuk zëvendësojnë verifikimin zyrtar të institucioneve përkatëse.',
+      'Të dhënat e shfaqura janë me natyrë vetëraportuese dhe mund të jenë të paplotësuara ose të pavërteta. Ato nuk janë akt zyrtar dhe nuk zëvendësojnë verifikimin zyrtar të institucioneve përkatëse.',
     ],
     note: {
       tone: 'warn',
@@ -55,7 +55,7 @@ const CLAUSES: Clause[] = [
     n: '4',
     title: 'Përmbajtja juaj: raportet, diskutimet dhe median',
     body: [
-      'Ju mbani të drejtat mbi materialin që ngarkoni. Duke e dërguar në Platformë, ju akordoni një licencë joekskluzive, globale, të pashkueshme dhe falas për ta ruajtur, përpunuar, shfaqur, përshtatur dhe shpërndarë materialin vetëm që të ofrojë Shërbimet.',
+      'Ju mbani të drejtat mbi materialin që ngarkoni. Duke e dërguar në Platformë, ju akordoni një licencë joekskluzive, globale, të parevokueshme dhe falas për ta ruajtur, përpunuar, shfaqur, përshtatur dhe shpërndarë materialin vetëm për ofrimin e Shërbimeve.',
       'Raportet dhe diskutimet mund të shfaqen publikisht. Ju keni një opsion për të postuar në mënyrë anonime: në këtë rast autori nuk lidhet me emrin tuaj, por përgjegjësia juaj ligjore mbetet e njëjtë.',
       'Ndalohet publikimi i: akuza të pavërteta ose të qëllimshme të padrejëta; spam, reklama mashtruese ose phishing; kërcënime, ngacmime, përndjekje ose diskriminim; përmbajtje pornografike ose të dëmtimshme për fëmijë; të dhëna personale të një personi tjetër pa arsye të ligjshme; dhe çdo material që shkel të drejtat e autorit.',
       'Shmangni futjen në raporte të fjalëkalimeve, numra dokumentesh, të dhënash bankare ose të dhënash shëndetësore që nuk janë të nevojshme për kërkesën tuaj.',
@@ -67,7 +67,7 @@ const CLAUSES: Clause[] = [
     body: [
       'Platforma mund të fshehë, kufizojë ose heqë përmbajtje që shkel këto Kushte, me qëllim të mbrojtjes së qytetarëve dhe të institucioneve.',
       'Moderimi kryhet nga ekipi i dedikuar i moderimit, i mbështetur nga mjete të automatizuara që tregojnë ose nuk tregojnë statusin e tyre. Masa mund të shkojnë deri te: paralajmërim, heqje e përmbajtjes, kufizim i fushave të lejuara, ose pezullim i përkohshëm ose i përhershëm i llogarisë.',
-      'Çdo masë e ndërmarrë përshkruhet me shkak dhe mund të rishikohen. Vendimet e moderimit mund të apelohen brenda 30 ditësh nëpërjet kanalit të kontaktit. Masat nuk prekin të drejtat tuaja për t\'i drejtuar Agjencisë për Informim dhe Privatësi.',
+      'Çdo masë e ndërmarrë përshkruhet me arsye dhe mund të rishikohet. Vendimet e moderimit mund të apelohen brenda 30 ditësh nëpërmjet kanalit të kontaktit. Masat nuk prekin të drejtat tuaja për t\'iu drejtuar Agjencisë për Informim dhe Privatësi.',
       'Nëse përmbajtja shkel të drejtat tuaja të autorit ose privatësinë, mund të kërkoni heqjen e saj. Ne do ta shqyrtojmë kërkesën brenda 30 ditësh.',
     ],
   },
@@ -115,9 +115,9 @@ const CLAUSES: Clause[] = [
   },
   {
     n: '10',
-    title: 'Intelektualja, falënderimi dhe papërgjegjësia',
+    title: 'Pronësia intelektuale dhe licencat',
     body: [
-      'Logotipa, kodi dhe materialet e dizajnit të Platformës i përkasinë Platformën dhe janë të mbrojtura nga e drejta e autorit dhe e pronësisë intelektuale.',
+      'Logotipa, kodi dhe materialet e dizajnit të Platformës i përkasin Platformës dhe janë të mbrojtura nga e drejta e autorit dhe pronësia intelektuale.',
       'Përmbajtja që postoni mbetet jote. Ne nuk e përdorim për qëllime të tjera përveç atyre që janë të nevojshme për ofrimin e Shërbimeve, siç përshkruhet në këtë faqe dhe në Politikën e Privatësisë.',
       'YouTube, Google Maps dhe OpenStreetMap ofrojnë përmbajtje sipas licencave të tyre të veçanta, që zbatohen për përdorimin e tyre brenda Platformës.',
     ],

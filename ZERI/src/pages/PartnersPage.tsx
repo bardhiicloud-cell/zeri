@@ -73,6 +73,7 @@ export default function PartnersPage() {
   const ads = useStore((state) => state.ads);
   const incrementAdClick = useStore((state) => state.incrementAdClick);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedPkg, setSelectedPkg] = useState<'1_week' | '2_weeks' | '1_month'>('1_week');
   // Package prices are set by the owner in the Debate admin console.
   const [config, setConfig] = useState<PaymentConfig | null>(null);
   useEffect(() => {
@@ -84,7 +85,7 @@ export default function PartnersPage() {
   const email = realContactOrEmpty(systemSettings?.adContactEmail);
   const whatsapp = (realContactOrEmpty(systemSettings?.adWhatsApp) || phone).replace(/[^0-9]/g, '');
   const tel = phone.replace(/\s+/g, '');
-  const waText = encodeURIComponent(dt('Përshëndetje! Jam i interesuar për reklamim në platformën Qytetari.'));
+  const waText = encodeURIComponent('Përshëndetje! Jam i interesuar për reklamim në platformën Zëri i Qytetarëve.');
 
   // Partners are live campaigns the administrator explicitly marked as
   // partners (Admin → Reklamat → "Shfaqe si partner"), one card per
@@ -260,7 +261,7 @@ export default function PartnersPage() {
                 <p className="au-sub mt-2 flex-1 text-[13px]">{dt(pkg.desc)}</p>
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(true)}
+                  onClick={() => { setSelectedPkg(pkg.id); setIsModalOpen(true); }}
                   className={index === 1 ? 'au-btn au-btn-primary mt-4' : 'au-btn au-btn-dark mt-4'}
                 >
                   <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -399,7 +400,7 @@ export default function PartnersPage() {
         </section>
       </div>
 
-      <AdRequestModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      <AdRequestModal isOpen={isModalOpen} initialPackage={selectedPkg} onClose={() => setIsModalOpen(false)} />
     </div>
   );
 }

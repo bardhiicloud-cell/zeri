@@ -32,7 +32,7 @@ export default function MyModerationPage() {
       <main className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{dt('Moderimi i llogarisë sime')}</h1>
         <p className="mt-3 text-slate-600 dark:text-slate-300">{dt('Kyçuni për të parë vendimet e moderimit për llogarinë tuaj.')}</p>
-        <Link to="/login" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 text-sm font-bold text-white">{dt('Kyçu')}</Link>
+        <Link to="/login" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100">{dt('Kyçu')}</Link>
       </main>
     );
   }
@@ -44,7 +44,7 @@ export default function MyModerationPage() {
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{dt('Vendimet e moderatorëve të debatit për përmbajtjen ose llogarinë tuaj, arsyeja e secilit dhe mundësia për apelim.')}</p>
       </header>
 
-      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-800">{error} <button type="button" className="underline" onClick={() => void load()}>{dt('Provo përsëri')}</button></p>}
+      {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{error} <button type="button" className="underline" onClick={() => void load()}>{dt('Provo përsëri')}</button></p>}
       {!data && !error && <div className="flex justify-center p-10 text-slate-400"><Loader2 className="h-6 w-6 animate-spin" aria-hidden="true" /></div>}
 
       {data && (
@@ -100,16 +100,16 @@ function CaseCard({ item, onAppealed }: { item: MyModerationCase; onAppealed: ()
           {item.appeal.outcome === 'upheld' ? dt('Apelimi u shqyrtua: vendimi mbetet.') : item.appeal.outcome === 'overturned' ? dt('Apelimi u pranua: vendimi u rrëzua.') : dt('Apelimi juaj po shqyrtohet.')}
         </p>
       )}
-      {item.canAppeal && !open && <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200">{dt('Apelo këtë vendim')}</button>}
+      {item.canAppeal && !open && <button type="button" onClick={() => setOpen(true)} className="mt-3 inline-flex min-h-10 items-center rounded-xl border border-slate-300 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10">{dt('Apelo këtë vendim')}</button>}
       {open && (
         <form onSubmit={submit} className="mt-3 space-y-2">
           <label className="block text-sm font-bold text-slate-700 dark:text-slate-200">{dt('Pse mendoni se vendimi është i gabuar? (10-1000 shenja)')}
-            <textarea required minLength={10} maxLength={1000} rows={4} value={text} onChange={e => setText(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-base sm:text-sm dark:border-white/15 dark:bg-slate-950" />
+            <textarea required minLength={10} maxLength={1000} rows={4} value={text} onChange={e => setText(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-base sm:text-sm dark:border-white/15 dark:bg-slate-950 dark:text-white" />
           </label>
-          {error && <p role="alert" className="text-sm font-semibold text-rose-700">{error}</p>}
+          {error && <p role="alert" className="text-sm font-semibold text-rose-700 dark:text-rose-400">{error}</p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={busy} className="inline-flex min-h-10 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? dt('Duke dërguar…') : dt('Dërgo apelimin')}</button>
-            <button type="button" onClick={() => setOpen(false)} className="min-h-10 rounded-xl px-4 text-sm font-bold text-slate-600">{dt('Anulo')}</button>
+            <button type="submit" disabled={busy} className="inline-flex min-h-10 items-center rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50 dark:bg-white dark:text-slate-900">{busy ? dt('Duke dërguar…') : dt('Dërgo apelimin')}</button>
+            <button type="button" onClick={() => setOpen(false)} className="min-h-10 rounded-xl px-4 text-sm font-bold text-slate-600 dark:text-slate-300">{dt('Anulo')}</button>
           </div>
         </form>
       )}

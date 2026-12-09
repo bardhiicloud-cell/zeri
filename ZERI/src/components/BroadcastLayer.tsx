@@ -5,6 +5,8 @@ import { AlertTriangle, ArrowRight, Megaphone, X } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { dt } from '@/src/lib/dt';
 import { cn } from '../lib/utils';
+import { isAgeVerified } from '../lib/ageGate';
+import { hasDecided } from '../lib/consent';
 import { pickFor, type NotificationPlacement } from '../lib/notificationPlacements';
 
 interface Broadcast {
@@ -87,7 +89,7 @@ export function BroadcastPopup() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id]);
 
-  if (!current) return null;
+  if (!current || !isAgeVerified() || !hasDecided()) return null;
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/55 p-4" onClick={close}>
       <div role="dialog" aria-modal="true" aria-labelledby="broadcast-title" onClick={e => e.stopPropagation()} className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900">

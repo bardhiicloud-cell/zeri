@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Camera } from 'lucide-react';
 import { PHOTO_CREDITS } from '../../lib/heritage/photoCredits';
 
@@ -19,6 +19,9 @@ export function Photo({
   sizes?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [name, ext]);
   const found = noCredit ? undefined : PHOTO_CREDITS[name];
   const shownCredit = credit ?? (found ? `${found.author} · ${found.license}` : undefined);
   if (failed && bare) return null;

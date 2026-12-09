@@ -717,7 +717,18 @@ export default function DonationsPage() {
                   <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                     {dt(`Foto ose video (video deri në 600 KB; fotoja ngjishet automatikisht) *`)}
                   </label>
-                  <div className="flex items-center justify-center w-full overflow-hidden">
+                  <div
+                    className="flex items-center justify-center w-full overflow-hidden"
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const droppedFile = e.dataTransfer.files?.[0];
+                      if (!droppedFile || isScanningMedia) return;
+                      const syntheticEvent = { target: { files: [droppedFile] } } as unknown as React.ChangeEvent<HTMLInputElement>;
+                      void handleMediaChange(syntheticEvent);
+                    }}
+                  >
                     <label
                       className={`flex flex-col items-center justify-center w-full h-36 border-2 border-dashed rounded-2xl cursor-pointer transition-colors ${
                         isScanningMedia

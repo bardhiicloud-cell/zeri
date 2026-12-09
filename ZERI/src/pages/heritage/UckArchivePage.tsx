@@ -140,7 +140,7 @@ export default function UckArchivePage() {
               {sectionHeroPhoto.caption[lang]} · © {photoCreditText(sectionHeroPhoto.photo)}
             </p>
           )}
-          <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-10 sm:p-10 lg:p-12">
+          <div className="relative flex flex-col gap-5 p-5 pb-9 sm:flex-row sm:items-center sm:gap-10 sm:p-10 sm:pb-12 lg:p-12">
             {!section && (
               <img src="/heritage/emblema-uck.webp" alt={lang === 'sq' ? 'Emblema e UÇK-së' : 'KLA emblem'} width={150} height={170}
                 className="h-24 w-auto max-w-none shrink-0 self-start object-contain drop-shadow-[0_14px_30px_rgba(0,0,0,.6)] sm:h-44" />
@@ -170,7 +170,7 @@ export default function UckArchivePage() {
           <div className="space-y-8 sm:space-y-10">
             <nav
               aria-label={lang === 'sq' ? 'Në këtë faqe' : 'On this page'}
-              className="sticky top-16 z-30 -mx-4 border-y px-4 py-2.5 backdrop-blur-md hx-rule sm:mx-0 sm:rounded-2xl sm:border sm:px-3"
+              className="sticky top-0 md:top-14 z-30 -mx-4 border-y px-4 py-2.5 backdrop-blur-md hx-rule sm:mx-0 sm:rounded-2xl sm:border sm:px-3"
               style={{ background: 'color-mix(in srgb, var(--hx-card) 88%, transparent)' }}
             >
               <div className="hx-crumbs flex items-center gap-1.5 overflow-x-auto">

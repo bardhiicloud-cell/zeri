@@ -1,9 +1,11 @@
 import { dt } from '@/src/lib/dt';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { signOut } from 'firebase/auth';
 import {
   PanelLeftClose, PanelLeftOpen, ShieldAlert, LogOut, FileText,
 } from 'lucide-react';
+import { auth } from '../../lib/firebase';
 import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
 import { ALL_SIDEBAR_LINKS, LEGAL_NAV, TOP_NAV_HREFS, isNavActive, type NavLink } from '../../lib/navigation';
@@ -279,7 +281,12 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
         {currentUser && currentUser.role !== 'guest' && (
           <button
             type="button"
-            onClick={() => {
+            onClick={async () => {
+              try {
+                await signOut(auth);
+              } catch {
+                // Local logout still runs even if Firebase sign-out fails offline.
+              }
               logout();
               onNavigate?.();
             }}

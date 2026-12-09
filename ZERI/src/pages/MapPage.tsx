@@ -94,7 +94,7 @@ export default function MapPage() {
   const [selectedTopic, setSelectedTopic] = useState('');
   const [mapZoom, setMapZoom] = useState(() => {
     const initialScope = resolveScope(requestedMunicipality, userMunicipality);
-    return initialScope ? 13 : 13;
+    return initialScope ? 13 : KOSOVO_OVERVIEW_ZOOM;
   });
   const [activeFilter, setActiveFilter] = useState('map_all');
   const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export default function MapPage() {
    */
   const [mapCenter, setMapCenter] = useState<[number, number]>(() => {
     const initialScope = resolveScope(requestedMunicipality, userMunicipality);
-    return (initialScope && MUNICIPALITY_COORDINATES[initialScope]) || defaultPosition;
+    return (initialScope && MUNICIPALITY_COORDINATES[initialScope]) || KOSOVO_OVERVIEW_CENTER;
   });
 
   React.useEffect(() => {
@@ -173,8 +173,8 @@ export default function MapPage() {
   }, [selectedNeighborhood, selectedMunicipality]);
 
   const handleResetMap = () => {
-    setMapCenter(defaultPosition);
-    setMapZoom(13);
+    setMapCenter(KOSOVO_OVERVIEW_CENTER);
+    setMapZoom(KOSOVO_OVERVIEW_ZOOM);
     setSelectedMunicipality('');
     setSelectedNeighborhood('');
     setSelectedTopic('');
@@ -257,18 +257,11 @@ export default function MapPage() {
   );
 
   const handleMunicipalityChange = (municipality: string) => {
-    setIsSearching(true);
     setSelectedMunicipality(municipality);
     setUserMunicipality(municipality || ALL_SCOPE);
-    
-    // Simulate searching effect
-    setTimeout(() => {
-      setIsSearching(false);
-      // If we're on mobile, close the HUD after selection to show the map
-      if (window.innerWidth < 1024) {
-        setIsHudOpen(false);
-      }
-    }, 1000);
+    if (window.innerWidth < 1024) {
+      setIsHudOpen(false);
+    }
   };
 
   const getUrgencyTranslation = (filter: string) => {
@@ -329,7 +322,7 @@ export default function MapPage() {
       {/* Mobile Floating Search Bar - Improved styling and functionality */}
       {!isFullscreen && (
         <div data-tour="map-search" className="lg:hidden absolute top-4 left-4 right-4 z-[2000] pointer-events-none">
-          <div className="bg-white/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 flex items-center p-1.5 pointer-events-auto text-[var(--color-text)] dark:text-[var(--color-surface)]">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 flex items-center p-1.5 pointer-events-auto text-slate-900 dark:text-white">
             <div className="w-10 h-10 flex items-center justify-center text-slate-400 shrink-0">
               <Search className="w-5 h-5" />
             </div>
@@ -337,7 +330,7 @@ export default function MapPage() {
               <select aria-label={dt('Komuna')}
                 value={selectedMunicipality}
                 onChange={(e) => handleMunicipalityChange(e.target.value)}
-                className="absolute inset-0 w-full h-full bg-transparent font-bold text-[var(--color-text)] dark:text-[var(--color-surface)] text-sm outline-none tracking-wide cursor-pointer appearance-none px-2 z-10"
+                className="absolute inset-0 w-full h-full bg-transparent font-bold text-slate-900 dark:text-white text-sm outline-none tracking-wide cursor-pointer appearance-none px-2 z-10"
               >
                 <option value="">{t('map_all_kosovo')} ({KOSOVO_MUNICIPALITIES.length})</option>
                 {KOSOVO_MUNICIPALITIES.map(m => (
@@ -381,7 +374,7 @@ export default function MapPage() {
             "absolute z-[1001] transition-all duration-500 pointer-events-auto flex items-center justify-center shadow-xl backdrop-blur-md",
             isHudOpen 
               ? "top-4 -right-14 bg-white/10 text-white p-3 rounded-2xl border border-white/20 hover:bg-white/20"
-              : "top-4 left-[340px] bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] text-[var(--color-text)] dark:text-[var(--color-surface)] p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-none hover:scale-110"
+              : "top-4 left-[340px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-none hover:scale-110"
           )}
         >
           {isHudOpen ? <X className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
@@ -653,7 +646,7 @@ export default function MapPage() {
       )}>
         <button 
           onClick={handleMyLocation}
-          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none flex items-center justify-center text-[var(--color-text)] dark:text-[var(--color-surface)] pointer-events-auto hover:bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:hover:bg-slate-800 active:scale-95 transition-all"
+          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
           title={t('map_my_location')}
         >
           <LocateFixed className="w-7 h-7 md:w-6 md:h-6" />
@@ -662,7 +655,7 @@ export default function MapPage() {
           onClick={() => setIsHeatmapView(!isHeatmapView)}
           className={cn(
             "w-14 h-14 md:w-12 md:h-12 border rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center pointer-events-auto active:scale-95 transition-all mt-3",
-            isHeatmapView ? "bg-rose-600 border-rose-600 text-white shadow-rose-600/30" : "bg-white/95 backdrop-blur-md border-slate-200/60 dark:border-white/10 text-[var(--color-text)] dark:text-[var(--color-surface)] hover:bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:hover:bg-slate-800"
+            isHeatmapView ? "bg-rose-600 border-rose-600 text-white shadow-rose-600/30" : "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200/60 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
           )}
           title={t('map_heatmap')}
         >
@@ -670,7 +663,7 @@ export default function MapPage() {
         </button>
         <button 
           onClick={handleResetMap}
-          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center text-[var(--color-text)] dark:text-[var(--color-surface)] pointer-events-auto hover:bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:hover:bg-slate-800 active:scale-95 transition-all mt-3"
+          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all mt-3"
           title={t('map_reset')}
         >
           <RotateCcw className="w-7 h-7 md:w-6 md:h-6" />
@@ -772,12 +765,14 @@ export default function MapPage() {
                   </span>
                   <span className={cn(
                     "px-2 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wider",
-                    activePreviewReport.status === 'Resolved' ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-blue-100 text-blue-800 border border-blue-200'
+                    activePreviewReport.status === 'Resolved' || activePreviewReport.status === 'Closed'
+                      ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-500/30'
+                      : 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-500/30'
                   )}>
-                    {activePreviewReport.status === 'Resolved' ? t('dash_resolved') : "Në Proces"}
+                    {activePreviewReport.status === 'Resolved' || activePreviewReport.status === 'Closed' ? t('dash_resolved') : dt('Në Proces')}
                   </span>
                 </div>
-                <h3 className="font-bold text-[var(--color-text)] dark:text-[var(--color-surface)] leading-tight mb-2 text-base line-clamp-2">{activePreviewReport.title}</h3>
+                <h3 className="font-bold text-slate-900 dark:text-white leading-tight mb-2 text-base line-clamp-2">{activePreviewReport.title}</h3>
                 {getReportTopic(activePreviewReport) && (
                   <p className="mb-2 inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:bg-indigo-400/10 dark:text-indigo-200">
                     {getReportTopic(activePreviewReport)?.icon} {getReportTopic(activePreviewReport) && getReportTopicValueLabel(getReportTopic(activePreviewReport)!.id)}
@@ -785,7 +780,7 @@ export default function MapPage() {
                 )}
                 <div className="flex flex-col gap-1.5 mb-4">
                   <p className="text-xs font-medium text-[var(--color-text-muted)] flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" /> {formatDistanceToNow(new Date(activePreviewReport.createdAt), { addSuffix: true, locale: sq })}{dt(`nga`)} <span className="text-[var(--color-text)] dark:text-[var(--color-surface)] font-semibold">{activePreviewReport.authorName}</span>
+                    <Clock className="w-3.5 h-3.5 text-slate-400" /> {formatDistanceToNow(new Date(activePreviewReport.createdAt), { addSuffix: true, locale: sq })} {dt(`nga`)} <span className="text-slate-900 dark:text-white font-semibold">{activePreviewReport.authorName}</span>
                   </p>
                   <p className="text-xs font-medium text-[var(--color-text-muted)] tracking-wide flex items-center gap-1.5 truncate">
                     <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" /> <span className="truncate">{activePreviewReport.location?.address || 'Nuk ka adresë'}</span>

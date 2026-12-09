@@ -157,9 +157,11 @@ export function SensitiveGate({ kind, lang, children, onLeave, id }: {
   kind: 'graphic' | 'sexual-violence'; lang: HeritageLang; children: React.ReactNode; onLeave?: () => void; id: string;
 }) {
   const key = `hx-gate-${id}`;
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => {
+    try { return typeof sessionStorage !== 'undefined' && sessionStorage.getItem(key) === '1'; } catch { return false; }
+  });
   useEffect(() => {
-    try { if (sessionStorage.getItem(key) === '1') setOpen(true); } catch { /* storage may be blocked */ }
+    try { setOpen(sessionStorage.getItem(key) === '1'); } catch { setOpen(false); }
   }, [key]);
   if (open) return <>{children}</>;
   return (
@@ -169,7 +171,7 @@ export function SensitiveGate({ kind, lang, children, onLeave, id }: {
       </h2>
       <p className="hx-ink-2 mt-2 max-w-prose text-sm leading-relaxed">{kind === 'sexual-violence' ? ui('warnSV', lang) : ui('warnBody', lang)}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-black text-white" style={{ background: 'var(--hx-blue)', color: '#fff' }}
+        <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-black" style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}
           onClick={() => { try { sessionStorage.setItem(key, '1'); } catch { /* ignore */ } setOpen(true); }}>
           {ui('warnShow', lang)}<ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

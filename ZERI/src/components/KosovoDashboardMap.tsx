@@ -20,6 +20,7 @@ import {
   MAP_ZOOM_SNAP,
 } from '../lib/mapTiles';
 import { configureDefaultLeafletIcons } from './map/mapMarkerIcons';
+import { useThemePreference } from '../lib/themePreference';
 
 import { dt } from '@/src/lib/dt';
 configureDefaultLeafletIcons();
@@ -209,14 +210,19 @@ export function KosovoDashboardMap({
   onMunicipalityChange
 }: KosovoDashboardMapProps) {
   const navigate = useNavigate();
+  const { isDark } = useThemePreference();
 
-  // Filters state matching screenshot
+  // Filters state
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [selectedUrgency, setSelectedUrgency] = useState<string>('all');
   const [currentZoom, setCurrentZoom] = useState<number>(KOSOVO_OVERVIEW_ZOOM);
-  const [tileMode, setTileMode] = useState<'dark' | 'light' | 'satellite'>('dark');
+  const [tileMode, setTileMode] = useState<'dark' | 'light' | 'satellite'>(() => (isDark ? 'dark' : 'light'));
   const siteCategories = useStore(state => state.categories);
+
+  useEffect(() => {
+    setTileMode((prev) => (prev === 'satellite' ? prev : isDark ? 'dark' : 'light'));
+  }, [isDark]);
 
   const handleGoToMap = () => {
     if (onNavigateToMap) {
@@ -231,7 +237,7 @@ export function KosovoDashboardMap({
     setSelectedStatus('all');
     setSelectedUrgency('all');
     setCurrentZoom(KOSOVO_OVERVIEW_ZOOM);
-    setTileMode('dark');
+    setTileMode(isDark ? 'dark' : 'light');
     // Clearing the filter must clear the *global* scope too. Previously this
     // reset only the chip row, so the page showed "all municipalities" while
     // the sidebar and the rest of the site stayed on the previous one.
@@ -429,14 +435,14 @@ export function KosovoDashboardMap({
               </div>
             </div>
 
-            {/* Filtro Button (solid blue with filter icon) */}
+            {/* Open full interactive map with active filters */}
             <button 
               type="button"
-              onClick={() => {}}
+              onClick={handleGoToMap}
               className="w-full py-2 bg-[#2563eb] hover:bg-[#1d4ed8] text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-2xs cursor-pointer mt-2"
             >
-              <Filter className="w-3.5 h-3.5" />
-              <span>Filtro</span>
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{dt('Harta e Raporteve')}</span>
             </button>
           </div>
 
@@ -497,19 +503,6 @@ export function KosovoDashboardMap({
             <button type="button" onClick={() => setTileMode('satellite')} className={cn('w-7 h-7 rounded-md flex items-center justify-center', tileMode === 'satellite' ? 'bg-emerald-500 text-white' : 'text-white/70 hover:text-white')} title="Satelit">
               <Satellite className="w-3.5 h-3.5" />
             </button>
-          </div>
-
-          {/* Bottom-Left Scale Bar */}
-          <div className="absolute bottom-3 left-3 z-[1000] text-xs font-mono text-slate-600 dark:text-slate-400 font-semibold flex flex-col gap-0.5 pointer-events-none bg-white/80 dark:bg-slate-900/80 px-1.5 py-0.5 rounded border border-slate-200/60 dark:border-white/10 backdrop-blur-xs">
-            <div className="flex justify-between w-20 px-0.5">
-              <span>0</span>
-              <span>25</span>
-              <span>50 km</span>
-            </div>
-            <div className="w-20 h-1 bg-slate-300 dark:bg-slate-600 rounded-xs flex border border-slate-400/50">
-              <div className="w-1/2 bg-slate-800 dark:bg-slate-200" />
-              <div className="w-1/2 bg-white dark:bg-slate-800" />
-            </div>
           </div>
 
           {/* OSM attribution is mandatory; kept compact so the card layout is preserved. */}

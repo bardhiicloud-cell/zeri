@@ -850,7 +850,7 @@ export default function AdminAds() {
                   value={formData.title}
                   onChange={e => setFormData({ ...formData, title: e.target.value })}
                   placeholder={dt(`psh. Auto Servis Prishtina - Ofertë Speciale`)}
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 focus:bg-white text-slate-900 dark:text-white transition font-medium"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white transition font-medium"
                 />
               </div>
 
@@ -863,7 +863,7 @@ export default function AdminAds() {
                   value={formData.targetUrl}
                   onChange={e => setFormData({ ...formData, targetUrl: e.target.value })}
                   placeholder={dt(`https://biznesi-juaj.com ose linku i rrjeteve sociale`)}
-                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 focus:bg-white text-slate-900 dark:text-white transition font-medium"
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 focus:bg-white dark:focus:bg-slate-900 text-slate-900 dark:text-white transition font-medium"
                 />
               </div>
             </div>

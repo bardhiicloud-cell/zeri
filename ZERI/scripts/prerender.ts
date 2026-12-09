@@ -77,19 +77,19 @@ function renderRoute(template: string, route: PublicRouteSeo): string {
     'og:description',
   );
 
-  const summary = `<div id="root">
-      <header style="max-width:720px;margin:0 auto;padding:16px 16px 0;font-family:system-ui,sans-serif">
-        <p style="margin:0;font-weight:700"><a href="/" style="color:inherit;text-decoration:none">${escapeHtml(SITE_BRAND)}</a></p>
-      </header>
-      <main style="max-width:720px;margin:0 auto;padding:8px 16px 24px;font-family:system-ui,sans-serif;line-height:1.55;min-height:60vh">
-        <h1>${escapeHtml(route.h1)}</h1>
-        <p>${escapeHtml(route.intro)}</p>
-        <nav aria-label="Navigimi"><ul>
-          <li><a href="/">Ballina — ${escapeHtml(SITE_BRAND)}</a></li>
-        </ul></nav>
-      </main>
-    </div>`;
-  return replaceOnce(html, /<div id="root">[\s\S]*?<\/main>\s*<\/div>/, summary, '#root fallback');
+  const summary = `<div data-seo-fallback>
+        <header style="max-width:720px;margin:0 auto;padding:16px 16px 0;font-family:system-ui,sans-serif">
+          <p style="margin:0;font-weight:700"><a href="/" style="color:inherit;text-decoration:none">${escapeHtml(SITE_BRAND)}</a></p>
+        </header>
+        <main style="max-width:720px;margin:0 auto;padding:8px 16px 24px;font-family:system-ui,sans-serif;line-height:1.55;min-height:60vh">
+          <h1>${escapeHtml(route.h1)}</h1>
+          <p>${escapeHtml(route.intro)}</p>
+          <nav aria-label="Navigimi"><ul>
+            <li><a href="/">Ballina — ${escapeHtml(SITE_BRAND)}</a></li>
+          </ul></nav>
+        </main>
+      </div>`;
+  return replaceOnce(html, /<div data-seo-fallback>[\s\S]*?<\/main>\s*<\/div>/, summary, '#root seo fallback');
 }
 
 const template = readFileSync(path.join(distDir, 'index.html'), 'utf8');

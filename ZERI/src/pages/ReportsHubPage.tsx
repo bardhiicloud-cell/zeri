@@ -111,7 +111,7 @@ function CopyId({ id }: { id: string }) {
 
 function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () => void }) {
   const plain = plainStatus(report.status);
-  const response = report.officialResponses[0];
+  const response = report.officialResponses[report.officialResponses.length - 1];
   const photos = report.evidence.published ? report.evidence.items.filter(m => m.type === 'image').slice(0, 4) : [];
   const rejected = report.status === 'Rejected';
   return (
@@ -159,7 +159,7 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
       )}
 
       {photos.length > 0 && (
-        <div className="mx-5 mt-4 grid grid-cols-4 gap-2">
+        <div className="mx-5 mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
           {photos.map(p => <a key={p.url} href={p.url} target="_blank" rel="noreferrer"><img src={p.url} alt="" loading="lazy" className="aspect-square w-full rounded-xl object-cover" /></a>)}
         </div>
       )}
@@ -187,7 +187,7 @@ function SectorCard({ status, onClose }: { status: SectorStatus; onClose: () => 
         </div>
         <button type="button" onClick={onClose} aria-label={dt('Mbyll')} className="rounded-xl p-2 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"><X className="h-5 w-5" aria-hidden="true" /></button>
       </div>
-      <p className={cn('mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-black', status.rejected ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800')}>{dt(status.stage)}</p>
+      <p className={cn('mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-black', status.rejected ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300')}>{dt(status.stage)}</p>
       <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">{dt('Dërguar')}: {formatDate(status.createdAt, true)}{status.updatedAt ? ` · ${dt('Përditësuar')}: ${formatDate(status.updatedAt, true)}` : ''}</p>
     </section>
   );

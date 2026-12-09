@@ -116,6 +116,7 @@ export default function DetailedRegistryPage() {
   useEffect(() => {
     const next = new URLSearchParams();
     if (searchQuery.trim()) next.set('q', searchQuery.trim());
+    if (selectedMunicipality) next.set('municipality', selectedMunicipality);
     if (selectedTopic) next.set('topic', selectedTopic);
     if (statusFilter !== 'all') next.set('st', statusFilter);
     if (sort !== 'recent') next.set('sort', sort);
@@ -127,7 +128,7 @@ export default function DetailedRegistryPage() {
     if (selectedReportId) next.set('report', selectedReportId);
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, selectedTopic, statusFilter, sort, view, perPage, currentPage, dateFrom, dateTo, selectedReportId]);
+  }, [searchQuery, selectedMunicipality, selectedTopic, statusFilter, sort, view, perPage, currentPage, dateFrom, dateTo, selectedReportId]);
 
   // Reports in review or rejected are not public record.
   const visibleReports = useMemo(() => reports.filter(report => report.status !== 'Pending Review' && report.status !== 'Rejected' && report.status !== 'Draft'), [reports]);
@@ -152,8 +153,16 @@ export default function DetailedRegistryPage() {
     }
     if (selectedTopic) result = result.filter(report => getReportTopic(report)?.id === selectedTopic);
     if (selectedMunicipality) result = result.filter(report => report.location?.municipality && scopeKey(report.location.municipality) === scopeKey(selectedMunicipality));
-    if (dateFrom) { const from = new Date(dateFrom); result = result.filter(report => new Date(report.createdAt) >= from); }
-    if (dateTo) { const to = new Date(dateTo); to.setHours(23, 59, 59, 999); result = result.filter(report => new Date(report.createdAt) <= to); }
+    if (dateFrom) {
+      const [y, m, d] = dateFrom.split('-').map(Number);
+      const from = y && m && d ? new Date(y, m - 1, d, 0, 0, 0, 0) : new Date(dateFrom);
+      result = result.filter(report => new Date(report.createdAt) >= from);
+    }
+    if (dateTo) {
+      const [y, m, d] = dateTo.split('-').map(Number);
+      const to = y && m && d ? new Date(y, m - 1, d, 23, 59, 59, 999) : new Date(dateTo);
+      result = result.filter(report => new Date(report.createdAt) <= to);
+    }
     return result;
   }, [visibleReports, searchQuery, selectedTopic, selectedMunicipality, dateFrom, dateTo]);
 
@@ -413,7 +422,7 @@ export default function DetailedRegistryPage() {
         ) : reportsStatus === 'error' ? (
           <StatePanel icon={<WifiOff className="h-7 w-7" aria-hidden="true" />} title={dt('Raportimet nuk mund të ngarkohen')} description={reportsError || dt('Kontrolloni lidhjen ose lejet e qasjes dhe provoni përsëri.')} actionLabel={dt('Provo përsëri')} onAction={() => window.location.reload()} tone="error"
             secondaryAction={<Link to="/" className="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-bold text-blue-700 hover:underline">{dt('Kthehu në ballinë')}</Link>} />
-        ) : reports.length === 0 ? (
+        ) : visibleReports.length === 0 ? (
           <StatePanel icon={<FilePlus2 className="h-7 w-7" aria-hidden="true" />} title={dt('Nuk ka ende raportime publike')} description={dt('Raportimet e miratuara do të shfaqen këtu sapo të publikohen.')} actionLabel={dt('Raporto një problem')} onAction={() => navigate('/raporto')} tone="info" />
         ) : filteredReports.length === 0 ? (
           <StatePanel icon={<Filter className="h-7 w-7" aria-hidden="true" />} title={dt('Nuk u gjetën raportime për filtrat e zgjedhur')} description={dt('Ndryshoni kërkimin ose pastroni komunën, datën dhe statusin për të parë më shumë rezultate.')} actionLabel={dt('Pastro të gjithë filtrat')} onAction={resetFilters} />

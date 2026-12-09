@@ -59,7 +59,7 @@ export default function KosovaHubPage() {
               : <Photo name="bjeshket" alt="" bare noCredit className="!absolute inset-0 !bg-transparent opacity-40" />}
           </div>
           <div className="relative grid items-center gap-8 p-6 sm:p-10 lg:grid-cols-[1.35fr_1fr] lg:p-14">
-            <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-5 pr-16 sm:pr-20 lg:pr-0">
               <p className="hx-eyebrow hx-rise" style={{ ['--i' as string]: 0, color: '#e8c36e' }}>{t('kicker')}</p>
               <div className="hx-rise" style={{ ['--i' as string]: 1 }}>
                 <h1 id="hx-h1" className="hx-serif text-[clamp(3rem,9vw,6.2rem)] font-black leading-[0.9] tracking-tight text-white">{t('heroTitle')}</h1>
@@ -96,7 +96,7 @@ export default function KosovaHubPage() {
           <h2 id="hx-glance" className="hx-eyebrow mb-4">{t('facts')}</h2>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border hx-rule bg-[var(--hx-rule)] sm:grid-cols-3 lg:grid-cols-5">
             {facts.map((f) => (
-              <div key={f.k + f.v} className="bg-[var(--hx-card)] p-4 sm:p-5">
+              <div key={f.k + f.v} className="bg-[var(--hx-card)] p-4 sm:p-5 last:col-span-2 sm:last:col-span-2 lg:last:col-span-1">
                 <dt className="hx-year text-2xl sm:text-3xl">{f.k}</dt>
                 <dd className="mt-1 text-sm font-bold" style={{ color: 'var(--hx-ink)' }}>{f.v}</dd>
                 <dd className="hx-ink-3 text-xs">{f.l}</dd>

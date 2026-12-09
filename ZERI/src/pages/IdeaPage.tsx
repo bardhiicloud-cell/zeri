@@ -117,7 +117,7 @@ export default function IdeaPage() {
         icon={Lightbulb}
         title={dt('Idetë që e bëjnë Kosovën më të dëgjueshme.')}
         subtitle={dt('Laboratori i Ideve është hapësira ku qytetarët propozojnë funksione, shërbime dhe mënyra të reja për ta bërë Zërin Qytetarëve më të dobishëm për çdo komunë.')}
-        actions={<a href="#idea-title" className="au-btn au-btn-light">{dt('Propozo një ide')} <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>}
+        actions={<a href="#idea-form" className="au-btn au-btn-light">{dt('Propozo një ide')} <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>}
       />
 
       <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label={dt('Si funksionon')}>
@@ -140,7 +140,7 @@ export default function IdeaPage() {
           <AuraNote>{dt('Idetë shqyrtohen nga ekipi i platformës dhe mund të përdoren për planifikimin e moduleve të reja të Zërit Qytetarëve.')}</AuraNote>
         </aside>
 
-        <form onSubmit={handleSubmit} aria-busy={isSubmitting} className="au-tile space-y-4 p-4 sm:p-6">
+        <form id="idea-form" onSubmit={handleSubmit} aria-busy={isSubmitting} className="au-tile scroll-mt-24 space-y-4 p-4 sm:p-6">
           {/* Hidden Anti-Spam Honeypot */}
           <div className="sr-only" aria-hidden="true">
             <label htmlFor="idea-website">Website</label>
@@ -177,9 +177,9 @@ export default function IdeaPage() {
 
           <div><label htmlFor="idea-title" className="au-label">{dt('Titulli i idesë')}</label><input id="idea-title" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder={dt('P.sh. Njoftime automatike për ndryshimin e statusit')} className="au-input" /></div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <div><label htmlFor="idea-category" className="au-label">{dt('Fusha e idesë')}</label><select id="idea-category" value={category} onChange={e => setCategory(e.target.value)} className="au-input">{ideaCategories.map(item => <option key={item}>{item}</option>)}</select></div>
-            <div><label htmlFor="idea-audience" className="au-label">{dt('Kush përfiton?')}</label><select id="idea-audience" value={audience} onChange={e => setAudience(e.target.value)} className="au-input"><option>{dt('Të gjithë qytetarët')}</option><option>{dt('Të rinjtë')}</option><option>Familjet</option><option>{dt('Bizneset lokale')}</option><option>{dt('Personat me aftësi të kufizuara')}</option></select></div>
-            <div><label htmlFor="idea-scope" className="au-label">Ku zbatohet?</label><select id="idea-scope" value={scope} onChange={e => setScope(e.target.value)} className="au-input"><option>{dt('Të gjitha komunat')}</option><option>{dt('Komuna ime')}</option><option>{dt('Një lagje ose fshat')}</option><option>Nivel qendror</option></select></div>
+            <div><label htmlFor="idea-category" className="au-label">{dt('Fusha e idesë')}</label><select id="idea-category" value={category} onChange={e => setCategory(e.target.value)} className="au-input">{ideaCategories.map(item => <option key={item} value={item}>{item}</option>)}</select></div>
+            <div><label htmlFor="idea-audience" className="au-label">{dt('Kush përfiton?')}</label><select id="idea-audience" value={audience} onChange={e => setAudience(e.target.value)} className="au-input"><option value="Të gjithë qytetarët">{dt('Të gjithë qytetarët')}</option><option value="Të rinjtë">{dt('Të rinjtë')}</option><option value="Familjet">Familjet</option><option value="Bizneset lokale">{dt('Bizneset lokale')}</option><option value="Personat me aftësi të kufizuara">{dt('Personat me aftësi të kufizuara')}</option></select></div>
+            <div><label htmlFor="idea-scope" className="au-label">Ku zbatohet?</label><select id="idea-scope" value={scope} onChange={e => setScope(e.target.value)} className="au-input"><option value="Të gjitha komunat">{dt('Të gjitha komunat')}</option><option value="Komuna ime">{dt('Komuna ime')}</option><option value="Një lagje ose fshat">{dt('Një lagje ose fshat')}</option><option value="Nivel qendror">Nivel qendror</option></select></div>
           </div>
           <div><label htmlFor="idea-problem" className="au-label">{dt('Problemi që duhet zgjidhur')}</label><textarea id="idea-problem" value={problem} onChange={e => setProblem(e.target.value)} rows={3} maxLength={1200} placeholder={dt('Përshkruani situatën dhe qytetarët që preken...')} className="au-input" /></div>
           <div><label htmlFor="idea-solution" className="au-label">{dt('Zgjidhja që propozoni')}</label><textarea id="idea-solution" value={solution} onChange={e => setSolution(e.target.value)} rows={3} maxLength={1600} placeholder={dt('Shpjegoni si do të funksiononte ideja në praktikë...')} className="au-input" /></div>

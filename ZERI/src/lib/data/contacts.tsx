@@ -73,7 +73,7 @@ export const UTILITY_CONTACTS = [
   { name: 'KRM Pastrimi', department: 'Mjedisi', phone: '038 543 210', email: 'info@pastrimi.org', description: 'Grumbullimi i mbeturinave në rajonin e Prishtinës.', icon: Sprout },
   { name: 'Termokos', department: 'Energjia', phone: '0800 444 45', email: 'info@termokos.org', description: 'Ngrohja qendrore në Prishtinë.', icon: Factory },
   { name: 'Administrata Tatimore (ATK)', department: 'Financat', phone: '0800 80 800', email: 'info@atk-ks.org', description: 'Denoncimi i evazionit fiskal.', icon: HandCoins },
-  { name: 'Dogana e Kosovës', department: 'Mjedisi', phone: '0800 50 095', email: 'info@dogana-ks.org', description: 'Denoncimi i kontrabandës.', icon: Trunk },
+  { name: 'Dogana e Kosovës', department: 'Financat', phone: '0800 50 095', email: 'info@dogana-ks.org', description: 'Denoncimi i kontrabandës.', icon: Trunk },
 ];
 
 export const MUNICIPALITY_CONTACTS = [

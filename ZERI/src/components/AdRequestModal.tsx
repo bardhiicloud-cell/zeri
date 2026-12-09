@@ -20,19 +20,20 @@ import { createPaymentOrder, formatEur, getPaymentConfig, type BankDetails, type
  * a price is empty nothing is shown, and the request is confirmed by the team.
  */
 export const AD_PACKAGES: ReadonlyArray<{ id: '1_week' | '2_weeks' | '1_month'; name: string; price: string; reach: string; desc: string }> = [
-  { id: '1_week', name: '1 Javë', price: '', reach: '', desc: 'Shfaqje në feed të qytetit dhe banner' },
-  { id: '2_weeks', name: '2 Javë', price: '', reach: '', desc: 'Prioritet në algoritëm + Top Pozicion' },
-  { id: '1_month', name: '1 Muaj', price: '', reach: '', desc: 'Mbulim i plotë në të gjithë Kosovën' },
+  { id: '1_week', name: '1 Javë', price: '', reach: '', desc: 'Shfaqje e dedikuar në seksionet kryesore dhe banner' },
+  { id: '2_weeks', name: '2 Javë', price: '', reach: '', desc: 'Pozicionim strategjik + prani e zgjeruar në komuna' },
+  { id: '1_month', name: '1 Muaj', price: '', reach: '', desc: 'Mbulim i plotë kombëtar në të 38 komunat e Kosovës' },
 ];
 
 interface AdRequestModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialPackage?: '1_week' | '2_weeks' | '1_month';
   initialPostId?: string;
   initialPostContent?: string;
 }
 
-export function AdRequestModal({ isOpen, onClose, initialPostId, initialPostContent }: AdRequestModalProps) {
+export function AdRequestModal({ isOpen, onClose, initialPackage, initialPostId, initialPostContent }: AdRequestModalProps) {
   const currentUser = useStore(state => state.currentUser);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,7 +42,11 @@ export function AdRequestModal({ isOpen, onClose, initialPostId, initialPostCont
   const [contactPhone, setContactPhone] = useState('');
   const [contactEmail, setContactEmail] = useState(currentUser?.email || '');
   const [targetMunicipality, setTargetMunicipality] = useState('Të gjitha Komunat');
-  const [selectedPackage, setSelectedPackage] = useState<'1_week' | '2_weeks' | '1_month'>('1_week');
+  const [selectedPackage, setSelectedPackage] = useState<'1_week' | '2_weeks' | '1_month'>(initialPackage ?? '1_week');
+
+  useEffect(() => {
+    if (isOpen && initialPackage) setSelectedPackage(initialPackage);
+  }, [isOpen, initialPackage]);
   const [destinationUrl, setDestinationUrl] = useState('');
   const [adNotes, setAdNotes] = useState(initialPostContent ? `Promovim për postimin ID: ${initialPostId}` : '');
   const [websiteHp, setWebsiteHp] = useState('');

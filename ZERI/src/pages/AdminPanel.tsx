@@ -94,14 +94,14 @@ export default function AdminPanel({ variant = 'admin' }: { variant?: ConsoleVar
   // created for a viewer who is actually allowed in.
   if (!canAccessAdmin(currentUser)) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen text-center px-4 bg-slate-50 dark:bg-slate-900 transition-colors">
-        <div className="bg-white dark:bg-slate-900 p-10 rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 dark:border-white/5 flex flex-col items-center max-w-lg">
-          <div className="w-24 h-24 bg-rose-50 rounded-full flex items-center justify-center mb-6 border border-rose-100">
-            <ShieldAlert className="w-12 h-12 text-rose-500" />
+      <div className="flex flex-col items-center justify-center min-h-screen text-center px-4 bg-slate-50 dark:bg-slate-950 transition-colors">
+        <div className="bg-white dark:bg-slate-900 p-10 rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-white/10 flex flex-col items-center max-w-lg">
+          <div className="w-24 h-24 bg-rose-50 dark:bg-rose-950/50 rounded-full flex items-center justify-center mb-6 border border-rose-100 dark:border-rose-500/30">
+            <ShieldAlert className="w-12 h-12 text-rose-500 dark:text-rose-400" />
           </div>
           <h1 className="text-3xl font-bold text-slate-900 dark:text-white mb-3 title-serif">{dt(`Qasje e Mohuar`)}</h1>
           <p className="text-slate-500 dark:text-slate-400 font-medium leading-relaxed">{dt(`Kjo faqe është rreptësisht e rezervuar për stafin e autorizuar dhe administratorët e sistemit.`)}</p>
-          <button onClick={() => window.location.href = '#/login'} className="mt-8 px-8 py-3.5 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] dark:shadow-none transition active:scale-95 w-full">{dt(`Kthehu tek Hyrja`)}
+          <button type="button" onClick={() => window.location.assign('/login')} className="mt-8 px-8 py-3.5 bg-slate-900 dark:bg-white text-white dark:text-slate-900 rounded-xl font-bold hover:bg-slate-800 dark:hover:bg-slate-100 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] dark:shadow-none transition active:scale-95 w-full">{dt(`Kthehu tek Hyrja`)}
           </button>
         </div>
       </div>

@@ -91,10 +91,10 @@ export default function AdminHealthRegistry() {
       const matchUrg = selectedUrgency === 'all' || c.urgency === selectedUrgency;
       const matchStatus = selectedStatus === 'all' || (c.status || 'verified') === selectedStatus;
       const matchSearch = !searchQuery || 
-        c.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.diagnosis.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        c.municipality.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (c.needs || []).some(n => n.toLowerCase().includes(searchQuery.toLowerCase()));
+        (c.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (c.diagnosis || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (c.municipality || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (c.needs || []).some(n => (n || '').toLowerCase().includes(searchQuery.toLowerCase()));
       return matchMuni && matchCat && matchUrg && matchStatus && matchSearch;
     });
   }, [cases, selectedMunicipality, selectedCategory, selectedUrgency, selectedStatus, searchQuery]);
@@ -496,17 +496,17 @@ export default function AdminHealthRegistry() {
       <tr>
         <td>${escapeHtml(c.trackingId || c.id)}</td>
         <td>${c.isAnonymous ? '<em>' + escapeHtml(dt('Anonim')) + '</em>' : escapeHtml(c.fullName)}</td>
-        <td>${c.age}</td>
-        <td>${c.gender}</td>
-        <td>${c.municipality}</td>
-        <td>${c.neighborhood || dt('Qendër')}</td>
-        <td>${c.category}</td>
-        <td>${c.diagnosis}</td>
-        <td>${c.urgency}</td>
-        <td>${(c.needs || []).join(', ')}</td>
-        <td>${c.contactPhone || '-'}</td>
-        <td>${c.hospitalTarget || (c.hospitalNotified ? dt('Po') : dt('Jo'))}</td>
-        <td>${new Date(c.createdAt).toLocaleDateString('sq-AL')}</td>
+        <td>${escapeHtml(c.age)}</td>
+        <td>${escapeHtml(c.gender)}</td>
+        <td>${escapeHtml(c.municipality)}</td>
+        <td>${escapeHtml(c.neighborhood || dt('Qendër'))}</td>
+        <td>${escapeHtml(c.category)}</td>
+        <td>${escapeHtml(c.diagnosis)}</td>
+        <td>${escapeHtml(c.urgency)}</td>
+        <td>${escapeHtml((c.needs || []).join(', '))}</td>
+        <td>${escapeHtml(c.contactPhone || '-')}</td>
+        <td>${escapeHtml(c.hospitalTarget || (c.hospitalNotified ? dt('Po') : dt('Jo')))}</td>
+        <td>${escapeHtml(new Date(c.createdAt).toLocaleDateString('sq-AL'))}</td>
       </tr>`).join('');
 
     const html = `<!doctype html>

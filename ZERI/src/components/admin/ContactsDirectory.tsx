@@ -40,7 +40,7 @@ export default function ContactsDirectory({ onClose }: { onClose: () => void }) 
 
   const shown = useMemo(() => {
     const words = fold(query).split(/\s+/).filter(Boolean);
-    return ENTRIES.filter(entry => entry.group === tab && words.every(word => fold(`${entry.name} ${entry.contact.email ?? ''} ${entry.contact.phone ?? ''}`).includes(word)));
+    return ENTRIES.filter(entry => entry.group === tab && words.every(word => fold(`${entry.name} ${entry.contact.email ?? ''} ${entry.contact.phone ?? ''} ${entry.contact.note ?? ''}`).includes(word)));
   }, [query, tab]);
 
   return (
@@ -56,7 +56,7 @@ export default function ContactsDirectory({ onClose }: { onClose: () => void }) 
         </div>
 
         <div className="shrink-0 space-y-3 border-b border-slate-200 p-3 dark:border-white/10">
-          <div className="grid grid-cols-4 gap-1.5" aria-label={dt('Numrat e urgjencës')}>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" aria-label={dt('Numrat e urgjencës')}>
             {EMERGENCY_NUMBERS.map(item => (
               <a key={item.number} href={`tel:${item.number}`} className="rounded-xl bg-rose-50 px-2 py-2 text-center text-rose-800 dark:bg-rose-500/15 dark:text-rose-100">
                 <span className="block text-lg font-black leading-none">{item.number}</span>
@@ -90,7 +90,7 @@ export default function ContactsDirectory({ onClose }: { onClose: () => void }) 
                 </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                   {contact.email && <a href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 break-all font-semibold text-blue-700 hover:underline dark:text-blue-300"><Mail className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{contact.email}</a>}
-                  {contact.phone && <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 font-semibold hover:underline"><Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{contact.phone}</a>}
+                  {contact.phone && contact.phone.replace(/\s+/g, '') !== '038000000' && <a href={`tel:${contact.phone.replace(/\s+/g, '')}`} className="inline-flex items-center gap-1 font-semibold hover:underline"><Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{contact.phone}</a>}
                   {contact.site && <a href={contact.site} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline"><Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{contact.site.replace(/^https?:\/\//, '')}</a>}
                 </div>
                 {contact.note && <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">{contact.note}</p>}

@@ -20,8 +20,8 @@ export interface TransparencyData {
   summary: TransparencySummary;
   counts: Record<string, number>;
   resolutionTime: { sampleSize: number; averageHours: number | null; medianHours: number | null };
-  monthly: Array<{ month: string; received: number }>;
-  byMunicipality: Array<{ municipality: string; received: number; resolved: number; resolutionRate: number | null }>;
+  monthly: Array<{ month: string; received: number; resolved?: number }>;
+  byMunicipality: Array<{ municipality: string; received: number; published?: number; resolved: number; resolutionRate: number | null }>;
   recentOutcomes: Array<{ trackingId: string; title: string; category: string; municipality: string; resolvedAt: string | null; officialResponse: string | null }>;
   definitions: Record<string, string>;
 }

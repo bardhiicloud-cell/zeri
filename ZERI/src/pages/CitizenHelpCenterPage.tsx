@@ -150,7 +150,7 @@ export default function CitizenHelpCenterPage() {
               <Search className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
               <input id="help-search" type="search" value={query} onChange={e => { setQuery(e.target.value); if (e.target.value) setOpenId(null); }}
                 placeholder={dt('p.sh. Track-ID, foto, anonim')} className="h-11 w-full bg-transparent text-[15px] outline-none placeholder:text-slate-500" />
-              {query && <button type="button" onClick={() => setQuery('')} className="au-btn au-btn-dark !h-8 shrink-0 !px-3 !text-[12px]">{dt('Pastro kërkimin')}</button>}
+              {query && <button type="button" onClick={() => setQuery('')} className="au-btn !h-8 shrink-0 !bg-slate-900 !px-3 !text-[12px] !text-white hover:!bg-slate-800">{dt('Pastro kërkimin')}</button>}
             </div>
             <button type="button" onClick={() => window.dispatchEvent(new Event('zeri:open-tour'))} className="mt-3 text-sm font-bold text-white underline underline-offset-4">
               {dt('Shfaq tutorialin hap pas hapi')}
@@ -162,7 +162,7 @@ export default function CitizenHelpCenterPage() {
       {/* Emergency */}
       <section aria-labelledby="emergency-help" className="au-tile flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
-          <span className="au-ico !bg-rose-500/12 !text-rose-600"><Phone className="h-[18px] w-[18px]" aria-hidden="true" /></span>
+          <span className="au-ico !bg-rose-500/12 !text-rose-600 dark:!text-rose-400"><Phone className="h-[18px] w-[18px]" aria-hidden="true" /></span>
           <div>
             <h2 id="emergency-help" className="text-[15px] font-semibold">{dt('Rrezik i menjëhershëm?')}</h2>
             <p className="au-sub text-[13px]">{dt('Telefononi 112. Kjo qendër ndihme nuk zëvendëson shërbimet emergjente.')}</p>
@@ -194,7 +194,7 @@ export default function CitizenHelpCenterPage() {
                     </button>
                   </h3>
                   {open && (
-                    <div id={`help-panel-${a.id}`} role="region" aria-labelledby={`help-btn-${a.id}`} className="space-y-3 px-4 pb-4 pl-[3.75rem] text-[14px] leading-relaxed">
+                    <div id={`help-panel-${a.id}`} role="region" aria-labelledby={`help-btn-${a.id}`} className="space-y-3 px-4 pb-4 sm:pl-[3.75rem] text-[14px] leading-relaxed">
                       {a.steps && (
                         <ol className="space-y-2">
                           {a.steps.map((st, n) => (

@@ -123,8 +123,8 @@ export default function Dashboard() {
   const scopedReports = activeMunicipality
     ? dashboardReports.filter((report) => recordMatchesScope(report, activeMunicipality))
     : dashboardReports;
-  const activeReports = scopedReports.filter(r => r.status !== 'Resolved');
-  const resolvedReports = scopedReports.filter(r => r.status === 'Resolved');
+  const activeReports = scopedReports.filter(r => r.status !== 'Resolved' && r.status !== 'Closed');
+  const resolvedReports = scopedReports.filter(r => r.status === 'Resolved' || r.status === 'Closed');
 
   const totalReportsCount = scopedReports.length;
   const inTreatmentCount = activeReports.length;
@@ -596,7 +596,7 @@ export default function Dashboard() {
                       <Vote className="w-4 h-4" />
                     </div>
                     <h4 className="text-xs font-black leading-tight text-slate-900 transition-colors group-hover:text-blue-600 dark:text-white">
-                      Sondazhe publike
+                      {dt('Sondazhe publike')}
                     </h4>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
                       {dt('Shpreh mendimin tënd për çështje të rëndësishme.')}
@@ -608,20 +608,20 @@ export default function Dashboard() {
                   </span>
                 </Link>
 
-                {/* 2. Konsultime publike */}
+                {/* 2. Idetë qytetare */}
                 <Link 
-                  to="/sondazhet"
+                  to="/Idea"
                   className="group flex min-h-[130px] flex-col justify-between rounded-[18px] border border-slate-100 bg-slate-50/80 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:bg-emerald-50 dark:border-white/5 dark:bg-slate-800/60 dark:hover:border-emerald-500/40 dark:hover:bg-slate-800"
                 >
                   <div>
                     <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                      <Users className="w-4 h-4" />
+                      <Sparkles className="w-4 h-4" />
                     </div>
                     <h4 className="text-xs font-black leading-tight text-slate-900 transition-colors group-hover:text-emerald-600 dark:text-white">
-                      {dt('Sondazhe publike')}
+                      {dt('Idetë Qytetare')}
                     </h4>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
-                      {dt('Votoni në sondazhet e hapura.')}
+                      Propozoni ide dhe zgjidhje për komunën tuaj.
                     </p>
                   </div>
                   <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-600 transition group-hover:gap-1.5">
@@ -789,49 +789,49 @@ export default function Dashboard() {
                   </div>
                 </a>
 
-                {/* 5. Inspektorati */}
-                <a href="tel:038200650" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
+                {/* 5. Emergjenca Evropiane 112 */}
+                <a href="tel:112" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
                   <div className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
                     <ShieldCheck className="w-3 h-3" />
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">Inspektorati</div>
-                    <div className="font-mono font-black text-slate-700 dark:text-slate-300 text-xs truncate">038 200 650</div>
+                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">Emergjenca</div>
+                    <div className="font-mono font-black text-slate-700 dark:text-slate-300 text-xs truncate">112</div>
                   </div>
                 </a>
 
-                {/* 6. Shërb. Publike */}
-                <a href="tel:038200640" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
-                  <div className="w-6 h-6 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 flex items-center justify-center shrink-0">
+                {/* 6. Shërbime Komunale */}
+                <Link to="/kontakt-numrat" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
+                  <div className="w-6 h-6 rounded-lg bg-indigo-100 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
                     <Building2 className="w-3 h-3" />
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">{dt('Shërb. Publ.')}</div>
-                    <div className="font-mono font-black text-indigo-600 dark:text-indigo-400 text-xs truncate">038 200 640</div>
+                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">{dt('38 Komunat')}</div>
+                    <div className="font-bold text-indigo-600 dark:text-indigo-400 text-xs truncate">{dt('Shiko')} →</div>
                   </div>
-                </a>
+                </Link>
 
                 {/* 7. Mjedisi */}
-                <a href="tel:080020089" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
-                  <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+                <Link to="/sherbimet" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-emerald-50 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
+                  <div className="w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <Leaf className="w-3 h-3" />
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">Mjedisi</div>
-                    <div className="font-mono font-black text-emerald-600 dark:text-emerald-400 text-xs truncate">0800 200 89</div>
+                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">{dt('Shërbimet')}</div>
+                    <div className="font-bold text-emerald-600 dark:text-emerald-400 text-xs truncate">{dt('Shiko')} →</div>
                   </div>
-                </a>
+                </Link>
 
-                {/* 8. Ndihma Sociale */}
-                <a href="tel:038234567" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-purple-50 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
-                  <div className="w-6 h-6 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 flex items-center justify-center shrink-0">
+                {/* 8. Ndihma & Donacione */}
+                <Link to="/donacion" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-rose-50 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
+                  <div className="w-6 h-6 rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
                     <Heart className="w-3 h-3" />
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">{dt('Ndihma Soc.')}</div>
-                    <div className="font-mono font-black text-rose-600 dark:text-rose-400 text-xs truncate">038 234 567</div>
+                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">{dt('Donacionet')}</div>
+                    <div className="font-bold text-rose-600 dark:text-rose-400 text-xs truncate">{dt('Ndihmo')} →</div>
                   </div>
-                </a>
+                </Link>
 
               </div>
             </div>
@@ -885,52 +885,16 @@ export default function Dashboard() {
 
       </div>
 
-      {/* 9. OFFICIAL FOOTER (DARK NAVY #071322) */}
-      <footer className="w-full bg-[#071322] border-t border-slate-800 text-white mt-12 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-[1.15fr_1.5fr_1fr] items-center gap-6 md:gap-10">
-          
-          <div className="flex items-center gap-3 justify-center md:justify-start">
-            <BrandMark className="h-10 w-10" />
-            <div className="flex flex-col">
-              <span className="text-sm font-black text-white leading-tight">{dt('Zëri i Qytetarëve')}</span>
-              <span className="text-xs text-slate-400">{dt('Platforma Qytetare & Komunale')}</span>
-            </div>
-          </div>
-
-          {/* Center Links */}
-          <nav className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-medium text-slate-400" aria-label="Lidhjet e footer-it">
-            <Link to="/rreth-projektit" className="hover:text-white transition-colors">
-              {dt('Rreth Projektit')}
-            </Link>
-            <Link to="/komunat" className="hover:text-white transition-colors">
-              {dt('38 Komunat')}
-            </Link>
-            <Link to="/sherbimet" className="hover:text-white transition-colors">
-              {dt('Shërbimet')}
-            </Link>
-            <Link to="/projektet" className="hover:text-white transition-colors">
-              {dt('Projektet')}
-            </Link>
-            <Link to="/kushtet-e-perdorimit" className="hover:text-white transition-colors">
-              {dt('Kushtet e përdorimit')}
-            </Link>
-          </nav>
-
-          {/* Right: Copyright */}
-          <div className="text-xs text-slate-400 font-medium text-center md:text-right leading-relaxed">
-            {dt('© 2026 Zëri i Qytetarëve. Të gjitha të drejtat janë të rezervuara.')}
-          </div>
-
-        </div>
-      </footer>
-
       {/* REPORT DETAIL MODAL (WHEN CLICKING A REPORT ROW) */}
-      {selectedReportId && (reports.find(r => r.id === selectedReportId) || reports[0]) && (
-        <ReportDetailModal
-          report={reports.find(r => r.id === selectedReportId) || reports[0]}
-          onClose={() => setSelectedReportId(null)}
-        />
-      )}
+      {(() => {
+        const selectedReport = selectedReportId ? reports.find(r => r.id === selectedReportId) : null;
+        return selectedReport ? (
+          <ReportDetailModal
+            report={selectedReport}
+            onClose={() => setSelectedReportId(null)}
+          />
+        ) : null;
+      })()}
 
     </div>
   );

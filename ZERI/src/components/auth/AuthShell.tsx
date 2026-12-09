@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowLeft, Megaphone, MapPinned, ShieldCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, Megaphone, MapPinned, ShieldCheck } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
 import { BrandLockup, BrandMark } from '@/src/components/BrandLogo';
 import { cn } from '@/src/lib/utils';
@@ -91,8 +91,10 @@ interface AuthFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement
 }
 
 /** Labelled input with leading icon and inline error; labels stay visible so the form reads at a glance. */
-export function AuthField({ label, icon: Icon, error, hint, action, id, ...input }: AuthFieldProps) {
+export function AuthField({ label, icon: Icon, error, hint, action, id, type, ...input }: AuthFieldProps) {
   const fieldId = id ?? `f-${label.replace(/\W+/g, '-').toLowerCase()}`;
+  const isPassword = type === 'password';
+  const [showPassword, setShowPassword] = useState(false);
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
@@ -103,15 +105,27 @@ export function AuthField({ label, icon: Icon, error, hint, action, id, ...input
         <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-cyan-300" />
         <input
           id={fieldId}
+          type={isPassword && showPassword ? 'text' : type}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${fieldId}-err` : undefined}
           {...input}
           className={cn(
-            'h-12 w-full rounded-xl border bg-slate-950/60 pl-11 pr-4 text-sm font-medium text-white! outline-none transition-colors placeholder:text-slate-500 [color-scheme:dark]',
+            'h-12 w-full rounded-xl border bg-slate-950/60 pl-11 text-sm font-medium text-white! outline-none transition-colors placeholder:text-slate-500 [color-scheme:dark]',
+            isPassword ? 'pr-11' : 'pr-4',
             'focus:border-cyan-400/70 focus:ring-4 focus:ring-cyan-400/10',
             error ? 'border-rose-400/60' : 'border-white/10 hover:border-white/20'
           )}
         />
+        {isPassword && (
+          <button
+            type="button"
+            onClick={() => setShowPassword((v) => !v)}
+            aria-label={showPassword ? dt('Fshih fjalëkalimin') : dt('Shfaq fjalëkalimin')}
+            className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        )}
       </div>
       {error && <p id={`${fieldId}-err`} role="alert" className="mt-1.5 text-xs font-semibold text-rose-300">{error}</p>}
       {!error && hint}
@@ -130,7 +144,7 @@ export function AuthError({ children }: { children: React.ReactNode }) {
 export const authPrimaryBtn =
   'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-sm font-bold text-white shadow-[0_8px_24px_-8px_rgba(14,165,233,0.6)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
 export const authGoogleBtn =
-  'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white text-sm font-bold text-slate-900 transition-colors hover:bg-slate-100 disabled:opacity-50';
+  'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white text-sm font-bold text-slate-900 transition-colors hover:bg-slate-100 dark:hover:bg-slate-100 disabled:opacity-50';
 export const authGhostBtn =
   'flex h-12 w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 text-sm font-bold text-slate-100 transition-colors hover:bg-white/10';
 

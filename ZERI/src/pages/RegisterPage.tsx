@@ -344,7 +344,7 @@ export default function RegisterPage() {
             ) : undefined}
           />
 
-          <button type="submit" disabled={loading || !isFormValid} className={`${authPrimaryBtn} mt-2`}>
+          <button type="submit" disabled={loading} className={`${authPrimaryBtn} mt-2`}>
             {loading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <span>{t('register_submit')}</span>}
           </button>
 

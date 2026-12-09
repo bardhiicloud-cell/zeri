@@ -135,7 +135,7 @@ export function LiveNoticesFeed({ className }: { className?: string } = {}) {
             value={municipality}
             onChange={(e) => setMunicipality(e.target.value)}
             aria-label={dt('Filtro sipas komunës')}
-            className="w-full appearance-none rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 pr-9 text-xs font-bold text-white outline-none backdrop-blur transition focus:border-white/60 focus:ring-2 focus:ring-white/30 [&>option]:text-slate-900"
+            className="w-full appearance-none rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 pr-9 text-xs font-bold text-white outline-none backdrop-blur transition focus:border-white/60 focus:ring-2 focus:ring-white/30 [&>option]:bg-white [&>option]:text-slate-900"
           >
             <option value={ALL_MUNICIPALITIES_OPTION}>{dt(ALL_MUNICIPALITIES_OPTION)}</option>
             {KOSOVO_MUNICIPALITIES.map((m) => (

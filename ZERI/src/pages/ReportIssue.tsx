@@ -8,7 +8,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useStore } from '../lib/store';
 import { useLanguage } from '../lib/LanguageContext';
-import { Camera, MapPin, AlertCircle, CheckCircle2, ChevronRight, Loader2, Sparkles, ArrowLeft, ShieldAlert, FileText, Music } from 'lucide-react';
+import { Camera, MapPin, AlertCircle, CheckCircle2, ChevronRight, Loader2, Sparkles, ArrowLeft, ShieldAlert, FileText, Music, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { UrgentLevel } from '../types';
 import { cn } from '../lib/utils';
@@ -1206,9 +1206,15 @@ export default function ReportIssue() {
                            </span>
                          ) : null}
                        </div>
-                       <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all">
-                         <button type="button" onClick={() => removeMedia(idx)} className="text-white text-xs font-bold uppercase border-b-2 border-indigo-600 pb-0.5 hover:text-rose-400">{t('remove')}</button>
-                       </div>
+                       <button
+                         type="button"
+                         onClick={() => removeMedia(idx)}
+                         aria-label={t('remove')}
+                         title={t('remove')}
+                         className="absolute bottom-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-lg bg-slate-900/85 hover:bg-rose-600 text-white px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-sm transition-colors"
+                       >
+                         <X className="w-3 h-3" /> {t('remove')}
+                       </button>
                      </div>
                    ))}
                  </div>
@@ -1361,7 +1367,7 @@ export default function ReportIssue() {
                 <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
                 <div className="text-xs font-bold leading-relaxed space-y-1">
                   <span className="text-xs text-rose-500 uppercase tracking-widest block font-extrabold">{dt(`Shënim për Sigurinë`)}</span>
-                  <p className="text-slate-200 font-medium font-sans">{dt(`ZëriYT është portal nga komuniteti, për komunitetin. Të gjitha të dhënat janë të sigurta dhe mund të zgjidhni të mbeteni anonim gjatë postimeve tuaja.`)}
+                  <p className="text-slate-200 font-medium font-sans">Zëri i Qytetarëve është portal nga komuniteti, për komunitetin. Të gjitha të dhënat janë të sigurta dhe mund të zgjidhni të mbeteni anonim gjatë raportimeve tuaja.
                   </p>
                 </div>
               </div>
@@ -1371,7 +1377,7 @@ export default function ReportIssue() {
       )}
 
       {step === 2 && !isSubmitting && !finishing && (
-        <form onSubmit={handleSubmit} className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl p-4 sm:p-8 shadow-sm dark:shadow-none transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
+        <form noValidate onSubmit={handleSubmit} className="bg-[var(--color-surface)] dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl p-4 sm:p-8 shadow-sm dark:shadow-none transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
           {/* Hidden Anti-Spam Honeypot */}
           <div className="sr-only" aria-hidden="true">
             <label htmlFor="report-website">Website</label>
@@ -1409,9 +1415,9 @@ export default function ReportIssue() {
                 value={title}
                 onChange={(e) => { setTitle(e.target.value); if(errors.title) setErrors({...errors, title: ''}) }}
                 placeholder={dt(`Psh. Shkatërrimi i infrastrukturës urbane...`)} 
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors font-bold text-[var(--color-text)] dark:text-white placeholder:font-medium placeholder:text-neutral-500 dark:text-[var(--color-text-muted)] text-sm md:text-base", errors.title ? "border-indigo-600 focus:border-indigo-600" : "border-neutral-300 focus:border-slate-900")}
+                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors font-bold text-[var(--color-text)] dark:text-white placeholder:font-medium placeholder:text-neutral-500 text-sm md:text-base rounded-xl", errors.title ? "border-rose-500 focus:border-rose-600" : "border-neutral-300 dark:border-white/15 focus:border-slate-900 dark:focus:border-blue-400")}
               />
-              {errors.title && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.title}</p>}
+              {errors.title && <p data-field-error className="text-rose-600 dark:text-rose-400 text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.title}</p>}
             </div>
 
             <div>
@@ -1421,10 +1427,10 @@ export default function ReportIssue() {
                 value={description}
                 onChange={(e) => { setDescription(e.target.value); if(errors.description) setErrors({...errors, description: ''}) }}
                 rows={5} 
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors resize-none font-medium text-[var(--color-text)] dark:text-white placeholder:font-normal placeholder:text-neutral-500 dark:text-[var(--color-text-muted)] font-serif italic text-sm md:text-base", errors.description ? "border-indigo-600 focus:border-indigo-600" : "border-neutral-300 focus:border-slate-900")}
+                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors resize-none font-medium text-[var(--color-text)] dark:text-white placeholder:font-normal placeholder:text-neutral-500 font-serif italic text-sm md:text-base rounded-xl", errors.description ? "border-rose-500 focus:border-rose-600" : "border-neutral-300 dark:border-white/15 focus:border-slate-900 dark:focus:border-blue-400")}
                 placeholder={dt(`Paraqisni me detaje natyrën e problemit...`)}
               />
-              {errors.description && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.description}</p>}
+              {errors.description && <p data-field-error className="text-rose-600 dark:text-rose-400 text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.description}</p>}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 p-4 md:p-8 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900/50 border border-slate-200/60 dark:border-white/10 rounded-xl">
@@ -1643,15 +1649,15 @@ export default function ReportIssue() {
                     )}
                   </button>
                </div>
-               <p className="text-xs text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] mb-2 font-medium">{dt(`Këshillë: Nëse jeni në kompjuter (Desktop) lokacioni mund të mos jetë 100% i saktë sepse llogaritet nga interneti. Mund ta`)} <b>{dt(`klikoni kudo në hartë`)}</b>{dt(`për të vendosur gjilpërën (pin) saktësisht te vendi ku ndodhet problemi.`)}
+               <p className="text-xs text-[var(--color-text-muted)] dark:text-slate-400 mb-2 font-medium">{dt(`Këshillë: Nëse jeni në kompjuter (Desktop) lokacioni mund të mos jetë 100% i saktë sepse llogaritet nga interneti. Mund ta`)} <b>{dt(`klikoni kudo në hartë`)}</b> {dt(`për të vendosur gjilpërën (pin) saktësisht te vendi ku ndodhet problemi.`)}
                </p>
-              <div className="h-48 md:h-64 w-full bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-800 border-2 border-neutral-300 rounded-xl mb-4 relative z-0 overflow-hidden">
+              <div className="h-48 md:h-64 w-full bg-[var(--color-surface)] dark:bg-slate-800 border-2 border-neutral-300 dark:border-white/15 rounded-xl mb-4 relative z-0 overflow-hidden">
                 <SafeMapContainer>
                   <MapContainer center={coordinates} zoom={13} scrollWheelZoom={true} className="w-full h-full" zoomControl={true}>
                     <TileLayer
                       attribution='' 
                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      className="map-tiles-dark"
+                      className={document.documentElement.classList.contains('dark') ? 'map-tiles-dark' : undefined}
                     />
                     <LocationMarker position={coordinates} setPosition={setCoordinates} setAddress={setAddress} setMunicipality={setMunicipality} preventSearchRef={preventSearch} />
                   </MapContainer>
@@ -1786,7 +1792,7 @@ export default function ReportIssue() {
                 {isSubmitting ? (
                   <><Loader2 className="w-4 h-4 md:w-5 md:h-5 animate-spin" />{dt(`PROCESIMI...`)}</>
                 ) : (
-                  'PROTOKOLLO DHE PËRCELLO'
+                  dt('Dërgo raportimin')
                 )}
               </button>
             </div>

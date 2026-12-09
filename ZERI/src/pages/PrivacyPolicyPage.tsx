@@ -47,10 +47,10 @@ export default function PrivacyPolicyPage() {
           <section id="kontrolluesi" className="luxury-card scroll-mt-20 rounded-[24px] p-5 sm:p-6">
             <h2 className="title-serif text-xl font-black tracking-tight">1. {dt('Kontrolluesi i të dhënave')}</h2>
             <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {dt('Kontrolluesi i të dhënave personale është Platforma Zëri Qytetarëve ("ZERI"), e cila zhvillohet dhe operohet nga Institucioni qendror i qeverisjes dixhitale të Republikës së Kosovës.')}
+              Kontrolluesi i të dhënave personale është Platforma e Pavarur Qytetare Zëri i Qytetarëve (&ldquo;ZERI&rdquo;), e operuar për interesin publik dhe transparencën qytetare në Republikën e Kosovës.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-              {dt('Kontaktuesi i brendshëm i mbrojtjes së të dhënave (Data Protection Officer) emërohet nga Kontrolluesi dhe koordinon zbatimin e këtij ligji brenda platformës. Adresa zytyre e kontaktit për çdo kërkesë të qytetarit gjendet në fund të këtij dokumenti.')}
+              Kontaktuesi i brendshëm i mbrojtjes së të dhënave (Data Protection Officer) emërohet nga Kontrolluesi dhe koordinon zbatimin e këtij ligji brenda platformës. Adresa zyrtare e kontaktit për çdo kërkesë të qytetarit gjendet në fund të këtij dokumenti.
             </p>
             <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {dt('Platforma funksionon si një kanal dixhital i qytetarëve ndaj institucioneve publike. Kontrolluesi nuk tregton të dhëna personale me qytetarë dhe nuk i përdor për qëllime të tjera, përveç atyre që përshkruhen në këtë politikë.')}
@@ -64,7 +64,7 @@ export default function PrivacyPolicyPage() {
               <div>
                 <h3 className="text-sm font-black text-(--color-brand-primary)">a) {dt('Të dhënat e llogarisë dhe profilit')}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                  {dt('Emri, adresa elektronike, numri i telefonit, fotografia e profilit dhe roli juaj në platformë. Kur postoni në Debatin Publik ose në Reels, ruajtemi edhe përmbajtja e mesazhit, kohët e botimit, reagimet dhe lidhjet tuaja me përmbajtjen. Mesazhet mund të postohen në mënyrë anonime, në të cilën rast nuk ruhet asnjë identifikues.')}
+                  Emri, adresa elektronike, numri i telefonit, fotografia e profilit dhe roli juaj në platformë. Kur dërgoni raportime, propozime ose komente, ruhet edhe përmbajtja, koha e botimit dhe reagimet tuaja. Raportet mund të postohen në mënyrë anonime, në të cilën rast nuk ruhet asnjë identifikues publik.
                 </p>
               </div>
               <div>

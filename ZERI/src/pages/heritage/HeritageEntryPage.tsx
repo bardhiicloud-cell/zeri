@@ -22,7 +22,7 @@ export default function HeritageEntryPage() {
   const navigate = useNavigate();
   const area: HeritageArea = pathname.includes('/historia-e-uck') ? 'uck' : 'kosova';
   const { lang, t } = useHeritageLang();
-  const { content } = useHeritage();
+  const { content, loading } = useHeritage();
 
   const entry = entryById(content, id);
   const section = findSection(area, sectionId);
@@ -61,7 +61,20 @@ export default function HeritageEntryPage() {
     return Math.max(1, Math.round(words / 190));
   }, [entry, lang]);
 
-  if (!valid || !entry || !section) return <NotFoundPage />;
+  if (!valid || !entry || !section) {
+    if (loading) {
+      return (
+        <div className={`hx ${area === 'uck' ? 'hx-uck' : ''} min-h-[60vh] px-4 py-12`}>
+          <div className="mx-auto max-w-3xl space-y-4">
+            <div className="hx-card h-8 w-40 animate-pulse" />
+            <div className="hx-card h-14 w-3/4 animate-pulse" />
+            <div className="hx-card h-64 w-full animate-pulse" />
+          </div>
+        </div>
+      );
+    }
+    return <NotFoundPage />;
+  }
 
   const base = area === 'uck' ? '/historia-e-uck' : '/kosova';
   const heroPhoto = entryPhotoFor(entry);

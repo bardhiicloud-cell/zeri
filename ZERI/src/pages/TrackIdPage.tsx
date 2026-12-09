@@ -371,7 +371,7 @@ function ReportView({ report }: { report: PublicTrackView }) {
   const tone = TONE_CLASSES[meta.tone];
   const journey = buildJourney(report);
   const current = journey.find(step => step.state === 'current' || step.state === 'rejected') ?? journey[journey.length - 1];
-  const link = `${window.location.origin}/trackid?id=${encodeURIComponent(report.trackingId)}`;
+  const link = `${window.location.origin}/trackid/detaje?id=${encodeURIComponent(report.trackingId)}`;
 
   return (
     <div className="space-y-6">

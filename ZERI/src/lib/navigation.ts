@@ -166,16 +166,20 @@ export const ALL_MUNICIPALITIES = KOSOVO_MUNICIPALITIES;
 /** Flat lookup, used by the search results. */
 export const ALL_SIDEBAR_LINKS: NavLink[] = SIDEBAR_GROUPS.flatMap((group) => group.items);
 
+import { parseLocalePath } from './seo';
+
 /**
  * Whether `href` should show as the current page for `pathname`.
  *
+ * Strips any locale prefix (`/en/...`, `/de/...`) so active links work across all languages.
  * Prefix matching alone lights two rows on /kosova/historia (the hub and the chapter), so the hub
  * entry is active only on pages that have no row of their own.
  */
 export function isNavActive(href: string, pathname: string): boolean {
-  if (href === '/') return pathname === '/';
+  const clean = parseLocalePath(pathname).pagePath;
+  if (href === '/') return clean === '/';
   if (href === '/kosova') {
-    return pathname === '/kosova' || (pathname.startsWith('/kosova/') && !ALL_SIDEBAR_LINKS.some((l) => l.href !== '/kosova' && l.href.startsWith('/kosova/') && pathname.startsWith(l.href)));
+    return clean === '/kosova' || (clean.startsWith('/kosova/') && !ALL_SIDEBAR_LINKS.some((l) => l.href !== '/kosova' && l.href.startsWith('/kosova/') && clean.startsWith(l.href)));
   }
-  return pathname.startsWith(href);
+  return clean.startsWith(href);
 }

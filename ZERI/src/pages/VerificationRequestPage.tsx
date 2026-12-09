@@ -39,19 +39,20 @@ export default function VerificationRequestPage() {
       <SubmissionOverlay busy={busy} kind="verify" />
     <main className="mx-auto max-w-xl space-y-4 px-4 py-10">
       <h1 className="flex items-center gap-2 text-2xl font-black text-slate-900 dark:text-white"><BadgeCheck className="h-6 w-6 text-blue-600" aria-hidden="true" />{dt('Kërko verifikimin e llogarisë')}</h1>
-      {user.isVerified && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">{dt('Llogaria juaj është e verifikuar.')}</p>}
-      {current?.status === 'pending' && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800">{dt('Kërkesa juaj është në shqyrtim nga administratori i debatit.')}</p>}
-      {current?.status === 'rejected' && <p className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-800">{dt('Kërkesa e fundit u refuzua')}: {current.note}</p>}
-      {!user.isVerified && current?.status !== 'pending' && (
+      {user.isVerified && <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{dt('Llogaria juaj është e verifikuar.')}</p>}
+      {current === undefined && !user.isVerified && <p className="rounded-xl border border-slate-200 bg-white p-4 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-400">{dt('Duke ngarkuar')}</p>}
+      {current?.status === 'pending' && <p className="rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{dt('Kërkesa juaj është në shqyrtim nga administratori i debatit.')}</p>}
+      {current?.status === 'rejected' && <p className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{dt('Kërkesa e fundit u refuzua')}: {current.note}</p>}
+      {!user.isVerified && current !== undefined && current?.status !== 'pending' && (
         <form onSubmit={submit} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900">
-          <label className="block text-sm font-bold">{dt('Kush jeni dhe pse kërkoni verifikim? (10–600 shenja)')}
-            <textarea required minLength={10} maxLength={600} rows={4} value={reason} onChange={e => setReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-base sm:text-sm dark:border-white/15 dark:bg-slate-950" />
+          <label className="block text-sm font-bold text-slate-900 dark:text-white">{dt('Kush jeni dhe pse kërkoni verifikim? (10–600 shenja)')}
+            <textarea required minLength={10} maxLength={600} rows={4} value={reason} onChange={e => setReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-base sm:text-sm dark:border-white/15 dark:bg-slate-950 dark:text-white" />
           </label>
-          <label className="block text-sm font-bold">{dt('Link që e vërteton (faqe zyrtare, profil publik; opsional)')}
-            <input value={link} onChange={e => setLink(e.target.value)} placeholder="https://" className="mt-1 min-h-10 w-full rounded-xl border border-slate-300 px-3 dark:border-white/15 dark:bg-slate-950" />
+          <label className="block text-sm font-bold text-slate-900 dark:text-white">{dt('Link që e vërteton (faqe zyrtare, profil publik; opsional)')}
+            <input value={link} onChange={e => setLink(e.target.value)} placeholder="https://" className="mt-1 min-h-10 w-full rounded-xl border border-slate-300 px-3 dark:border-white/15 dark:bg-slate-950 dark:text-white" />
           </label>
-          {error && <p role="alert" className="text-sm font-semibold text-rose-700">{error}</p>}
-          <button type="submit" disabled={busy} className="min-h-10 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white disabled:opacity-50">{busy ? dt('Duke dërguar…') : dt('Dërgo kërkesën')}</button>
+          {error && <p role="alert" className="text-sm font-semibold text-rose-700 dark:text-rose-400">{error}</p>}
+          <button type="submit" disabled={busy} className="min-h-10 rounded-xl bg-slate-900 px-4 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100">{busy ? dt('Duke dërguar…') : dt('Dërgo kërkesën')}</button>
         </form>
       )}
     </main>

@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { isAgeVerified } from '../lib/ageGate';
+import { hasDecided } from '../lib/consent';
 
 import { dt } from '@/src/lib/dt';
 /**
@@ -62,7 +64,7 @@ export function SeriousAnnouncementPopup() {
   ), []);
 
   useEffect(() => {
-    if (!settings?.popupEnabled || !settings.popupMessage) {
+    if (!settings?.popupEnabled || !settings.popupMessage || !isAgeVerified() || !hasDecided()) {
       setVisible(false);
       return;
     }

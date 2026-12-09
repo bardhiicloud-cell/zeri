@@ -177,7 +177,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
           ? "grid min-h-screen w-full grid-cols-1"
           : "grid w-full grid-cols-1 app-shell-desktop"}>
 
-      {!isForumPage && !isNewsPage && <AppSidebar onNavigate={() => navigate(pathname)} />}
+      {!isForumPage && !isNewsPage && <AppSidebar />}
 
       <main
         key={language}

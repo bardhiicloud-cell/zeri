@@ -195,7 +195,7 @@ export default function LajmePage() {
                           item.title.toLowerCase().includes(query) ||
                           item.summary.toLowerCase().includes(query) ||
                           item.municipality.toLowerCase().includes(query);
-      const matchScope = !scopeToMine || !mineMunicipality || item.municipality === mineMunicipality;
+      const matchScope = !scopeToMine || !mineMunicipality || scopeKey(item.municipality) === scopeKey(mineMunicipality);
       const answerStatus = answerStatusFor(item);
       const matchResolution =
         resolutionFilter === 'all' ||
@@ -416,9 +416,8 @@ export default function LajmePage() {
           title={dt('Lajmet kryesore')}
           subtitle={dt('Lajme nga redaksia, njoftime zyrtare nga komunat dhe përgjigje ndaj raportimeve të qytetarëve, të renditura sipas temës dhe komunës.')}
           actions={<>
-            <BackLink to="/" label="Platforma" />
+            <Link to="/" className="au-btn au-btn-glass !h-9 !text-[13px]">← {dt('Platforma')}</Link>
             {allNews.length === 0 && <Link to="/lajmero" className="au-btn au-btn-glass !h-9 !text-[13px]"><Megaphone className="h-4 w-4" aria-hidden="true" /> {dt('Raporto lajm')}</Link>}
-            <ThemeToggle />
           </>}
           aside={allNews.length > 0 ? (
             <AuraStats items={[
@@ -693,24 +692,31 @@ export default function LajmePage() {
               <span aria-hidden="true" className="text-xl font-black text-slate-300">/</span>
             </div>
             {leadArticle ? (
-              <button type="button" onClick={() => openArticle(leadArticle)} className="group block w-full text-left">
-                <div className="au-photo overflow-hidden rounded-2xl" style={{ aspectRatio: '16/10' }}>
-                  {leadArticle.imageUrl && <img loading="lazy" src={leadArticle.imageUrl} alt="" decoding="async" />}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                  <span className="absolute left-3 top-3 z-10 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">{dt(leadArticle.category)}</span>
-                  {leadArticle.isDemo && <span className="absolute right-3 top-3 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Demo</span>}
-                  <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-5">
-                    <h3 className="text-[20px] font-semibold leading-tight text-white sm:text-[26px]">{leadArticle.title}</h3>
-                    <p className="mt-1.5 line-clamp-2 max-w-xl text-[13px] leading-relaxed text-white/80">{leadArticle.summary}</p>
-                    <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-white/70">{leadArticle.municipality} · {formatNewsDate(leadArticle.date)}</p>
+              <div>
+                <button type="button" onClick={() => openArticle(leadArticle)} className="group block w-full text-left">
+                  <div className="au-photo overflow-hidden rounded-2xl" style={{ aspectRatio: '16/10' }}>
+                    {leadArticle.imageUrl && <img loading="lazy" src={leadArticle.imageUrl} alt="" decoding="async" />}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
+                    <span className="absolute left-3 top-3 z-10 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">{dt(leadArticle.category)}</span>
+                    {leadArticle.isDemo && <span className="absolute right-3 top-3 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Demo</span>}
+                    <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-5">
+                      <h3 className="text-[20px] font-semibold leading-tight text-white sm:text-[26px]">{leadArticle.title}</h3>
+                      <p className="mt-1.5 line-clamp-2 max-w-xl text-[13px] leading-relaxed text-white/80">{leadArticle.summary}</p>
+                      <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-white/70">{leadArticle.municipality} · {formatNewsDate(leadArticle.date)}</p>
+                    </div>
                   </div>
-                </div>
+                </button>
                 {feedArticles[0] && (
-                  <span className="au-tile mt-2.5 flex items-center gap-2 px-3.5 py-2.5 text-[13px] font-medium">
-                    <span className="text-rose-500">›</span>{feedArticles[0].title}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openArticle(feedArticles[0])}
+                    className="au-tile au-tile-link mt-2.5 flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13px] font-medium"
+                  >
+                    <span className="text-rose-500">›</span>
+                    <span className="line-clamp-1">{feedArticles[0].title}</span>
+                  </button>
                 )}
-              </button>
+              </div>
             ) : (
               <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white px-6 py-10 text-center dark:border-white/10 dark:bg-slate-900">
                 <Newspaper className="h-9 w-9 text-slate-300 dark:text-slate-600" aria-hidden="true" />
@@ -896,6 +902,31 @@ export default function LajmePage() {
           squeeze the cards rather than help.
         */}
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
+          {filteredNews.length === 0 ? (
+            <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-white/10 dark:bg-slate-900">
+              <Newspaper className="mx-auto mb-4 h-12 w-12 text-slate-300 dark:text-slate-600" aria-hidden="true" />
+              <h3 className="text-lg font-black text-slate-800 dark:text-slate-200">
+                {dt('Nuk u gjet asnjë njoftim')}
+              </h3>
+              <p className="mx-auto mt-2 max-w-sm text-sm text-slate-600 dark:text-slate-400">
+                {newsLoadError
+                  ? 'Lajmet nuk mund të ngarkohen tani. Ju lutemi rifreskoni faqen pas pak.'
+                  : resolutionFilter !== 'all' || selectedStream !== 'all' || selectedTopic !== 'all' || searchQuery
+                    ? dt('Provoni të hiqni filtrat ose të kërkoni një temë tjetër.')
+                    : dt('Publikimet zyrtare shfaqen këtu pasi redaksia e Zërit të Qytetarëve t’i publikojë.')}
+              </p>
+              {(resolutionFilter !== 'all' || selectedStream !== 'all' || selectedTopic !== 'all' || selectedOrigin !== 'all' || searchQuery || scopeToMine) && (
+                <button
+                  type="button"
+                  onClick={clearNewsFilters}
+                  className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  {dt('Pastro filtrat')}
+                </button>
+              )}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {archiveArticles.map((news, index) => (
             <React.Fragment key={news.id}>
@@ -908,16 +939,6 @@ export default function LajmePage() {
                   className="au-photo block w-full"
                   style={{ aspectRatio: '16/9' }}
                 >
-                  {/*
-                    aspect-[16/9] rather than a fixed height.
-
-                    `h-48` used to crop every image to the same 192px band, so a
-                    portrait photo and a wide photo were both sliced to the same
-                    shape and the subject was frequently cut in half. A ratio box
-                    keeps every thumbnail the same shape without discarding any
-                    more of the image than necessary, and object-cover fills it
-                    without stretching.
-                  */}
                   <img src={news.imageUrl} alt="" loading="lazy" decoding="async" />
                   <span className="absolute left-2.5 top-2.5 z-10 rounded-full bg-black/55 px-2.5 py-1 text-xs font-semibold text-white md:backdrop-blur">{dt(news.category)}</span>
                   {news.isDemo && (
@@ -934,7 +955,7 @@ export default function LajmePage() {
                   <div className="flex items-center gap-2">
                     <MunicipalityShield name={news.municipality} size="sm" />
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      Komuna e {news.municipality}
+                      {news.municipality === 'Gjithë Kosova' ? dt('Gjithë Kosova') : `${dt('Komuna e')} ${news.municipality}`}
                     </span>
                   </div>
 
@@ -950,7 +971,7 @@ export default function LajmePage() {
                   <button
                     type="button"
                     onClick={() => openArticle(news)}
-                    className="text-left transition-colors group-hover:text-blue-600"
+                    className="text-left transition-colors group-hover:text-blue-600 dark:group-hover:text-blue-400"
                   >
                     {news.title}
                   </button>
@@ -1011,38 +1032,15 @@ export default function LajmePage() {
               </div>
             </article>
             {(index + 1) % 6 === 0 && index + 1 < archiveArticles.length && (
-              <div className="md:col-span-2 xl:col-span-3">
+              <div className="sm:col-span-2 xl:col-span-3">
                 <AdBanner position="feed" className="max-w-none" />
               </div>
             )}
             </React.Fragment>
           ))}
-        </div>
-
-        {filteredNews.length === 0 && (
-          <div className="rounded-3xl border-2 border-dashed border-slate-200 bg-white px-6 py-16 text-center dark:border-white/10 dark:bg-slate-900">
-            <Newspaper className="mx-auto mb-4 h-12 w-12 text-slate-300 dark:text-slate-600" aria-hidden="true" />
-            <h3 className="text-lg font-black text-slate-800 dark:text-slate-200">
-              {dt('Nuk u gjet asnjë njoftim')}
-            </h3>
-            <p className="mx-auto mt-2 max-w-sm text-sm text-slate-600 dark:text-slate-400">
-              {newsLoadError
-                ? 'Lajmet nuk mund të ngarkohen tani. Ju lutemi rifreskoni faqen pas pak.'
-                : resolutionFilter !== 'all' || selectedStream !== 'all' || selectedTopic !== 'all' || searchQuery
-                  ? dt('Provoni të hiqni filtrat ose të kërkoni një temë tjetër.')
-                  : dt('Publikimet zyrtare shfaqen këtu pasi redaksia e Zërit të Qytetarëve t’i publikojë.')}
-            </p>
-            {(resolutionFilter !== 'all' || selectedStream !== 'all' || selectedTopic !== 'all' || selectedOrigin !== 'all' || searchQuery || scopeToMine) && (
-              <button
-                type="button"
-                onClick={clearNewsFilters}
-                className="mt-5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                {dt('Pastro filtrat')}
-              </button>
-            )}
           </div>
-        )}
+          )}
+          </div>
 
           {/*
             Right rail: notices and a live feed of the most recent items.

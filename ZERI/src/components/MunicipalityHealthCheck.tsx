@@ -1,19 +1,21 @@
 import { dt } from '@/src/lib/dt';
 import { useStore } from '../lib/store';
+import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { BarChart3, FileText, CheckCircle2, ShieldAlert, Award } from 'lucide-react';
 import { cn } from '../lib/utils';
 
 export function MunicipalityHealthCheck({ selectedMunicipality }: { selectedMunicipality: string }) {
   const reports = useStore(state => state.reports);
+  const specificScope = isSpecificScope(selectedMunicipality);
 
   // Filter reports according to selected municipality
-  const filteredReports = reports.filter(r => 
-    !selectedMunicipality || r.location?.municipality === selectedMunicipality
+  const filteredReports = reports.filter(r =>
+    !specificScope || (r.location?.municipality && scopeKey(r.location.municipality) === scopeKey(selectedMunicipality))
   );
 
   const totalReports = filteredReports.length;
-  const resolvedReports = filteredReports.filter(r => r.status === 'Resolved').length;
-  const activeReports = filteredReports.filter(r => r.status !== 'Resolved' && r.status !== 'Rejected').length;
+  const resolvedReports = filteredReports.filter(r => r.status === 'Resolved' || r.status === 'Closed').length;
+  const activeReports = filteredReports.filter(r => r.status !== 'Resolved' && r.status !== 'Closed' && r.status !== 'Rejected').length;
   const criticalReports = filteredReports.filter(r => r.urgency === 'Kritike' || r.urgency === 'E lartë').length;
 
   const currentEfficiency = totalReports > 0 ? Math.round((resolvedReports / totalReports) * 100) : 0;
@@ -99,10 +101,10 @@ Aktualisht, në sistem ndodhen ${activeReports} raste aktive që janë duke u tr
   const getGradeColor = (g: string) => {
     switch (g) {
       case 'A+':
-      case 'A': return 'text-emerald-600 bg-emerald-50 border-emerald-200';
-      case 'B': return 'text-blue-600 bg-blue-50 border-blue-200';
-      case 'C': return 'text-amber-600 bg-amber-50 border-amber-200';
-      default: return 'text-rose-600 bg-rose-50 border-rose-200';
+      case 'A': return 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:text-emerald-300 dark:bg-emerald-950/40 dark:border-emerald-500/30';
+      case 'B': return 'text-blue-700 bg-blue-50 border-blue-200 dark:text-blue-300 dark:bg-blue-950/40 dark:border-blue-500/30';
+      case 'C': return 'text-amber-700 bg-amber-50 border-amber-200 dark:text-amber-300 dark:bg-amber-950/40 dark:border-amber-500/30';
+      default: return 'text-rose-700 bg-rose-50 border-rose-200 dark:text-rose-300 dark:bg-rose-950/40 dark:border-rose-500/30';
     }
   };
 
@@ -142,33 +144,33 @@ Aktualisht, në sistem ndodhen ${activeReports} raste aktive që janë duke u tr
           </div>
 
           {/* Efficiency Card */}
-          <div className="border-2 border-slate-200/60 dark:border-white/10 bg-neutral-50 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200 dark:text-slate-200">
+          <div className="rounded-xl border border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200">
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{dt(`Zgjidhshmëria`)}</p>
               <p className="text-3xl font-bold title-serif text-slate-900 dark:text-white mt-1">{currentEfficiency}%</p>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600">{resolvedReports}{dt(`raste`)}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{resolvedReports} {dt(`raste`)}</p>
             </div>
-            <CheckCircle2 className="w-8 h-8 text-emerald-600 opacity-40" />
+            <CheckCircle2 className="w-8 h-8 text-emerald-600 dark:text-emerald-400 opacity-40" />
           </div>
 
           {/* Critical Cards */}
-          <div className="border-2 border-slate-200/60 dark:border-white/10 bg-neutral-50 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200 dark:text-slate-200">
+          <div className="rounded-xl border border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200">
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{dt(`Çështje Kritike`)}</p>
-              <p className="text-3xl font-bold title-serif text-rose-600 mt-1">{criticalReports}</p>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600">{dt(`Rrezik i Lartë`)}</p>
+              <p className="text-3xl font-bold title-serif text-rose-600 dark:text-rose-400 mt-1">{criticalReports}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-rose-600 dark:text-rose-400">{dt(`Rrezik i Lartë`)}</p>
             </div>
-            <ShieldAlert className="w-8 h-8 text-rose-600 opacity-40" />
+            <ShieldAlert className="w-8 h-8 text-rose-600 dark:text-rose-400 opacity-40" />
           </div>
 
           {/* Category Card */}
-          <div className="border-2 border-slate-200/60 dark:border-white/10 bg-neutral-50 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200 dark:text-slate-200">
+          <div className="rounded-xl border border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800/80 p-4 flex items-center justify-between shadow-sm dark:shadow-none text-slate-800 dark:text-slate-200">
             <div>
               <p className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{dt(`Ndotësi Kryesor`)}</p>
               <p className="text-sm font-bold title-serif text-slate-900 dark:text-white mt-2 uppercase truncate max-w-[150px]">{topCategory}</p>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{dt(`Më i raportuari`)}</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">{dt(`Më i raportuari`)}</p>
             </div>
-            <FileText className="w-8 h-8 text-blue-600 opacity-40" />
+            <FileText className="w-8 h-8 text-blue-600 dark:text-blue-400 opacity-40" />
           </div>
         </div>
 
@@ -192,7 +194,7 @@ Aktualisht, në sistem ndodhen ${activeReports} raste aktive që janë duke u tr
             <ul className="space-y-3">
               {recommendations.map((rec, i) => (
                 <li key={i} className="flex gap-2 text-xs md:text-sm text-slate-500 dark:text-slate-400 leading-relaxed font-sans">
-                  <span className="w-5 h-5 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-[10px] shrink-0 animate-pulse">
+                  <span className="w-5 h-5 rounded-full bg-slate-900 dark:bg-slate-700 text-white flex items-center justify-center font-bold text-[10px] shrink-0">
                     {i + 1}
                   </span>
                   <span>{rec}</span>
@@ -203,7 +205,7 @@ Aktualisht, në sistem ndodhen ${activeReports} raste aktive që janë duke u tr
         </div>
 
         <div className="flex justify-between items-center pt-4 border-t border-slate-200/60 dark:border-white/10">
-          <span className="text-[10px] text-neutral-400 font-mono">{dt(`Gjeneruar në mënyrë automatike nga sistemet e databazës në kohë reale bazuar në`)} {totalReports}{dt(`raste të raportuara.`)}</span>
+          <span className="text-[10px] text-neutral-400 font-mono">{dt(`Gjeneruar në mënyrë automatike nga sistemet e databazës në kohë reale bazuar në`)} {totalReports} {dt(`raste të raportuara.`)}</span>
         </div>
       </div>
     </div>
