@@ -327,6 +327,16 @@ export function ServiceStatusPanel({ health }: { health: ServiceHealth & { reche
       tone: health.dataSource === 'firestore' ? 'emerald' : health.dataSource === null ? 'slate' : 'red',
     },
     {
+      label: 'Gemini AI',
+      value:
+        health.aiConfigured === null
+          ? '–'
+          : health.aiConfigured
+            ? dt(`Aktiv`)
+            : 'Mungon GEMINI_API_KEY',
+      tone: health.aiConfigured === true ? 'emerald' : health.aiConfigured === false ? 'amber' : 'slate',
+    },
+    {
       label: dt(`Lidhja e shfletuesit`),
       value: health.online ? dt(`Online`) : dt(`Offline`),
       tone: health.online ? 'emerald' : 'red',

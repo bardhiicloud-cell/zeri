@@ -20,6 +20,8 @@ export interface ServiceHealth {
   uptimeSeconds: number | null;
   /** `firestore` when the server can reach its data source, else `unavailable`. */
   dataSource: string | null;
+  /** Whether the server has a configured Gemini API key for live Vision/AI verification. */
+  aiConfigured: boolean | null;
   checkedAt: number | null;
   /** The browser's own view of its connection. */
   online: boolean;
@@ -51,6 +53,7 @@ const INITIAL: ServiceHealth = {
   latencyMs: null,
   uptimeSeconds: null,
   dataSource: null,
+  aiConfigured: null,
   checkedAt: null,
   online: typeof navigator === 'undefined' ? true : navigator.onLine,
 };
@@ -71,6 +74,7 @@ export function useServiceHealth(): ServiceHealth & { recheck: () => void } {
       const startedAt = performance.now();
       let probe: Probe = { reachable: false, latencyMs: null, dataSource: null };
       let uptimeSeconds: number | null = null;
+      let aiConfigured: boolean | null = null;
 
       try {
         const response = await fetch('/api/health', { cache: 'no-store', signal: controller.signal });
@@ -83,6 +87,7 @@ export function useServiceHealth(): ServiceHealth & { recheck: () => void } {
             dataSource: typeof body.dataSource === 'string' ? body.dataSource : null,
           };
           uptimeSeconds = typeof body.uptimeSeconds === 'number' ? body.uptimeSeconds : null;
+          aiConfigured = typeof body.aiConfigured === 'boolean' ? body.aiConfigured : null;
         }
       } catch {
         // Network failure or timeout: the probe stays unreachable.
@@ -96,6 +101,7 @@ export function useServiceHealth(): ServiceHealth & { recheck: () => void } {
         latencyMs: probe.latencyMs,
         uptimeSeconds,
         dataSource: probe.dataSource,
+        aiConfigured,
         checkedAt: Date.now(),
         online,
       });

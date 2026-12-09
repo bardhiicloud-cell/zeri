@@ -653,6 +653,7 @@ export default function ReportIssue() {
           flow: 'report',
           originalFileName: picked.name,
           originalLastModified: picked.lastModified,
+          originalMimeType: picked.type,
           context: {
             title,
             description,
@@ -1215,16 +1216,57 @@ export default function ReportIssue() {
                
                {mediaItems.length > 0 && (() => {
                  const isScanningNow = mediaItems.some(m => m.scanStatus === 'scanning');
-                 const isDegradedOnly = !isScanningNow && mediaItems.every(m => m.scanInfo?.degraded);
+                 const verifiedWithAi = mediaItems.find(m => m.scanStatus === 'verified' && m.scanInfo && !m.scanInfo.degraded);
+                 const isDegradedOnly = !isScanningNow && !verifiedWithAi;
+                 if (!isScanningNow && verifiedWithAi?.scanInfo) {
+                   const info = verifiedWithAi.scanInfo;
+                   return (
+                     <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-4 md:p-5 text-white shadow-lg">
+                       <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
+                         <div className="flex items-center gap-2">
+                           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                           <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                             Gemini AI Forensics
+                           </span>
+                         </div>
+                         <div className="flex flex-wrap items-center gap-1.5">
+                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-black text-emerald-200">
+                             {Math.round(info.authenticityScore)}% Autenticitet
+                           </span>
+                           {info.detectedCountryOrContext && (
+                             <span className="inline-flex items-center rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-sky-200">
+                               {info.detectedCountryOrContext}
+                             </span>
+                           )}
+                         </div>
+                       </div>
+                       <p className="mt-3 text-xs font-semibold leading-relaxed text-slate-100">
+                         {info.forensicsSummary || dt('Dëshmitë u kontrolluan nga Gemini AI (autentike nga Kosova dhe në përputhje me ligjin). Mund të vazhdoni te hapi tjetër.')}
+                       </p>
+                       {(info.suggestedCategory || info.suggestedUrgency) && (
+                         <div className="mt-3 flex flex-wrap items-center gap-2 pt-2.5 border-t border-white/10 text-[11px]">
+                           {info.suggestedCategory && (
+                             <span className="rounded-lg bg-indigo-500/25 border border-indigo-400/30 px-2.5 py-1 font-bold text-indigo-100">
+                               {info.suggestedCategory}
+                             </span>
+                           )}
+                           {info.suggestedUrgency && (
+                             <span className="rounded-lg bg-amber-500/20 border border-amber-400/30 px-2.5 py-1 font-bold text-amber-200">
+                               Urgjenca: {info.suggestedUrgency}
+                             </span>
+                           )}
+                         </div>
+                       )}
+                     </div>
+                   );
+                 }
                  return (
                    <div className={`${isDegradedOnly ? 'bg-amber-950/95 border-amber-400' : 'bg-blue-900 border-emerald-400'} border-l-4 rounded-l-xl p-3 md:p-5 flex gap-3 text-white items-start`}>
                      <Sparkles className={`w-4 h-4 md:w-5 md:h-5 flex-shrink-0 ${isDegradedOnly ? 'text-amber-300' : 'text-emerald-300'}`} />
                      <p className="text-xs md:text-xs font-bold tracking-wide leading-relaxed">
                        {isScanningNow
                          ? dt('Gemini AI po skanon dëshminë tuaj për autenticitet gjeografik në Kosovë, detektim kundër AI dhe përputhshmëri ligjore...')
-                         : isDegradedOnly
-                           ? dt('Dëshmia kaloi kontrollin bazik të sigurisë. Mund të vazhdoni te hapi tjetër.')
-                           : dt('Dëshmitë u kontrolluan nga Gemini AI (autentike nga Kosova dhe në përputhje me ligjin). Mund të vazhdoni te hapi tjetër.')}
+                         : dt('Dëshmia kaloi kontrollin bazik të sigurisë. Mund të vazhdoni te hapi tjetër.')}
                      </p>
                    </div>
                  );

@@ -21,10 +21,138 @@ export type {
   VerificationFlow,
 };
 
+export interface ImageVisualMetrics {
+  width: number;
+  height: number;
+  lumaStdDev: number;
+  flatBlockRatio: number;
+}
+
+export interface VisualMetricsDecision {
+  rejected: boolean;
+  rejectionCode: 'NONE' | 'IRRELEVANT_OR_FAKE' | 'STOCK_OR_SCREENSHOT';
+  reasonSq: string;
+}
+
+/**
+ * Samples RGBA pixel data to measure luminance variance and flat-color UI block density.
+ * Real camera photos have sensor noise & gradients; blank images have near-zero variance,
+ * and PNG screenshots of websites/apps/maps have high flat-color block density.
+ */
+export function computeImageVisualMetrics(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+): { lumaStdDev: number; flatBlockRatio: number } {
+  if (width <= 0 || height <= 0 || data.length < width * height * 4) {
+    return { lumaStdDev: 0, flatBlockRatio: 0 };
+  }
+
+  const step = Math.max(1, Math.floor(Math.sqrt((width * height) / 4096)));
+  let count = 0;
+  let sum = 0;
+  let sumSq = 0;
+  let pairCount = 0;
+  let flatCount = 0;
+
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      const idx = (y * width + x) * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+      count += 1;
+      sum += luma;
+      sumSq += luma * luma;
+
+      if (x + step < width) {
+        const rIdx = (y * width + (x + step)) * 4;
+        const diff =
+          Math.abs(r - data[rIdx]) +
+          Math.abs(g - data[rIdx + 1]) +
+          Math.abs(b - data[rIdx + 2]);
+        pairCount += 1;
+        if (diff <= 3) flatCount += 1;
+      }
+
+      if (y + step < height) {
+        const dIdx = ((y + step) * width + x) * 4;
+        const diff =
+          Math.abs(r - data[dIdx]) +
+          Math.abs(g - data[dIdx + 1]) +
+          Math.abs(b - data[dIdx + 2]);
+        pairCount += 1;
+        if (diff <= 3) flatCount += 1;
+      }
+    }
+  }
+
+  const mean = count > 0 ? sum / count : 0;
+  const variance = count > 0 ? Math.max(0, sumSq / count - mean * mean) : 0;
+  const lumaStdDev = Math.sqrt(variance);
+  const flatBlockRatio = pairCount > 0 ? flatCount / pairCount : 0;
+  return { lumaStdDev, flatBlockRatio };
+}
+
+/**
+ * Pure client-side visual pixel forensics check run before uploading to the server.
+ * Protects civic report & donation flows from tiny icons, blank frames, and renamed PNG UI screenshots.
+ */
+export function analyzeImageVisualMetrics(
+  metrics: ImageVisualMetrics,
+  opts: { flow: MediaVerificationFlow; mimeType: string; captureSource?: CaptureSource },
+): VisualMetricsDecision {
+  const { flow, mimeType, captureSource = 'gallery' } = opts;
+  if (flow !== 'report' && flow !== 'donation') {
+    return { rejected: false, rejectionCode: 'NONE', reasonSq: '' };
+  }
+
+  if (metrics.width < 160 || metrics.height < 160) {
+    return {
+      rejected: true,
+      rejectionCode: 'IRRELEVANT_OR_FAKE',
+      reasonSq:
+        'Fotoja ka rezolucion shumë të ulët (ikonë ose miniaturë). Ju lutemi ngarkoni një foto reale dhe të qartë nga terreni.',
+    };
+  }
+
+  if (metrics.lumaStdDev < 6) {
+    return {
+      rejected: true,
+      rejectionCode: 'IRRELEVANT_OR_FAKE',
+      reasonSq:
+        'Imazhi duket bosh ose me ngjyrë të vetme. Ju lutemi ngarkoni një fotografi autentike të problemit.',
+    };
+  }
+
+  if (
+    captureSource !== 'camera' &&
+    mimeType.toLowerCase() === 'image/png' &&
+    metrics.flatBlockRatio > 0.72
+  ) {
+    return {
+      rejected: true,
+      rejectionCode: 'STOCK_OR_SCREENSHOT',
+      reasonSq:
+        'Ky skedar PNG ka karakteristika të pamjes së ekranit (screenshot / ndërfaqe digjitale). Ju lutemi ngarkoni fotografi reale të shkrepur në terren në Kosovë.',
+    };
+  }
+
+  return { rejected: false, rejectionCode: 'NONE', reasonSq: '' };
+}
+
 /**
  * Converts an image File into a compressed JPEG base64 payload (max 1024px) for fast Gemini Vision inspection.
  */
-export async function imageFileToFrame(file: File): Promise<{ data: string; mimeType: string; width: number; height: number }> {
+export async function imageFileToFrame(file: File): Promise<{
+  data: string;
+  mimeType: string;
+  width: number;
+  height: number;
+  lumaStdDev?: number;
+  flatBlockRatio?: number;
+}> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();
@@ -44,10 +172,20 @@ export async function imageFileToFrame(file: File): Promise<{ data: string; mime
           return;
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        let lumaStdDev: number | undefined;
+        let flatBlockRatio: number | undefined;
+        try {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const visual = computeImageVisualMetrics(imgData.data, canvas.width, canvas.height);
+          lumaStdDev = visual.lumaStdDev;
+          flatBlockRatio = visual.flatBlockRatio;
+        } catch {
+          /* canvas taint or unsupported environment: skip pixel forensics */
+        }
         const dataUrl = canvas.toDataURL('image/jpeg', 0.76);
         URL.revokeObjectURL(url);
         const base64 = dataUrl.replace(/^data:[^,]+,/, '');
-        resolve({ data: base64, mimeType: 'image/jpeg', width: origW, height: origH });
+        resolve({ data: base64, mimeType: 'image/jpeg', width: origW, height: origH, lumaStdDev, flatBlockRatio });
       } catch (err) {
         URL.revokeObjectURL(url);
         reject(err);
@@ -152,6 +290,7 @@ export async function scanMediaWithGemini(options: {
   flow?: MediaVerificationFlow;
   originalFileName?: string;
   originalLastModified?: number;
+  originalMimeType?: string;
   context?: {
     title?: string;
     description?: string;
@@ -160,9 +299,19 @@ export async function scanMediaWithGemini(options: {
     lng?: number;
   };
 }): Promise<MediaVerificationResult> {
-  const { file, mediaType, captureSource, flow = 'report', originalFileName, originalLastModified, context } = options;
+  const {
+    file,
+    mediaType,
+    captureSource,
+    flow = 'report',
+    originalFileName,
+    originalLastModified,
+    originalMimeType,
+    context,
+  } = options;
   const effectiveName = originalFileName || file.name;
   const effectiveLastModified = originalLastModified ?? file.lastModified;
+  const effectiveMimeType = originalMimeType || file.type;
 
   // 1. Instant local metadata & filename heuristics check
   const heuristics = evaluateFileMetadataHeuristics(
@@ -170,7 +319,7 @@ export async function scanMediaWithGemini(options: {
       name: effectiveName,
       sizeBytes: file.size,
       lastModified: effectiveLastModified,
-      mimeType: file.type,
+      mimeType: effectiveMimeType,
     },
     captureSource,
     Date.now(),
@@ -203,6 +352,34 @@ export async function scanMediaWithGemini(options: {
   try {
     if (mediaType === 'image' || file.type.startsWith('image/')) {
       const f = await imageFileToFrame(file);
+      if (typeof f.lumaStdDev === 'number' && typeof f.flatBlockRatio === 'number') {
+        const visualDecision = analyzeImageVisualMetrics(
+          {
+            width: f.width,
+            height: f.height,
+            lumaStdDev: f.lumaStdDev,
+            flatBlockRatio: f.flatBlockRatio,
+          },
+          { flow, mimeType: effectiveMimeType, captureSource },
+        );
+        if (visualDecision.rejected) {
+          return {
+            approved: false,
+            shouldDelete: true,
+            verdict: 'rejected',
+            rejectionCode: visualDecision.rejectionCode,
+            isAiGenerated: false,
+            isForeignOrStock: visualDecision.rejectionCode === 'STOCK_OR_SCREENSHOT',
+            isLegallyCompliant: true,
+            isRelevantCivicIssue: false,
+            authenticityScore: 0,
+            captureSource,
+            detectedCountryOrContext: 'Bllokuar nga filtri vizual forenzik',
+            reasonSq: visualDecision.reasonSq,
+            forensicsSummary: visualDecision.reasonSq,
+          };
+        }
+      }
       frames = [{ data: f.data, mimeType: f.mimeType }];
       width = f.width;
       height = f.height;
@@ -251,7 +428,7 @@ export async function scanMediaWithGemini(options: {
             lastModified: effectiveLastModified,
             width,
             height,
-            mimeType: file.type,
+            mimeType: effectiveMimeType,
           },
           context: context ?? {},
         }),

@@ -5,7 +5,12 @@ vi.mock('../../src/lib/firebase', () => ({
 }));
 
 import { postPublic } from '../../src/lib/publicSubmit';
-import { scanMediaWithGemini, verifySubmissionWithAI } from '../../src/lib/aiMediaScanner';
+import {
+  analyzeImageVisualMetrics,
+  computeImageVisualMetrics,
+  scanMediaWithGemini,
+  verifySubmissionWithAI,
+} from '../../src/lib/aiMediaScanner';
 
 describe('src/lib/publicSubmit & verifySubmissionWithAI', () => {
   const origFetch = globalThis.fetch;
@@ -127,5 +132,89 @@ describe('src/lib/publicSubmit & verifySubmissionWithAI', () => {
     const pdfFile = new File(['%PDF-1.4'], 'raport_mjekesor.pdf', { type: 'application/pdf' });
     const pdfOk = await scanMediaWithGemini({ file: pdfFile, captureSource: 'gallery', mediaType: 'document', flow: 'health_doc' });
     expect(pdfOk.approved).toBe(true);
+  });
+
+  it('computes visual pixel metrics accurately for solid, UI-flat, and textured images', () => {
+    expect(computeImageVisualMetrics(new Uint8ClampedArray(0), 0, 0)).toEqual({
+      lumaStdDev: 0,
+      flatBlockRatio: 0,
+    });
+
+    const w = 32;
+    const h = 32;
+    // Solid flat gray image -> 0 lumaStdDev, 1.0 flatBlockRatio
+    const solid = new Uint8ClampedArray(w * h * 4);
+    for (let i = 0; i < w * h; i += 1) {
+      solid[i * 4] = 120;
+      solid[i * 4 + 1] = 120;
+      solid[i * 4 + 2] = 120;
+      solid[i * 4 + 3] = 255;
+    }
+    const solidMetrics = computeImageVisualMetrics(solid, w, h);
+    expect(solidMetrics.lumaStdDev).toBeLessThan(0.1);
+    expect(solidMetrics.flatBlockRatio).toBe(1);
+
+    // High-contrast noisy photo-like pattern -> high lumaStdDev, low flatBlockRatio
+    const photo = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = (y * w + x) * 4;
+        const val = ((x * 37 + y * 73) * 19) % 256;
+        photo[idx] = val;
+        photo[idx + 1] = (val + 50) % 256;
+        photo[idx + 2] = (val + 110) % 256;
+        photo[idx + 3] = 255;
+      }
+    }
+    const photoMetrics = computeImageVisualMetrics(photo, w, h);
+    expect(photoMetrics.lumaStdDev).toBeGreaterThan(30);
+    expect(photoMetrics.flatBlockRatio).toBeLessThan(0.1);
+  });
+
+  it('enforces client-side visual forensics on report/donation while sparing documents and real photos', () => {
+    // Tiny thumbnail rejected
+    const tiny = analyzeImageVisualMetrics(
+      { width: 64, height: 64, lumaStdDev: 40, flatBlockRatio: 0.1 },
+      { flow: 'report', mimeType: 'image/jpeg' },
+    );
+    expect(tiny.rejected).toBe(true);
+    expect(tiny.rejectionCode).toBe('IRRELEVANT_OR_FAKE');
+
+    // Blank solid image rejected
+    const blank = analyzeImageVisualMetrics(
+      { width: 800, height: 600, lumaStdDev: 2.1, flatBlockRatio: 0.99 },
+      { flow: 'donation', mimeType: 'image/jpeg' },
+    );
+    expect(blank.rejected).toBe(true);
+    expect(blank.rejectionCode).toBe('IRRELEVANT_OR_FAKE');
+
+    // Renamed PNG UI screenshot rejected on gallery report
+    const screenshot = analyzeImageVisualMetrics(
+      { width: 1280, height: 720, lumaStdDev: 42, flatBlockRatio: 0.86 },
+      { flow: 'report', mimeType: 'image/png', captureSource: 'gallery' },
+    );
+    expect(screenshot.rejected).toBe(true);
+    expect(screenshot.rejectionCode).toBe('STOCK_OR_SCREENSHOT');
+
+    // Real camera photo accepted even if PNG
+    const cameraCapture = analyzeImageVisualMetrics(
+      { width: 1280, height: 720, lumaStdDev: 42, flatBlockRatio: 0.86 },
+      { flow: 'report', mimeType: 'image/png', captureSource: 'camera' },
+    );
+    expect(cameraCapture.rejected).toBe(false);
+
+    // Real gallery JPEG photo accepted
+    const realPhoto = analyzeImageVisualMetrics(
+      { width: 1600, height: 1200, lumaStdDev: 48, flatBlockRatio: 0.18 },
+      { flow: 'report', mimeType: 'image/jpeg', captureSource: 'gallery' },
+    );
+    expect(realPhoto.rejected).toBe(false);
+
+    // Non-report/donation flows (health_doc, news_tip, forum) are spared
+    const healthDoc = analyzeImageVisualMetrics(
+      { width: 100, height: 100, lumaStdDev: 1, flatBlockRatio: 0.95 },
+      { flow: 'health_doc', mimeType: 'image/png' },
+    );
+    expect(healthDoc.rejected).toBe(false);
   });
 });

@@ -14,6 +14,7 @@ const COLUMNS = [
       { to: '/harta', label: 'Harta e Raporteve' },
       { to: '/detailed-registry', label: 'Regjistri i Raporteve' },
       { to: '/statistikat', label: 'Statistikat' },
+      { to: '/lajme', label: 'Lajmet' },
     ],
   },
   {
@@ -33,6 +34,8 @@ const COLUMNS = [
       { to: '/kontakt-numrat', label: 'Numrat & Institucionet' },
       { to: '/komunat', label: 'Komunat' },
       { to: '/shendetesia', label: 'Regjistri Shëndetësor' },
+      { to: '/kosova', label: 'Kosova' },
+      { to: '/historia-e-uck', label: 'Historia e UÇK-së' },
       { to: '/ndihma', label: 'Qendra e Ndihmës' },
     ],
   },
