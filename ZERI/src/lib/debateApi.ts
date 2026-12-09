@@ -114,7 +114,7 @@ export interface AdRequestRow {
   packageId: string;
   notes: string;
   postId: string;
-  status: 'pending' | 'contacted' | 'approved' | 'active' | 'completed' | 'rejected';
+  status: 'pending' | 'payment_confirmed' | 'contacted' | 'approved' | 'active' | 'completed' | 'rejected';
   paymentStatus: 'paid' | 'unpaid';
   paymentCode: string;
   createdAtMs: number;

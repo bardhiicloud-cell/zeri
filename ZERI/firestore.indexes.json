@@ -1,7 +1,6 @@
 {
   "indexes": [
     {
-      "//": "Reels feed (src/lib/reels.ts fetchReelsPage): visible reels, newest first, paged with startAfter.",
       "collectionGroup": "forumReels",
       "queryScope": "COLLECTION",
       "fields": [
@@ -16,7 +15,6 @@
       ]
     },
     {
-      "//": "Public debate feed and its pagination (useForumFeed): public posts, newest first.",
       "collectionGroup": "forumPosts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -31,7 +29,6 @@
       ]
     },
     {
-      "//": "Moderator queue of comment / account / ad reports (AdminForumReports).",
       "collectionGroup": "forumReports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -46,7 +43,6 @@
       ]
     },
     {
-      "//": "Scheduled posts: a user's pending list, and the publisher's due scan (server/scheduledPosts.ts).",
       "collectionGroup": "forumScheduled",
       "queryScope": "COLLECTION",
       "fields": [
@@ -79,7 +75,6 @@
       ]
     },
     {
-      "//": "Hashtag page (HashtagSheet): public posts carrying a tag, newest first.",
       "collectionGroup": "forumPosts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -98,7 +93,6 @@
       ]
     },
     {
-      "//": "An author's own posts, including followers-only ones (useForumFeed).",
       "collectionGroup": "forumPosts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -113,7 +107,6 @@
       ]
     },
     {
-      "//": "Followers-only feed (server/forumFeed.ts): posts of the accounts I follow.",
       "collectionGroup": "forumPosts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -132,7 +125,6 @@
       ]
     },
     {
-      "//": "Stories feed (ForumStories.tsx): visible, not expired, latest expiry first.",
       "collectionGroup": "forumStories",
       "queryScope": "COLLECTION",
       "fields": [
@@ -147,7 +139,6 @@
       ]
     },
     {
-      "//": "Profile Reels tab, owner view (fetchReelsByAuthor with hidden included).",
       "collectionGroup": "forumReels",
       "queryScope": "COLLECTION",
       "fields": [
@@ -162,7 +153,6 @@
       ]
     },
     {
-      "//": "Profile Reels tab, visitor view (visible reels of one author).",
       "collectionGroup": "forumReels",
       "queryScope": "COLLECTION",
       "fields": [
@@ -181,7 +171,6 @@
       ]
     },
     {
-      "//": "Hashtag search for Reels (fetchReelsByHashtag).",
       "collectionGroup": "forumReels",
       "queryScope": "COLLECTION",
       "fields": [
@@ -200,7 +189,6 @@
       ]
     },
     {
-      "//": "Moderator queue of open Reel reports (fetchOpenReelReports).",
       "collectionGroup": "forumReelReports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -215,7 +203,6 @@
       ]
     },
     {
-      "//": "Newsroom review queue: list work facts awaiting verification, newest first. The app queries workFacts where review == 'pending' and orders by createdAt.",
       "collectionGroup": "workFacts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -230,7 +217,6 @@
       ]
     },
     {
-      "//": "Confirmed work facts for one report, in submission order. The report detail view shows what a municipality says it fixed, oldest first.",
       "collectionGroup": "workFacts",
       "queryScope": "COLLECTION",
       "fields": [
@@ -249,18 +235,6 @@
       ]
     },
     {
-      "//": "Editorial audit log, newest first. The admin panel and the yearly transparency report both read this collection ordered by `at`.",
-      "collectionGroup": "editorialLog",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
-          "fieldPath": "at",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "//": "Denied editorial attempts, for the public transparency report. Queries editorialLog where denied == true.",
       "collectionGroup": "editorialLog",
       "queryScope": "COLLECTION",
       "fields": [
@@ -275,7 +249,6 @@
       ]
     },
     {
-      "//": "Denied attempts grouped by the municipality that made them, which is the figure the transparency report publishes.",
       "collectionGroup": "editorialLog",
       "queryScope": "COLLECTION",
       "fields": [
@@ -294,7 +267,6 @@
       ]
     },
     {
-      "//": "A municipality's own report queue: reports for one municipality in a public-record status, newest first. Mirrors the server query in GET /api/v1/municipality/reports.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -313,7 +285,6 @@
       ]
     },
     {
-      "//": "News sidebar live activity: the newest public report events across all communes. Backs the 'Njoftime Live' feed.",
       "collectionGroup": "report_events",
       "queryScope": "COLLECTION",
       "fields": [
@@ -328,7 +299,6 @@
       ]
     },
     {
-      "//": "Live activity filtered to one of the 38 communes, newest first. Backs the sidebar commune filter.",
       "collectionGroup": "report_events",
       "queryScope": "COLLECTION",
       "fields": [
@@ -347,7 +317,6 @@
       ]
     },
     {
-      "//": "Full lifecycle history for a single report, oldest first. Backs the Track ID timeline and admin detail view.",
       "collectionGroup": "report_events",
       "queryScope": "COLLECTION",
       "fields": [
@@ -362,7 +331,6 @@
       ]
     },
     {
-      "//": "Public broadcasts, published first, newest first. Backs the bell's general-notifications tab with pagination.",
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [
@@ -381,7 +349,6 @@
       ]
     },
     {
-      "//": "A recipient's personal notifications, newest first. Backs the bell's report-notifications tab.",
       "collectionGroup": "notifications",
       "queryScope": "COLLECTION",
       "fields": [
@@ -396,7 +363,6 @@
       ]
     },
     {
-      "//": "A user's read markers for broadcasts, so the bell can page through what they have already seen.",
       "collectionGroup": "notificationReads",
       "queryScope": "COLLECTION",
       "fields": [
@@ -411,7 +377,6 @@
       ]
     },
     {
-      "//": "Duplicate-submission guard in POST /api/v1/reports: same author, same title, within the last 10 minutes. Without this index the query fails and the guard silently fails open.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -430,7 +395,6 @@
       ]
     },
     {
-      "//": "Per-author submission rate window in POST /api/v1/reports (5 reports / 10 minutes).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -445,7 +409,6 @@
       ]
     },
     {
-      "//": "One direction of a staff <-> municipality thread, newest first: GET /api/v1/messages/:otherUid.",
       "collectionGroup": "messages",
       "queryScope": "COLLECTION",
       "fields": [
@@ -464,7 +427,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [status], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -479,7 +441,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [urgency], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -494,7 +455,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [location.municipality], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -509,7 +469,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [status, urgency], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -528,7 +487,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [location.municipality, urgency], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -547,7 +505,6 @@
       ]
     },
     {
-      "//": "Admin reports list (GET /api/v1/admin/reports): equality on [location.municipality, status, urgency], newest first. Listed in server/reportQuery.ts REQUIRED_REPORT_INDEXES and checked by tests/server/reportQuery.test.ts.",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -570,7 +527,6 @@
       ]
     },
     {
-      "//": "\"Të miat\" in the admin reports list: the reports one person has taken on, newest first (server/reportQuery.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -585,7 +541,6 @@
       ]
     },
     {
-      "//": "\"Të miat\" filtered by status (server/reportQuery.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -604,7 +559,6 @@
       ]
     },
     {
-      "//": "Work inbox: the reports that have waited longest in a status, oldest first (server/reportQuery.ts, order=oldest).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -619,7 +573,6 @@
       ]
     },
     {
-      "//": "Work inbox inside one municipality, oldest first (server/reportQuery.ts, order=oldest).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -638,7 +591,6 @@
       ]
     },
     {
-      "//": "Team overview: one agent's recent actions and their latest action (server/teamOverview.ts).",
       "collectionGroup": "auditLogs",
       "queryScope": "COLLECTION",
       "fields": [
@@ -653,7 +605,6 @@
       ]
     },
     {
-      "//": "Transparency Center: counts by status inside one category (server/transparency.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -672,7 +623,6 @@
       ]
     },
     {
-      "//": "Transparency Center: counts by status inside one category and municipality (server/transparency.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -695,7 +645,6 @@
       ]
     },
     {
-      "//": "Reports needing attention: the `awaitingInfo` flag, newest first (server/reportQuery.ts, server/reportCase.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -710,7 +659,6 @@
       ]
     },
     {
-      "//": "Reports needing attention: the `escalated` flag, newest first (server/reportQuery.ts, server/reportCase.ts).",
       "collectionGroup": "reports",
       "queryScope": "COLLECTION",
       "fields": [
@@ -725,7 +673,6 @@
       ]
     },
     {
-      "//": "Work items (server/workItemRoutes.ts planList): a person's open work and a manager's drill-down, by deadline.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -744,7 +691,6 @@
       ]
     },
     {
-      "//": "Work items: the unassigned queue, oldest first.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -763,7 +709,6 @@
       ]
     },
     {
-      "//": "Work items: what needs a manager's attention, by deadline.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -782,7 +727,6 @@
       ]
     },
     {
-      "//": "Work items: all open work by deadline, and overdue work (range on dueAtMs).",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -797,7 +741,6 @@
       ]
     },
     {
-      "//": "Work items: open work of one kind (moderation cases, referrals, tasks).",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -816,7 +759,6 @@
       ]
     },
     {
-      "//": "Work items: one municipality's referrals.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -839,7 +781,6 @@
       ]
     },
     {
-      "//": "Work items: finished work, most recent first.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -854,7 +795,6 @@
       ]
     },
     {
-      "//": "Work items: finished work of one kind.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -873,7 +813,6 @@
       ]
     },
     {
-      "//": "Work items: one municipality's finished referrals.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -896,7 +835,6 @@
       ]
     },
     {
-      "//": "Work items: a person's finished work (history, performance).",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -915,7 +853,6 @@
       ]
     },
     {
-      "//": "Work items: the escalation scheduler pages through open items.",
       "collectionGroup": "workItems",
       "queryScope": "COLLECTION",
       "fields": [
@@ -930,7 +867,6 @@
       ]
     },
     {
-      "//": "Worker directory by municipality.",
       "collectionGroup": "workerProfiles",
       "queryScope": "COLLECTION",
       "fields": [
@@ -945,7 +881,6 @@
       ]
     },
     {
-      "//": "Worker directory by availability.",
       "collectionGroup": "workerProfiles",
       "queryScope": "COLLECTION",
       "fields": [
@@ -960,7 +895,6 @@
       ]
     },
     {
-      "//": "Worker directory by role.",
       "collectionGroup": "workerProfiles",
       "queryScope": "COLLECTION",
       "fields": [
@@ -975,7 +909,6 @@
       ]
     },
     {
-      "//": "Notifications addressed to a person.",
       "collectionGroup": "workNotifications",
       "queryScope": "COLLECTION",
       "fields": [
@@ -990,7 +923,6 @@
       ]
     },
     {
-      "//": "Notifications addressed to managers.",
       "collectionGroup": "workNotifications",
       "queryScope": "COLLECTION",
       "fields": [
@@ -1227,7 +1159,6 @@
   ],
   "fieldOverrides": [
     {
-      "//": "Erasure (server/gdpr.ts) finds a person's report comments across all reports.",
       "collectionGroup": "comments",
       "fieldPath": "authorId",
       "indexes": [
@@ -1250,7 +1181,6 @@
       ]
     },
     {
-      "//": "Erasure finds a person's poll ballots across all polls.",
       "collectionGroup": "votes",
       "fieldPath": "uid",
       "indexes": [
@@ -1273,7 +1203,6 @@
       ]
     },
     {
-      "//": "Erasure finds a person's report upvotes across all reports.",
       "collectionGroup": "upvotes",
       "fieldPath": "uid",
       "indexes": [

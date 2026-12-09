@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Request, Response } from 'express';
-import { apiRateLimiter, hasBearerToken } from '../../server/security';
+import { apiRateLimiter, hasBearerToken, isPublicUnauthenticatedApiPath } from '../../server/security';
 
-const TOKEN = 'a'.repeat(40);
+const TOKEN = `${'eyJhbGciOiJSUzI1NiJ9'}.${'eyJ1aWQiOiJzdGFmZi0xIn0'}.${'a'.repeat(32)}`;
 
-const request = (authorization: string | undefined, ip: string): Request =>
-  ({ headers: { ...(authorization ? { authorization } : {}), 'x-forwarded-for': ip }, ip, socket: { remoteAddress: ip }, connection: { remoteAddress: ip } }) as unknown as Request;
+const request = (authorization: string | undefined, ip: string, path = '/v1/admin/reports'): Request =>
+  ({ path, url: path, headers: { ...(authorization ? { authorization } : {}), 'x-forwarded-for': ip }, ip, socket: { remoteAddress: ip }, connection: { remoteAddress: ip } }) as unknown as Request;
 
 function hit(req: Request): number {
   let status = 200;
@@ -19,11 +19,20 @@ function hit(req: Request): number {
 }
 
 describe('hasBearerToken', () => {
-  it('recognises a bearer token, and nothing else', () => {
+  it('recognises a structurally valid JWT bearer token, and rejects forged opaque strings', () => {
     expect(hasBearerToken(request(`Bearer ${TOKEN}`, '1.1.1.1'))).toBe(true);
+    expect(hasBearerToken(request(`Bearer ${'a'.repeat(40)}`, '1.1.1.1'))).toBe(false);
     expect(hasBearerToken(request(undefined, '1.1.1.1'))).toBe(false);
     expect(hasBearerToken(request('Bearer x', '1.1.1.1'))).toBe(false);
     expect(hasBearerToken(request('Basic abcdefghijklmnopqrstuvwxyz', '1.1.1.1'))).toBe(false);
+  });
+
+  it('never unlocks the 900/min authenticated bucket on public unauthenticated endpoints', () => {
+    expect(isPublicUnauthenticatedApiPath(request(`Bearer ${TOKEN}`, '1.1.1.9', '/v1/public/transparency'))).toBe(true);
+    const ip = '10.0.0.99';
+    const results = Array.from({ length: 130 }, () => hit(request(`Bearer ${TOKEN}`, ip, '/v1/public/transparency')));
+    expect(results.slice(0, 120).every((status) => status === 200)).toBe(true);
+    expect(results.slice(120).some((status) => status === 429)).toBe(true);
   });
 });
 

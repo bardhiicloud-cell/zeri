@@ -72,8 +72,8 @@ describe('parseQuery', () => {
     expect(parseQuery({}, now)).toMatchObject({ ok: true, query: { from: null, to: null, municipality: '', category: '' } });
   });
 
-  it('refuses malformed, impossible, reversed and future dates, and non-string values', () => {
-    for (const raw of [{ from: '01/02/2026' }, { to: '2026-13-40' }, { from: '2026-05-01', to: '2026-04-01' }, { to: '2030-01-01' }, { from: ['2026-01-01'] }, { municipality: { a: 1 } }, { category: 'x'.repeat(81) }]) {
+  it('refuses malformed, impossible, reversed and future dates, unknown municipalities, and non-string values', () => {
+    for (const raw of [{ from: '01/02/2026' }, { to: '2026-13-40' }, { from: '2026-05-01', to: '2026-04-01' }, { to: '2030-01-01' }, { from: ['2026-01-01'] }, { municipality: { a: 1 } }, { municipality: 'Atlantis-Fake-999' }, { category: 'x'.repeat(81) }, { category: '<script>alert(1)</script>' }]) {
       expect(parseQuery(raw as never, now), JSON.stringify(raw)).toMatchObject({ ok: false });
     }
   });

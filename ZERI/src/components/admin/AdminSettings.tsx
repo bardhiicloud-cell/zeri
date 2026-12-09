@@ -1,63 +1,123 @@
 import { dt } from '@/src/lib/dt';
 import React, { useState } from 'react';
-import { Settings, Save, Database, Shield, Globe, Heart, AlertTriangle, Eye } from 'lucide-react';
+import { Settings, Save, Database, Shield, Globe, Heart, AlertTriangle, Lock } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { db } from '../../lib/firebase';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 
 export default function AdminSettings() {
   const donationUrls = useStore(state => state.donationUrls);
   const updateDonationUrls = useStore(state => state.updateDonationUrls);
+  const systemSettings = useStore(state => state.systemSettings);
 
   const [charityUrl, setCharityUrl] = useState(donationUrls.charity);
   const [maintenanceUrl, setMaintenanceUrl] = useState(donationUrls.maintenance);
-  const systemSettings = useStore(state => state.systemSettings);
   const [showReels, setShowReels] = useState(systemSettings?.showReels ?? true);
+  const [directorateName, setDirectorateName] = useState(systemSettings?.directorateName || 'Drejtoria Qendrore');
+  const [supportEmail, setSupportEmail] = useState(systemSettings?.supportEmail || 'info@zeriqytetarve.com');
+  const [require2FA, setRequire2FA] = useState(systemSettings?.require2FA ?? true);
+  const [logRetentionDays, setLogRetentionDays] = useState<number>(systemSettings?.logRetentionDays ?? 90);
   const [isSaving, setIsSaving] = useState(false);
-  // Popup fields are read straight from Firestore since store doesn't carry them.
-  const [popup, setPopup] = useState<{ enabled: boolean; title: string; message: string; severity: string }>({
-    enabled: false, title: '', message: '', severity: 'info',
+  const [isSavingPopup, setIsSavingPopup] = useState(false);
+  const [popup, setPopup] = useState<{ enabled: boolean; title: string; message: string; severity: 'info' | 'serious' | 'critical' }>({
+    enabled: systemSettings?.popupEnabled === true,
+    title: systemSettings?.popupTitle || '',
+    message: systemSettings?.popupMessage || '',
+    severity: systemSettings?.popupSeverity || 'info',
   });
 
   React.useEffect(() => {
-    import('firebase/firestore').then(({ getDoc }) => getDoc(doc(db, 'settings', 'general')).then((snap) => {
+    getDoc(doc(db, 'settings', 'general')).then((snap) => {
       if (!snap.exists()) return;
-      const data: any = snap.data();
+      const data = snap.data() as Record<string, unknown>;
+      setShowReels(data.showReels !== false);
+      if (typeof data.directorateName === 'string' && data.directorateName.trim()) {
+        setDirectorateName(data.directorateName);
+      }
+      if (typeof data.supportEmail === 'string' && data.supportEmail.trim()) {
+        setSupportEmail(data.supportEmail);
+      }
+      if (typeof data.require2FA === 'boolean') {
+        setRequire2FA(data.require2FA);
+      }
+      if (typeof data.logRetentionDays === 'number' && Number.isFinite(data.logRetentionDays)) {
+        setLogRetentionDays(data.logRetentionDays);
+      }
+      if (data.donationUrls && typeof data.donationUrls === 'object') {
+        const urls = data.donationUrls as { charity?: unknown; maintenance?: unknown };
+        if (typeof urls.charity === 'string') setCharityUrl(urls.charity);
+        if (typeof urls.maintenance === 'string') setMaintenanceUrl(urls.maintenance);
+      }
       setPopup({
         enabled: data.popupEnabled === true,
-        title: data.popupTitle || '',
-        message: data.popupMessage || '',
-        severity: data.popupSeverity || 'info',
+        title: typeof data.popupTitle === 'string' ? data.popupTitle : '',
+        message: typeof data.popupMessage === 'string' ? data.popupMessage : '',
+        severity: data.popupSeverity === 'critical' || data.popupSeverity === 'serious' ? data.popupSeverity : 'info',
       });
-    }).catch(() => {}));
+    }).catch(() => {});
   }, []);
 
   const savePopup = async () => {
+    setIsSavingPopup(true);
     try {
+      const cleanTitle = popup.title.trim().slice(0, 140);
+      const cleanMessage = popup.message.trim().slice(0, 2000);
+      if (popup.enabled && !cleanMessage) {
+        toast.error('Shkruani mesazhin e popup-it përpara aktivizimit.');
+        return;
+      }
       await setDoc(doc(db, 'settings', 'general'), {
         popupEnabled: popup.enabled,
-        popupTitle: popup.title,
-        popupMessage: popup.message,
+        popupTitle: cleanTitle,
+        popupMessage: cleanMessage,
         popupSeverity: popup.severity,
       }, { merge: true });
+      useStore.getState().setSystemSettings({
+        ...useStore.getState().systemSettings,
+        popupEnabled: popup.enabled,
+        popupTitle: cleanTitle,
+        popupMessage: cleanMessage,
+        popupSeverity: popup.severity,
+      });
       toast.success(dt('Njoftimi popup u publikua për të gjithë vizitorët!'));
     } catch (e) {
       console.error(e);
       toast.error(dt('Popup nuk u ruajt. Provoni përsëri.'));
+    } finally {
+      setIsSavingPopup(false);
     }
   };
 
   const handleSave = async () => {
     setIsSaving(true);
-    updateDonationUrls({ charity: charityUrl, maintenance: maintenanceUrl });
+    const boundedRetention = Math.min(3650, Math.max(7, Math.round(Number(logRetentionDays) || 90)));
+    const cleanDirectorate = directorateName.trim().slice(0, 120) || 'Drejtoria Qendrore';
+    const cleanEmail = supportEmail.trim().slice(0, 160);
     try {
-      await setDoc(doc(db, 'settings', 'general'), { showReels }, { merge: true });
+      await setDoc(doc(db, 'settings', 'general'), {
+        showReels,
+        directorateName: cleanDirectorate,
+        supportEmail: cleanEmail,
+        require2FA,
+        logRetentionDays: boundedRetention,
+        donationUrls: {
+          charity: charityUrl.trim(),
+          maintenance: maintenanceUrl.trim(),
+        },
+      }, { merge: true });
+      updateDonationUrls({ charity: charityUrl.trim(), maintenance: maintenanceUrl.trim() });
+      useStore.getState().setSystemSettings({
+        ...useStore.getState().systemSettings,
+        showReels,
+        directorateName: cleanDirectorate,
+        supportEmail: cleanEmail,
+        require2FA,
+        logRetentionDays: boundedRetention,
+      });
+      setLogRetentionDays(boundedRetention);
       toast.success(dt('Cilësimet e sistemit u ruajtën me sukses!'));
     } catch (e) {
-      // A failed write must say so. This used to report success ("saved
-      // locally"), so an administrator believed a setting was live when the
-      // platform never received it.
       console.error(e);
       toast.error(dt('Cilësimet nuk u ruajtën. Kontrolloni lidhjen dhe provoni përsëri.'));
     } finally {
@@ -65,128 +125,76 @@ export default function AdminSettings() {
     }
   };
 
+  const inputCls =
+    'w-full px-4 py-3 bg-neutral-100 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors';
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto md:mx-0">
-      <div className="bg-white dark:bg-slate-900 border-2 border-slate-200/60 dark:border-white/10 rounded-xl p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] dark:shadow-none transition-all duration-300 rounded-xl">
+      <div className="bg-white dark:bg-slate-900 border-2 border-slate-200/60 dark:border-white/10 rounded-xl p-6 md:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
           <h2 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-white tracking-wide title-serif flex items-center gap-3">
             <Settings className="w-8 h-8 text-rose-600" />{dt(`Cilësimet e Sistemit`)}
           </h2>
-          <button 
+          <button
+            type="button"
             onClick={handleSave}
             disabled={isSaving}
-            className="flex w-full md:w-auto items-center justify-center gap-2 bg-rose-600 text-white px-6 py-3 font-bold tracking-wide text-xs hover:bg-slate-900 transition-colors border-2 border-transparent rounded-2xl disabled:opacity-60"
+            className="flex w-full md:w-auto items-center justify-center gap-2 bg-rose-600 text-white px-6 py-3 font-bold tracking-wide text-xs hover:bg-slate-900 dark:hover:bg-rose-500 transition-colors border-2 border-transparent rounded-2xl disabled:opacity-60 cursor-pointer"
           >
             <Save className="w-4 h-4" />{dt(`Ruaj Ndryshimet`)}
           </button>
         </div>
 
         <div className="space-y-8">
-                    <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <Shield className="w-5 h-5 text-rose-600"/>{dt(`Modulet e Platformës`)}
+          <section>
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <Shield className="w-5 h-5 text-rose-600" />{dt(`Modulet e Platformës`)}
             </h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between bg-neutral-100 dark:bg-slate-800 p-4 rounded-xl border border-slate-200/60 dark:border-white/10">
                 <div>
                   <h4 className="font-bold text-sm text-slate-900 dark:text-white">{dt(`Reels / Video Për Ty`)}</h4>
-                  <p className="text-xs text-slate-500">{dt(`Shfaq ose fshih seksionin Reels nga forumi dhe menuja për përdoruesit.`)}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{dt(`Shfaq ose fshih seksionin Reels nga forumi dhe menuja për përdoruesit.`)}</p>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input type="checkbox" checked={showReels} onChange={(e) => setShowReels(e.target.checked)} className="sr-only peer" />
-                  <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
+                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
                 </label>
               </div>
             </div>
           </section>
-          
+
           <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-600"/>{dt(`Njoftim Popup Global`)}
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <Globe className="w-5 h-5 text-rose-600" />{dt(`Konfigurimi Gjeneral`)}
             </h3>
             <div className="space-y-4">
-              <div className="flex items-center gap-3 bg-neutral-50 p-4 border-2 border-slate-200/60">
-                <input
-                  type="checkbox"
-                  checked={popup.enabled}
-                  onChange={(e) => setPopup(p => ({ ...p, enabled: e.target.checked }))}
-                  className="w-5 h-5 accent-rose-600 cursor-pointer"
-                  id="popup-enabled"
-                />
-                <label htmlFor="popup-enabled" className="text-xs font-bold text-slate-900 dark:text-white tracking-wide cursor-pointer">
-                  {dt(`Aktivizo popup për të gjithë vizitorët e platformës`)}
-                </label>
-              </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">{dt('Titulli i popup-it')}</label>
+                <label htmlFor="settings-directorate" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt(`Emri i Drejtorisë`)}</label>
                 <input
+                  id="settings-directorate"
                   type="text"
-                  value={popup.title}
-                  onChange={(e) => setPopup(p => ({ ...p, title: e.target.value }))}
-                  placeholder="p.sh. Mirëmbajtje e planifikuar"
-                  className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors"
+                  value={directorateName}
+                  onChange={(e) => setDirectorateName(e.target.value)}
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">{dt('Mesazhi i popup-it')}</label>
-                <textarea
-                  value={popup.message}
-                  onChange={(e) => setPopup(p => ({ ...p, message: e.target.value }))}
-                  rows={4}
-                  placeholder={dt("Shkruani njoftimin serioz që do t'u shfaqet çdo vizitori...")}
-                  className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors resize-none"
+                <label htmlFor="settings-support-email" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt(`Emaili Mbështetës`)}</label>
+                <input
+                  id="settings-support-email"
+                  type="email"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  className={inputCls}
                 />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">{dt('Niveli i seriozitetit')}</label>
-                <div className="flex gap-2">
-                  {[
-                    { id: 'info', label: 'Info', cls: 'border-blue-300 bg-blue-50 text-blue-700 dark:bg-blue-950/40' },
-                    { id: 'serious', label: 'I rëndësishëm', cls: 'border-amber-300 bg-amber-50 text-amber-700 dark:bg-amber-950/40' },
-                    { id: 'critical', label: 'Kritik', cls: 'border-rose-300 bg-rose-50 text-rose-700 dark:bg-rose-950/40' },
-                  ].map(opt => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setPopup(p => ({ ...p, severity: opt.id }))}
-                      aria-pressed={popup.severity === opt.id}
-                      className={`flex-1 rounded-xl border px-3 py-2.5 text-xs font-bold transition ${popup.severity === opt.id ? opt.cls : 'border-slate-200 text-slate-500 hover:bg-neutral-50 dark:border-white/10'}`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={savePopup}
-                className="flex items-center gap-2 rounded-2xl bg-slate-900 px-6 py-3 text-xs font-black text-white transition hover:bg-slate-800"
-              >
-                <Eye className="w-4 h-4" /> {dt('Publiko popup-in')}
-              </button>
-              <p className="text-xs text-slate-500">Njoftimi shfaqet te çdo vizitor një herë; mesazhi i ri e riaktivizon automatikisht.</p>
-            </div>
-          </section>
-
-          <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <Globe className="w-5 h-5 text-rose-600"/>{dt(`Konfigurimi Gjeneral`)}
-            </h3>
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`Emri i Drejtorisë`)}</label>
-                <input type="text" defaultValue="Drejtoria Qendrore" className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
-              </div>
-              <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`Emaili Mbështetës`)}</label>
-                <input type="email" defaultValue="admin@qyteti.gov" className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5 text-rose-600"/>{dt(`Njoftim Popup Global`)}
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-rose-600" />{dt(`Njoftim Popup Global`)}
             </h3>
             <div className="space-y-4">
               <div className="flex items-center justify-between rounded-xl border border-slate-200/60 bg-neutral-100 px-4 py-3 dark:border-white/10 dark:bg-slate-800">
@@ -196,48 +204,50 @@ export default function AdminSettings() {
                   role="switch"
                   aria-checked={popup.enabled}
                   onClick={() => setPopup(p => ({ ...p, enabled: !p.enabled }))}
-                  className={`relative h-6 w-11 rounded-full transition-colors ${popup.enabled ? 'bg-rose-600' : 'bg-slate-300 dark:bg-slate-600'}`}
+                  className={`relative h-6 w-11 rounded-full transition-colors cursor-pointer ${popup.enabled ? 'bg-rose-600' : 'bg-slate-300 dark:bg-slate-600'}`}
                 >
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${popup.enabled ? 'left-[1.375rem]' : 'left-0.5'}`} />
                 </button>
               </div>
               <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Titulli')}</label>
+                <label htmlFor="popup-title-input" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Titulli')}</label>
                 <input
+                  id="popup-title-input"
                   type="text"
                   value={popup.title}
                   onChange={(e) => setPopup(p => ({ ...p, title: e.target.value }))}
                   placeholder={dt('p.sh. Mirëmbajtje e planifikuar')}
-                  className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors"
+                  className={inputCls}
                 />
               </div>
               <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Mesazhi')}</label>
+                <label htmlFor="popup-message-input" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Mesazhi')}</label>
                 <textarea
+                  id="popup-message-input"
                   value={popup.message}
                   onChange={(e) => setPopup(p => ({ ...p, message: e.target.value }))}
                   rows={3}
                   placeholder={dt('Shkruani njoftimin serioz...')}
-                  className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors resize-none"
+                  className={`${inputCls} resize-none`}
                 />
               </div>
               <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Niveli seriozitetit')}</label>
-                <div className="flex gap-2">
-                  {[
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt('Niveli seriozitetit')}</label>
+                <div className="flex flex-wrap gap-2">
+                  {([
                     { id: 'info', label: dt('Njoftim') },
                     { id: 'serious', label: dt('I rëndësishëm') },
                     { id: 'critical', label: dt('I menjëhershëm') },
-                  ].map(level => (
+                  ] as const).map(level => (
                     <button
                       key={level.id}
                       type="button"
                       onClick={() => setPopup(p => ({ ...p, severity: level.id }))}
                       aria-pressed={popup.severity === level.id}
-                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                      className={`rounded-xl border px-3 py-2 text-xs font-bold transition cursor-pointer ${
                         popup.severity === level.id
                           ? 'border-rose-600 bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
-                          : 'border-slate-200 text-slate-600 hover:bg-neutral-100 dark:border-white/10 dark:text-slate-300'
+                          : 'border-slate-200 text-slate-600 hover:bg-neutral-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-slate-800'
                       }`}
                     >
                       {level.label}
@@ -248,54 +258,92 @@ export default function AdminSettings() {
               <button
                 type="button"
                 onClick={savePopup}
-                className="flex items-center justify-center gap-2 bg-rose-600 text-white px-6 py-3 font-bold tracking-wide text-xs hover:bg-slate-900 transition-colors rounded-2xl w-full"
+                disabled={isSavingPopup}
+                className="flex items-center justify-center gap-2 bg-rose-600 text-white px-6 py-3 font-bold tracking-wide text-xs hover:bg-slate-900 dark:hover:bg-rose-500 transition-colors rounded-2xl w-full disabled:opacity-60 cursor-pointer"
               >
                 <Save className="w-4 h-4" />{dt(`Publiko Njoftimin Popup`)}
               </button>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Njoftimi shfaqet te çdo vizitor një herë; mesazhi i ri e riaktivizon automatikisht.
+              </p>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <Shield className="w-5 h-5 text-rose-600"/>{dt(`Siguria & API`)}
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <Shield className="w-5 h-5 text-rose-600" />{dt(`Siguria & API`)}
             </h3>
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`Global API Key`)}</label>
-                <input type="password" defaultValue="************************" className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
-                <p className="text-xs mt-1 text-neutral-500 dark:text-slate-400 font-bold tracking-wide">{dt(`Kërkohet për integrime të palëve të treta.`)}</p>
+              <div className="rounded-xl border border-slate-200/60 dark:border-white/10 bg-neutral-100 dark:bg-slate-800 p-4 flex items-start gap-3">
+                <Lock className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">{dt(`Global API Key`)}</h4>
+                  <p className="text-xs mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">
+                    Çelësat sekretë të serverit (<code>GEMINI_API_KEY</code>, <code>FIREBASE_SERVICE_ACCOUNT</code>) menaxhohen ekskluzivisht në variablat e mjedisit të serverit (Render Environment) dhe nuk ruhen kurrë në bazën publike të të dhënave ose në shfletues.
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-3 bg-neutral-50 p-4 border-2 border-slate-200/60">
-                <input type="checkbox" defaultChecked className="w-5 h-5 border border-slate-200/60 dark:border-white/10 rounded-xl accent-rose-600 rounded-xl cursor-pointer" />
-                <label className="text-xs font-bold text-slate-900 dark:text-white tracking-wide cursor-pointer">{dt(`Kërko Mbrojtje 2FA Për Të Gjithë Administratorët`)}</label>
+              <div className="flex items-center gap-3 bg-neutral-50 dark:bg-slate-800 p-4 border-2 border-slate-200/60 dark:border-white/10 rounded-xl">
+                <input
+                  id="settings-require-2fa"
+                  type="checkbox"
+                  checked={require2FA}
+                  onChange={(e) => setRequire2FA(e.target.checked)}
+                  className="w-5 h-5 border border-slate-200/60 dark:border-white/10 rounded-xl accent-rose-600 cursor-pointer"
+                />
+                <label htmlFor="settings-require-2fa" className="text-xs font-bold text-slate-900 dark:text-white tracking-wide cursor-pointer">
+                  {dt(`Kërko Mbrojtje 2FA Për Të Gjithë Administratorët`)}
+                </label>
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <Database className="w-5 h-5 text-rose-600"/>{dt(`Ruajtja e të Dhënave`)}
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <Database className="w-5 h-5 text-rose-600" />{dt(`Ruajtja e të Dhënave`)}
             </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs md:text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`Periudha e ruajtjes së logeve (Ditë)`)}</label>
-                <input type="number" defaultValue="90" className="w-full md:w-64 px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
+                <label htmlFor="settings-log-retention" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt(`Periudha e ruajtjes së logeve (Ditë)`)}</label>
+                <input
+                  id="settings-log-retention"
+                  type="number"
+                  min={7}
+                  max={3650}
+                  value={logRetentionDays}
+                  onChange={(e) => setLogRetentionDays(Number(e.target.value))}
+                  className={`${inputCls} md:w-64`}
+                />
               </div>
             </div>
           </section>
 
           <section>
-            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 pb-2 mb-4 flex items-center gap-2">
-              <Heart className="w-5 h-5 text-rose-600"/>{dt(`Donacionet`)}
+            <h3 className="text-sm md:text-base font-bold text-slate-900 dark:text-white tracking-wide border-b-2 border-slate-900 dark:border-white/15 pb-2 mb-4 flex items-center gap-2">
+              <Heart className="w-5 h-5 text-rose-600" />{dt(`Donacionet`)}
             </h3>
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`URL për Njerëzit me Nevojë (Bamirësi)`)}</label>
-                <input type="url" value={charityUrl} onChange={e => setCharityUrl(e.target.value)} placeholder={dt(`https://`)} className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
+                <label htmlFor="settings-charity-url" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt(`URL për Njerëzit me Nevojë (Bamirësi)`)}</label>
+                <input
+                  id="settings-charity-url"
+                  type="url"
+                  value={charityUrl}
+                  onChange={e => setCharityUrl(e.target.value)}
+                  placeholder={dt(`https://`)}
+                  className={inputCls}
+                />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 dark:text-slate-300 tracking-wide mb-1">{dt(`URL për Mirëmbajtjen e Uebit`)}</label>
-                <input type="url" value={maintenanceUrl} onChange={e => setMaintenanceUrl(e.target.value)} placeholder={dt(`https://`)} className="w-full px-4 py-3 bg-neutral-100 border border-slate-200/60 dark:border-white/10 rounded-xl font-bold text-sm outline-none focus:border-rose-600 transition-colors" />
+                <label htmlFor="settings-maintenance-url" className="block text-xs font-bold text-slate-700 dark:text-slate-200 tracking-wide mb-1">{dt(`URL për Mirëmbajtjen e Uebit`)}</label>
+                <input
+                  id="settings-maintenance-url"
+                  type="url"
+                  value={maintenanceUrl}
+                  onChange={e => setMaintenanceUrl(e.target.value)}
+                  placeholder={dt(`https://`)}
+                  className={inputCls}
+                />
               </div>
             </div>
           </section>

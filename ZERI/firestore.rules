@@ -451,7 +451,14 @@ service cloud.firestore {
       // action (server/forumPosts.ts, server/directMessages.ts). A citizen can no
       // longer write a notification into another person's bell.
       allow create: if canAct() && (isAdmin() || isStaff());
-      allow update: if (isAuthenticated() && resource.data.userId == request.auth.uid) ||
+      // Recipients may ONLY mark their own personal notification as read.
+      // Without affectedKeys(), any signed-in user could overwrite a personal
+      // notice into { audience: 'all', state: 'published' } and hijack the
+      // nationwide public broadcast feed.
+      allow update: if (isAuthenticated() &&
+                        resource.data.userId == request.auth.uid &&
+                        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']) &&
+                        request.resource.data.read is bool) ||
                       isAdmin() || isStaff();
       allow delete: if isAdmin() || isSuperAdmin();
     }
@@ -987,14 +994,42 @@ service cloud.firestore {
       );
       // Authenticated owners retain private records; unauthenticated submissions
       // are accepted only as bounded, unverified requests with explicit consent.
+      // Both paths enforce strict field bounds, consent, pending status, and ban checks,
+      // and unauthenticated writes can NEVER spoof another user's authorId.
       allow create: if (
-        isAuthenticated() && !isGuest() &&
+        isAuthenticated() && !isGuest() && !isBanned() &&
         request.resource.data.authorId == request.auth.uid &&
+        request.resource.data.keys().hasOnly([
+          'trackingId', 'expiresAt', 'fullName', 'age', 'gender', 'municipality',
+          'neighborhood', 'category', 'diagnosis', 'healthCondition',
+          'diagnosedYear', 'urgency', 'needs', 'description', 'contactPhone',
+          'contactName', 'isAnonymous', 'contactVisibility',
+          'hospitalPrivacyNotice', 'supportAmountNeeded', 'supportAmountRaised',
+          'donationUrl', 'imageUrl', 'documentType', 'documentName',
+          'hospitalNotified', 'status', 'createdAt', 'consentToProcessing',
+          'authorId'
+        ]) &&
         request.resource.data.fullName is string &&
+        request.resource.data.fullName.size() <= 120 &&
         request.resource.data.healthCondition is string &&
+        request.resource.data.healthCondition.size() > 0 &&
+        request.resource.data.healthCondition.size() <= 300 &&
+        (!('diagnosis' in request.resource.data) || (request.resource.data.diagnosis is string && request.resource.data.diagnosis.size() <= 300)) &&
+        (!('description' in request.resource.data) || (request.resource.data.description is string && request.resource.data.description.size() <= 2000)) &&
+        (!('contactPhone' in request.resource.data) || (request.resource.data.contactPhone is string && request.resource.data.contactPhone.size() <= 40)) &&
+        (!('contactName' in request.resource.data) || (request.resource.data.contactName is string && request.resource.data.contactName.size() <= 120)) &&
+        (!('municipality' in request.resource.data) || (request.resource.data.municipality is string && request.resource.data.municipality.size() <= 80)) &&
+        (!('neighborhood' in request.resource.data) || (request.resource.data.neighborhood is string && request.resource.data.neighborhood.size() <= 120)) &&
+        (!('needs' in request.resource.data) || (request.resource.data.needs is list && request.resource.data.needs.size() <= 10)) &&
+        (!('supportAmountNeeded' in request.resource.data) || (request.resource.data.supportAmountNeeded is number && request.resource.data.supportAmountNeeded >= 0 && request.resource.data.supportAmountNeeded <= 1000000)) &&
+        (!('supportAmountRaised' in request.resource.data) || request.resource.data.supportAmountRaised == 0) &&
+        (!('hospitalNotified' in request.resource.data) || request.resource.data.hospitalNotified == false) &&
+        (!('status' in request.resource.data) || request.resource.data.status == 'pending') &&
+        request.resource.data.consentToProcessing == true &&
         request.resource.data.contactVisibility == 'admin_only'
       ) || (
         (!isAuthenticated() || isGuest()) &&
+        (!isAuthenticated() || !isBanned()) &&
         request.resource.data.keys().hasOnly([
           'trackingId', 'expiresAt', 'fullName', 'age', 'gender', 'municipality',
           'neighborhood', 'category', 'diagnosis', 'healthCondition',
@@ -1076,8 +1111,10 @@ service cloud.firestore {
             request.resource.data.fullName.size() > 0)
         ) &&
         (
-          request.auth == null ||
-          request.resource.data.authorId == request.auth.uid
+          (request.auth == null &&
+            (!('authorId' in request.resource.data) || request.resource.data.authorId == null)) ||
+          (request.auth != null &&
+            request.resource.data.authorId == request.auth.uid)
         )
       );
       allow update: if isHealthStaff() ||

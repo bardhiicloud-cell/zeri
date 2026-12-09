@@ -16,6 +16,7 @@ import { askConfirm } from '../../lib/dialogs';
 
 const AD_STATUSES: ReadonlyArray<{ id: AdRequestRow['status']; label: string; tone: 'slate' | 'blue' | 'emerald' | 'amber' | 'rose' }> = [
   { id: 'pending', label: 'Në pritje', tone: 'amber' },
+  { id: 'payment_confirmed', label: 'Pagesa e konfirmuar', tone: 'emerald' },
   { id: 'contacted', label: 'Të kontaktuar', tone: 'blue' },
   { id: 'approved', label: 'Të aprovuar', tone: 'emerald' },
   { id: 'active', label: 'Aktive', tone: 'emerald' },
@@ -72,7 +73,11 @@ export function DebateAds() {
       ) : (
         <ul className="space-y-2">
           {items.map((item) => {
-            const meta = AD_STATUSES.find((s) => s.id === item.status)!;
+            const meta = AD_STATUSES.find((s) => s.id === item.status) ?? {
+              id: item.status,
+              label: item.status || 'Në pritje',
+              tone: 'slate' as const,
+            };
             return (
               <li key={item.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-slate-900">
                 <div className="flex flex-wrap items-start justify-between gap-2">

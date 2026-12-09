@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, ShieldAlert, X } from 'lucide-react';
-import { doc, onSnapshot } from 'firebase/firestore';
-import { db } from '../lib/firebase';
+import { useStore } from '../lib/store';
 import { isAgeVerified } from '../lib/ageGate';
 import { hasDecided } from '../lib/consent';
 
@@ -53,27 +52,24 @@ const SEVERITY_STYLES: Record<string, { icon: typeof ShieldAlert; ring: string; 
 };
 
 export function SeriousAnnouncementPopup() {
-  const [settings, setSettings] = useState<PopupSettings | null>(null);
+  const popupEnabled = useStore((s) => s.systemSettings.popupEnabled);
+  const popupTitle = useStore((s) => s.systemSettings.popupTitle);
+  const popupMessage = useStore((s) => s.systemSettings.popupMessage);
+  const popupSeverity = useStore((s) => s.systemSettings.popupSeverity);
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
   const [visible, setVisible] = useState(false);
 
-  useEffect(() => onSnapshot(
-    doc(db, 'settings', 'general'),
-    (snap) => setSettings(snap.exists() ? (snap.data() as PopupSettings) : null),
-    () => setSettings(null),
-  ), []);
-
   useEffect(() => {
-    if (!settings?.popupEnabled || !settings.popupMessage || !isAgeVerified() || !hasDecided()) {
+    if (!popupEnabled || !popupMessage || !isAgeVerified() || !hasDecided()) {
       setVisible(false);
       return;
     }
-    setVisible(!dismissed.includes(hash(settings.popupMessage)));
-  }, [settings, dismissed]);
+    setVisible(!dismissed.includes(hash(popupMessage)));
+  }, [popupEnabled, popupMessage, dismissed]);
 
   const dismiss = () => {
-    if (!settings?.popupMessage) return;
-    const next = [...dismissed, hash(settings.popupMessage)].slice(-10);
+    if (!popupMessage) return;
+    const next = [...dismissed, hash(popupMessage)].slice(-10);
     setDismissed(next);
     try {
       localStorage.setItem(DISMISS_KEY, JSON.stringify(next));
@@ -83,7 +79,7 @@ export function SeriousAnnouncementPopup() {
     setVisible(false);
   };
 
-  const severity = SEVERITY_STYLES[settings?.popupSeverity || 'info'] || SEVERITY_STYLES.info;
+  const severity = SEVERITY_STYLES[popupSeverity || 'info'] || SEVERITY_STYLES.info;
 
   return (
     <AnimatePresence>
@@ -95,7 +91,7 @@ export function SeriousAnnouncementPopup() {
           className="fixed inset-0 z-[300] flex items-center justify-center bg-slate-950/70 p-4 md:backdrop-blur-sm"
           role="alertdialog"
           aria-modal="true"
-          aria-label={settings?.popupTitle || 'Njoftim i platformës'}
+          aria-label={popupTitle || 'Njoftim i platformës'}
         >
           <motion.div
             initial={{ opacity: 0, y: 24, scale: 0.97 }}
@@ -117,13 +113,13 @@ export function SeriousAnnouncementPopup() {
               </button>
             </div>
             <div className="p-6">
-              {settings?.popupTitle && (
+              {popupTitle && (
                 <h2 className="text-xl font-black leading-tight text-slate-900 dark:text-white">
-                  {settings.popupTitle}
+                  {popupTitle}
                 </h2>
               )}
               <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {settings.popupMessage}
+                {popupMessage}
               </p>
               <button
                 type="button"

@@ -165,13 +165,43 @@ const authenticatedApiLimiter: RequestHandler = createIpRateLimiter({
   code: 'API_RATE_LIMIT',
 });
 
+/**
+ * Public endpoints never require or verify an Authorization token, so attaching a
+ * forged Bearer header must NEVER unlock the 900/min staff office bucket on them.
+ */
+const PUBLIC_UNAUTHENTICATED_PREFIXES = [
+  '/public/',
+  '/v1/public/',
+  '/translate',
+  '/v1/track',
+  '/v1/ads/',
+  '/health',
+  '/v1/ai/',
+];
+
+export function isPublicUnauthenticatedApiPath(req: Request): boolean {
+  const rawPath = (req.path || req.url || '').split('?')[0];
+  return PUBLIC_UNAUTHENTICATED_PREFIXES.some(
+    (prefix) => rawPath === prefix || rawPath.startsWith(prefix) || rawPath.startsWith(`/api${prefix}`),
+  );
+}
+
+/**
+ * True only for structurally valid 3-segment base64url JWTs (`header.payload.sig`),
+ * rejecting trivial forged `Bearer xxxxxxxxxxxxxxxxxxxx` strings immediately.
+ */
 export function hasBearerToken(req: Request): boolean {
   const header = req.headers.authorization;
-  return typeof header === 'string' && /^Bearer\s+\S{20,}$/.test(header);
+  return (
+    typeof header === 'string' &&
+    /^Bearer\s+[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{16,}$/.test(header.trim())
+  );
 }
 
 export const apiRateLimiter: RequestHandler = (req, res, next) =>
-  (hasBearerToken(req) ? authenticatedApiLimiter : anonymousApiLimiter)(req, res, next);
+  (!isPublicUnauthenticatedApiPath(req) && hasBearerToken(req)
+    ? authenticatedApiLimiter
+    : anonymousApiLimiter)(req, res, next);
 
 /** Login and registration: strict, because these are the brute-force targets. */
 export const authRateLimiter: RequestHandler = createIpRateLimiter({

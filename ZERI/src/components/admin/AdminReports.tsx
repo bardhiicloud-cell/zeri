@@ -157,7 +157,7 @@ export default function AdminReports({ department, openReportId }: { department?
       : filteredReports;
 
     if (reportsToSummarize.length === 0) {
-      alert("Nuk ka raporte të zgjedhura apo të filtruara për të krijuar përmbledhje.");
+      toast.error('Nuk ka raporte të zgjedhura apo të filtruara për të krijuar përmbledhje.');
       return;
     }
 
@@ -166,12 +166,20 @@ export default function AdminReports({ department, openReportId }: { department?
     setAiSummary(null);
 
     try {
+      const { authHeaders } = await import('../../lib/apiAuth');
       const res = await fetch('/api/admin/summarize', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reports: reportsToSummarize })
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          issues: reportsToSummarize.slice(0, 150).map((r) => ({
+            category: r.category,
+            urgency: r.urgency,
+            title: r.title,
+          })),
+          timeframe: filters.time || 'Aktuale',
+        }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.summary) {
         setAiSummary(data.summary);
       } else {

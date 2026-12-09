@@ -45,6 +45,14 @@ export interface SystemSettings {
   adContactCompanyName?: string;
   adSlogan?: string;
   adWhatsApp?: string;
+  popupEnabled?: boolean;
+  popupTitle?: string;
+  popupMessage?: string;
+  popupSeverity?: 'info' | 'serious' | 'critical';
+  directorateName?: string;
+  supportEmail?: string;
+  require2FA?: boolean;
+  logRetentionDays?: number;
   // AdSense credentials are NOT part of this public document. They live in
   // `settings/ads-private`, which only staff can read, because a publisher id
   // and ad slot are enough to serve or spoof the platform's ads. The fields
@@ -56,6 +64,16 @@ export interface SystemSettings {
   adSenseCode?: string;
   adFrequencyPosts?: number;
   adFeedAlgorithm?: 'all' | 'municipality' | 'engagement' | 'smart';
+}
+
+// Purge legacy full-state localStorage dump (`civic-platform-storage-v3`) on boot
+// so previously persisted user/staff PII, auditLogs, and base64 blobs are wiped.
+if (typeof localStorage !== 'undefined') {
+  try {
+    localStorage.removeItem('civic-platform-storage-v3');
+  } catch {
+    // Storage unavailable (private mode / SSR)
+  }
 }
 
 export interface AdCampaign {
@@ -505,14 +523,36 @@ export const useStore = create<AppState>()(
 
       logout: () => {
         const email = get().currentUser?.email || 'Unknown';
-        set({ currentUser: null });
+        get().addAuditLog('User Logout', 'success', `User logged out: ${email}`);
+        // Wipe all sensitive staff/citizen slices from memory on sign-out so a
+        // shared or municipal computer never retains audit logs, private ad keys,
+        // unredacted staff reports, or personal notifications.
+        set((state) => ({
+          currentUser: null,
+          users: [],
+          auditLogs: [],
+          notifications: state.notifications.filter((n) => n.audience === 'all'),
+          reports: [],
+          chats: [],
+          lastVisibleReport: null,
+          hasMoreReports: false,
+          systemSettings: {
+            ...state.systemSettings,
+            adSenseEnabled: undefined,
+            adSenseClientId: undefined,
+            adSenseSlot: undefined,
+            adSenseCode: undefined,
+          },
+        }));
         // Every logout button ends the Firebase session too; otherwise a refresh
         // restores the account from the persisted token.
         void Promise.all([import('./firebase'), import('firebase/auth')])
           .then(([{ auth }, { signOut }]) => signOut(auth))
           .catch(() => undefined);
-        try { localStorage.removeItem('zq-demo-user'); } catch { /* storage unavailable */ }
-        get().addAuditLog('User Logout', 'success', `User logged out: ${email}`);
+        try {
+          localStorage.removeItem('zq-demo-user');
+          localStorage.removeItem('civic-platform-storage-v3');
+        } catch { /* storage unavailable */ }
       },
 
       initialize: () => {
@@ -790,11 +830,10 @@ export const useStore = create<AppState>()(
           const { db } = await import('./firebase');
           const { doc, deleteDoc } = await import('firebase/firestore');
           await deleteDoc(doc(db, 'reports', id));
+          set(s => ({ reports: s.reports.filter(r => r.id !== id) }));
         } catch(e) {
-          console.error("Gabim gjate fshirjes:", e);
-          alert("Nuk mund të fshihet dosja. Ju lutem provoni përsëri.");
+          void reportStoreFailure('Nuk mund të fshihet dosja. Ju lutem provoni përsëri.', e);
         }
-        set(s => ({ reports: s.reports.filter(r => r.id !== id) }));
       },
 
       banUser: async (userId, reason) => {
@@ -920,23 +959,24 @@ export const useStore = create<AppState>()(
           const { db } = await import('./firebase');
           const { doc, updateDoc } = await import('firebase/firestore');
           const reportRef = doc(db, 'reports', id);
-          
-          const safeUpdates: any = {};
+
+          // `status` transitions must go through `updateReportStatus` / workflow API;
+          // direct client writes to `status` are rejected by firestore.rules.
+          const safeUpdates: Record<string, unknown> = {};
           if (updatedReport.title !== undefined) safeUpdates.title = updatedReport.title;
           if (updatedReport.description !== undefined) safeUpdates.description = updatedReport.description;
           if (updatedReport.category !== undefined) safeUpdates.category = updatedReport.category;
           if (updatedReport.urgency !== undefined) safeUpdates.urgency = updatedReport.urgency;
           if (updatedReport.images !== undefined) safeUpdates.images = updatedReport.images;
           if (updatedReport.location !== undefined) safeUpdates.location = updatedReport.location;
-          if (updatedReport.status !== undefined) safeUpdates.status = updatedReport.status;
           if (updatedReport.resolvedImage !== undefined) safeUpdates.resolvedImage = updatedReport.resolvedImage;
           if (updatedReport.resolvedAt !== undefined) safeUpdates.resolvedAt = updatedReport.resolvedAt;
 
           await updateDoc(reportRef, safeUpdates);
+          set(s => ({ reports: s.reports.map(r => r.id === id ? { ...r, ...(safeUpdates as Partial<Report>) } : r) }));
         } catch (e) {
-          console.error("Firebase updateReport error", e);
+          void reportStoreFailure('Dosja nuk u përditësua. Kontrolloni lejet dhe provoni përsëri.', e);
         }
-        set(s => ({ reports: s.reports.map(r => r.id === id ? { ...r, ...updatedReport } : r) }));
       },
       
       addCategory: async (category) => {
@@ -1175,15 +1215,14 @@ export const useStore = create<AppState>()(
       }
     }),
     {
-      name: 'civic-platform-storage-v3',
-      // Firestore snapshots are runtime cursors and must not be serialized by persist.
-      partialize: (state) => {
-        const { lastVisibleReport, reportsStatus, reportsError, ...persistedState } = state;
-        void lastVisibleReport;
-        void reportsStatus;
-        void reportsError;
-        return persistedState;
-      },
+      name: 'civic-platform-prefs-v4',
+      // Persist ONLY small non-sensitive client preferences. Persisting currentUser,
+      // auditLogs, users, adSense keys, or report/donation collections leaked PII to
+      // localStorage, let anyone edit a staff role in DevTools, and risked 5 MB quota errors.
+      partialize: (state) => ({
+        userMunicipality: state.userMunicipality,
+        hasChosenMunicipality: state.hasChosenMunicipality,
+      }),
     }
   )
 );

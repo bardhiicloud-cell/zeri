@@ -1,6 +1,7 @@
 import type { Express, Request, RequestHandler, Response } from 'express';
-import { Timestamp, type Firestore } from 'firebase-admin/firestore';
+import { type Firestore } from 'firebase-admin/firestore';
 import { KOSOVO_MUNICIPALITIES } from '../src/lib/constants';
+import { normalizeMunicipalityName } from '../src/lib/municipalityNormalizer';
 
 /**
  * The public Transparency Center: what the platform has done, in numbers anyone can
@@ -103,6 +104,7 @@ export interface Query {
 export type ParsedQuery = { ok: true; query: Query } | { ok: false; error: string };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const SAFE_CATEGORY = /^[\p{L}\p{N}\s/&(),.'–-]{2,80}$/u;
 
 function single(value: unknown, max: number): string | null | undefined {
   if (value === undefined || value === '') return undefined;
@@ -114,12 +116,19 @@ function single(value: unknown, max: number): string | null | undefined {
 export function parseQuery(raw: Record<string, unknown>, now: Date = new Date()): ParsedQuery {
   const from = single(raw.from, 10);
   const to = single(raw.to, 10);
-  const municipality = single(raw.municipality, 80);
+  const rawMunicipality = single(raw.municipality, 80);
   const category = single(raw.category, 80);
   if (from === null || (from && !DAY.test(from))) return { ok: false, error: 'Data e fillimit nuk është e vlefshme (VVVV-MM-DD).' };
   if (to === null || (to && !DAY.test(to))) return { ok: false, error: 'Data e mbarimit nuk është e vlefshme (VVVV-MM-DD).' };
-  if (municipality === null) return { ok: false, error: 'Komuna nuk është e vlefshme.' };
-  if (category === null) return { ok: false, error: 'Kategoria nuk është e vlefshme.' };
+  if (rawMunicipality === null) return { ok: false, error: 'Komuna nuk është e vlefshme.' };
+  if (category === null || (category && !SAFE_CATEGORY.test(category))) return { ok: false, error: 'Kategoria nuk është e vlefshme.' };
+
+  let municipality = '';
+  if (rawMunicipality) {
+    const canonical = normalizeMunicipalityName(rawMunicipality);
+    if (!canonical) return { ok: false, error: 'Komuna nuk njihet.' };
+    municipality = canonical;
+  }
 
   const fromDate = from ? new Date(`${from}T00:00:00.000Z`) : null;
   // `to` is inclusive for the reader, exclusive for the query.
@@ -127,7 +136,7 @@ export function parseQuery(raw: Record<string, unknown>, now: Date = new Date())
   if ((fromDate && Number.isNaN(fromDate.getTime())) || (toDate && Number.isNaN(toDate.getTime()))) return { ok: false, error: 'Data nuk ekziston.' };
   if (fromDate && toDate && fromDate >= toDate) return { ok: false, error: 'Data e fillimit duhet të jetë para datës së mbarimit.' };
   if (toDate && toDate.getTime() > now.getTime() + 2 * 86_400_000) return { ok: false, error: 'Data e mbarimit nuk mund të jetë në të ardhmen.' };
-  return { ok: true, query: { from: fromDate, to: toDate, municipality: municipality ?? '', category: category ?? '' } };
+  return { ok: true, query: { from: fromDate, to: toDate, municipality, category: category ?? '' } };
 }
 
 /** The months a trend covers, oldest first, at most MAX_MONTHS. */
@@ -168,103 +177,227 @@ const toMillis: Millis = value => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+interface ProjectedReportRow {
+  status: CountedStatus;
+  municipality: string;
+  category: string;
+  createdMs: number | null;
+  resolvedMs: number | null;
+}
+
+interface RecentOutcomeItem {
+  trackingId: string;
+  title: string;
+  category: string;
+  municipality: string;
+  createdMs: number;
+  resolvedAt: string | null;
+  officialResponse: string | null;
+}
+
+interface BaseDataset {
+  at: number;
+  rows: ProjectedReportRow[];
+  outcomes: RecentOutcomeItem[];
+}
+
+const MAX_CACHE_ENTRIES = 200;
+const BASE_SCAN_CEILING = 10_000;
+const STATUS_SET = new Set<string>(STATUSES);
+const PUBLISHED_SET = new Set<string>(PUBLISHED);
+const RESOLVED_SET = new Set<string>(['Resolved', 'Closed']);
+
 export function registerTransparencyRoutes(app: Express, deps: TransparencyDeps): void {
   const cache = new Map<string, { at: number; body: unknown }>();
   const inflight = new Map<string, Promise<unknown>>();
+  let baseDataset: BaseDataset | null = null;
+  let baseInflight: Promise<BaseDataset> | null = null;
+
+  /**
+   * Loads a single lightweight projected snapshot of reports once every 5 minutes
+   * (shared across ALL filter combinations via single-flight lock), replacing up to
+   * 341 concurrent Firestore queries per cache-miss with 2 bounded queries per 5 min.
+   */
+  async function getBaseDataset(): Promise<BaseDataset> {
+    if (baseDataset && Date.now() - baseDataset.at < CACHE_MS) return baseDataset;
+    if (baseInflight) return baseInflight;
+
+    baseInflight = (async () => {
+      const reports = deps.db().collection('reports');
+      const [projSnap, outcomesSnap] = await Promise.all([
+        reports
+          .select('status', 'category', 'createdAt', 'resolvedAt', 'location')
+          .limit(BASE_SCAN_CEILING)
+          .get(),
+        reports
+          .where('status', 'in', ['Resolved', 'Closed'])
+          .orderBy('createdAt', 'desc')
+          .limit(60)
+          .select('title', 'category', 'trackingId', 'location', 'createdAt', 'resolvedAt', 'timeline')
+          .get()
+          .catch(() => null),
+      ]);
+
+      const rows: ProjectedReportRow[] = [];
+      for (const doc of projSnap.docs) {
+        const d = doc.data() as {
+          status?: unknown;
+          category?: unknown;
+          createdAt?: unknown;
+          resolvedAt?: unknown;
+          location?: { municipality?: unknown };
+        };
+        const st = String(d.status ?? '');
+        if (!STATUS_SET.has(st)) continue;
+        const rawMun = String(d.location?.municipality ?? '').trim();
+        rows.push({
+          status: st as CountedStatus,
+          municipality: normalizeMunicipalityName(rawMun) ?? rawMun,
+          category: String(d.category ?? '').trim(),
+          createdMs: toMillis(d.createdAt),
+          resolvedMs: toMillis(d.resolvedAt),
+        });
+      }
+
+      const outcomes: RecentOutcomeItem[] = (outcomesSnap?.docs ?? []).map((doc) => {
+        const data = doc.data() as {
+          title?: unknown;
+          category?: unknown;
+          trackingId?: unknown;
+          location?: { municipality?: unknown };
+          createdAt?: unknown;
+          resolvedAt?: unknown;
+          timeline?: unknown;
+        };
+        const timeline = Array.isArray(data.timeline)
+          ? (data.timeline as Array<{ source?: unknown; actorRole?: unknown; comment?: unknown }>)
+          : [];
+        const official = [...timeline]
+          .reverse()
+          .find((event) => (event.source === 'municipality' || event.actorRole === 'municipality') && String(event.comment ?? '').trim());
+        const resolvedMs = toMillis(data.resolvedAt);
+        const rawMun = String(data.location?.municipality ?? '').trim();
+        return {
+          trackingId: String(data.trackingId ?? ''),
+          title: String(data.title ?? '').slice(0, 140),
+          category: String(data.category ?? '').trim(),
+          municipality: normalizeMunicipalityName(rawMun) ?? rawMun,
+          createdMs: toMillis(data.createdAt) ?? 0,
+          resolvedAt: resolvedMs ? new Date(resolvedMs).toISOString().slice(0, 10) : null,
+          officialResponse: official ? String(official.comment).slice(0, 300) : null,
+        };
+      });
+
+      const next: BaseDataset = { at: Date.now(), rows, outcomes };
+      baseDataset = next;
+      return next;
+    })().finally(() => {
+      baseInflight = null;
+    });
+
+    return baseInflight;
+  }
 
   async function compute(query: Query): Promise<unknown> {
-    const reports = deps.db().collection('reports');
+    const base = await getBaseDataset();
+    const fromMs = query.from ? query.from.getTime() : null;
+    const toMs = query.to ? query.to.getTime() : null;
 
-    /** A count over all reports that match, summing both ways a date can be stored (Timestamp, ISO text). */
-    const countWhere = async (extra: (q: FirebaseFirestore.Query) => FirebaseFirestore.Query, range?: { from: Date | null; to: Date | null }) => {
-      const build = (lower: unknown, upper: unknown) => {
-        let q: FirebaseFirestore.Query = extra(reports);
-        if (query.municipality) q = q.where('location.municipality', '==', query.municipality);
-        if (query.category) q = q.where('category', '==', query.category);
-        if (lower !== null) q = q.where('createdAt', '>=', lower);
-        if (upper !== null) q = q.where('createdAt', '<', upper);
-        return q;
-      };
-      const r = range ?? { from: query.from, to: query.to };
-      if (!r.from && !r.to) return (await build(null, null).count().get()).data().count;
-      const asTimestamp = build(r.from ? Timestamp.fromDate(r.from) : null, r.to ? Timestamp.fromDate(r.to) : null);
-      const asText = build(r.from ? r.from.toISOString() : null, r.to ? r.to.toISOString() : null);
-      const [a, b] = await Promise.all([asTimestamp.count().get(), asText.count().get()]);
-      return a.data().count + b.data().count;
+    const inRange = (createdMs: number | null, lo: number | null, hi: number | null): boolean => {
+      if (lo === null && hi === null) return true;
+      if (createdMs === null) return false;
+      if (lo !== null && createdMs < lo) return false;
+      if (hi !== null && createdMs >= hi) return false;
+      return true;
     };
 
-    const counts = Object.fromEntries(
-      await Promise.all(STATUSES.map(async status => [status, await countWhere(q => q.where('status', '==', status))] as const))
-    ) as StatusCounts;
-
-    // The sample respects the same period and filters as the counts, and reads both ways a
-    // date can be stored. Without the period, "no reports this month" would still show an
-    // average taken from other months.
-    const sampleRows = await (async () => {
-      const build = (lower: unknown, upper: unknown) => {
-        let q: FirebaseFirestore.Query = reports.where('status', 'in', ['Resolved', 'Closed']);
-        if (query.municipality) q = q.where('location.municipality', '==', query.municipality);
-        if (query.category) q = q.where('category', '==', query.category);
-        if (lower !== null) q = q.where('createdAt', '>=', lower);
-        if (upper !== null) q = q.where('createdAt', '<', upper);
-        return q.orderBy('createdAt', 'desc').limit(SAMPLE_SIZE).select('createdAt', 'resolvedAt').get();
-      };
-      const snaps = !query.from && !query.to
-        ? [await build(null, null)]
-        : await Promise.all([
-          build(query.from ? Timestamp.fromDate(query.from) : null, query.to ? Timestamp.fromDate(query.to) : null),
-          build(query.from ? query.from.toISOString() : null, query.to ? query.to.toISOString() : null),
-        ]);
-      return snaps.flatMap(snap => snap.docs.map(doc => ({ createdMs: toMillis(doc.get('createdAt')), resolvedMs: toMillis(doc.get('resolvedAt')) })));
-    })().catch(() => []);
-    const times = durations(sampleRows
-      .sort((a, b) => (b.createdMs ?? 0) - (a.createdMs ?? 0))
-      .slice(0, SAMPLE_SIZE));
+    const counts = Object.fromEntries(STATUSES.map((s) => [s, 0])) as StatusCounts;
+    const resolvedSample: Array<{ createdMs: number | null; resolvedMs: number | null }> = [];
+    const munStats = new Map<string, { received: number; published: number; resolved: number }>();
+    if (!query.municipality) {
+      for (const name of KOSOVO_MUNICIPALITIES) {
+        munStats.set(name, { received: 0, published: 0, resolved: 0 });
+      }
+    }
 
     const months = monthsBetween(query.from, query.to);
-    const monthly = await Promise.all(months.map(async month => {
-      const [received, resolved] = await Promise.all([
-        countWhere(q => q.where('status', 'in', [...STATUSES]), { from: month.start, to: month.end }),
-        countWhere(q => q.where('status', 'in', ['Resolved', 'Closed']), { from: month.start, to: month.end }),
-      ]);
-      return { month: month.key, received, resolved };
+    const monthBuckets = months.map((m) => ({
+      month: m.key,
+      startMs: m.start.getTime(),
+      endMs: m.end.getTime(),
+      received: 0,
+      resolved: 0,
     }));
 
-    // Per municipality, only when the reader has not already chosen one.
+    for (const row of base.rows) {
+      if (query.category && row.category !== query.category) continue;
+
+      const matchesMun = !query.municipality || row.municipality === query.municipality;
+      const matchesPeriod = inRange(row.createdMs, fromMs, toMs);
+
+      if (matchesMun && matchesPeriod) {
+        counts[row.status] = (counts[row.status] ?? 0) + 1;
+        if (RESOLVED_SET.has(row.status)) {
+          resolvedSample.push({ createdMs: row.createdMs, resolvedMs: row.resolvedMs });
+        }
+      }
+
+      if (matchesMun && row.createdMs !== null) {
+        for (const mb of monthBuckets) {
+          if (row.createdMs >= mb.startMs && row.createdMs < mb.endMs) {
+            mb.received += 1;
+            if (RESOLVED_SET.has(row.status)) mb.resolved += 1;
+            break;
+          }
+        }
+      }
+
+      if (!query.municipality && matchesPeriod && row.municipality) {
+        const entry = munStats.get(row.municipality);
+        if (entry) {
+          entry.received += 1;
+          if (PUBLISHED_SET.has(row.status)) entry.published += 1;
+          if (RESOLVED_SET.has(row.status)) entry.resolved += 1;
+        }
+      }
+    }
+
+    const times = durations(
+      resolvedSample
+        .sort((a, b) => (b.createdMs ?? 0) - (a.createdMs ?? 0))
+        .slice(0, SAMPLE_SIZE),
+    );
+
+    const monthly = monthBuckets.map(({ month, received, resolved }) => ({ month, received, resolved }));
+
     const byMunicipality = query.municipality
       ? []
-      : (await Promise.all(KOSOVO_MUNICIPALITIES.map(async name => {
-        const inArea = (q: FirebaseFirestore.Query) => q.where('location.municipality', '==', name);
-        const [received, published, resolved] = await Promise.all([
-          countWhere(q => inArea(q).where('status', 'in', [...STATUSES])),
-          countWhere(q => inArea(q).where('status', 'in', ['Approved', 'Assigned', 'In Progress', 'Overdue', 'Resolved', 'Closed'])),
-          countWhere(q => inArea(q).where('status', 'in', ['Resolved', 'Closed'])),
-        ]);
-        return { municipality: name, received, published, resolved, resolutionRate: pct(resolved, published) };
-      }))).filter(row => row.received > 0).sort((a, b) => b.received - a.received);
+      : Array.from(munStats.entries())
+          .filter(([, s]) => s.received > 0)
+          .map(([municipality, s]) => ({
+            municipality,
+            received: s.received,
+            published: s.published,
+            resolved: s.resolved,
+            resolutionRate: pct(s.resolved, s.published),
+          }))
+          .sort((a, b) => b.received - a.received);
 
-    // The latest finished cases, as published: title, place, date and the municipality's
-    // own public response. No reporter, no photos, no internal note.
-    const outcomesSnap = await (() => {
-      let q: FirebaseFirestore.Query = reports.where('status', 'in', ['Resolved', 'Closed']);
-      if (query.municipality) q = q.where('location.municipality', '==', query.municipality);
-      if (query.category) q = q.where('category', '==', query.category);
-      return q.orderBy('createdAt', 'desc').limit(8).select('title', 'category', 'trackingId', 'location', 'resolvedAt', 'timeline').get();
-    })().catch(() => null);
-    const recentOutcomes = (outcomesSnap?.docs ?? []).map(doc => {
-      const data = doc.data() as { title?: unknown; category?: unknown; trackingId?: unknown; location?: { municipality?: unknown }; resolvedAt?: unknown; timeline?: unknown };
-      const timeline = Array.isArray(data.timeline) ? (data.timeline as Array<{ source?: unknown; actorRole?: unknown; comment?: unknown }>) : [];
-      const official = [...timeline].reverse().find(event => (event.source === 'municipality' || event.actorRole === 'municipality') && String(event.comment ?? '').trim());
-      const resolvedMs = toMillis(data.resolvedAt);
-      return {
-        trackingId: String(data.trackingId ?? ''),
-        title: String(data.title ?? '').slice(0, 140),
-        category: String(data.category ?? ''),
-        municipality: String(data.location?.municipality ?? ''),
-        resolvedAt: resolvedMs ? new Date(resolvedMs).toISOString().slice(0, 10) : null,
-        officialResponse: official ? String(official.comment).slice(0, 300) : null,
-      };
-    });
+    const recentOutcomes = base.outcomes
+      .filter((o) => {
+        if (query.municipality && o.municipality !== query.municipality) return false;
+        if (query.category && o.category !== query.category) return false;
+        return inRange(o.createdMs || null, fromMs, toMs);
+      })
+      .slice(0, 8)
+      .map(({ trackingId, title, category, municipality, resolvedAt, officialResponse }) => ({
+        trackingId,
+        title,
+        category,
+        municipality,
+        resolvedAt,
+        officialResponse,
+      }));
 
     const summary = summarize(counts);
     return {
@@ -290,7 +423,12 @@ export function registerTransparencyRoutes(app: Express, deps: TransparencyDeps)
     res.setHeader('Cache-Control', `public, max-age=${CACHE_MS / 1000}`);
 
     const hit = cache.get(key);
-    if (hit && Date.now() - hit.at < CACHE_MS) return res.json(hit.body);
+    if (hit && Date.now() - hit.at < CACHE_MS) {
+      // Refresh LRU insertion order on hit
+      cache.delete(key);
+      cache.set(key, hit);
+      return res.json(hit.body);
+    }
     try {
       // Many visitors asking the same question at once share one computation.
       let work = inflight.get(key);
@@ -299,8 +437,14 @@ export function registerTransparencyRoutes(app: Express, deps: TransparencyDeps)
         inflight.set(key, work);
       }
       const body = await work;
-      if (cache.size > 200) cache.clear();
+      if (cache.has(key)) cache.delete(key);
       cache.set(key, { at: Date.now(), body });
+      // True LRU eviction instead of cache.clear() so cache-busting never wipes hot keys
+      while (cache.size > MAX_CACHE_ENTRIES) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey === undefined) break;
+        cache.delete(oldestKey);
+      }
       return res.json(body);
     } catch (error) {
       const missingIndex = error?.code === 9 || /index/i.test(String(error?.message ?? ''));

@@ -343,11 +343,11 @@ export function registerAiContentVerifierRoutes(
   deps: AiContentVerifierRouteDeps = {},
 ): void {
   const limiter = deps.limiter ?? createIpRateLimiter({
-    windowMs: 10 * 60_000,
-    max: 30,
-    floodFactor: 3,
-    banMs: 15 * 60_000,
-    message: 'Shumë verifikime AI në kohë të shkurtër. Provoni përsëri pas pak minutash.',
+    windowMs: 60_000,
+    max: 10,
+    floodFactor: 2,
+    banMs: 10 * 60_000,
+    message: 'Shumë verifikime AI në kohë të shkurtër. Provoni përsëri pas një minute.',
     code: 'AI_VERIFY_RATE_LIMIT',
   });
 
@@ -363,12 +363,27 @@ export function registerAiContentVerifierRoutes(
         });
       }
 
+      // Bound untrusted payload sizes before invoking Gemini 2.5 Flash
+      const rawExtra = b.extraFields && typeof b.extraFields === 'object' && !Array.isArray(b.extraFields)
+        ? (b.extraFields as Record<string, unknown>)
+        : undefined;
+      let safeExtra: Record<string, unknown> | undefined;
+      if (rawExtra) {
+        safeExtra = {};
+        for (const key of Object.keys(rawExtra).slice(0, 12)) {
+          const val = rawExtra[key];
+          if (typeof val === 'string') safeExtra[key] = val.slice(0, 1000);
+          else if (typeof val === 'number' || typeof val === 'boolean') safeExtra[key] = val;
+          else if (Array.isArray(val)) safeExtra[key] = val.slice(0, 10).map((v) => String(v ?? '').slice(0, 200));
+        }
+      }
+
       const result = await verifySubmissionContent({
         flow: rawFlow as VerificationFlow,
-        title: typeof b.title === 'string' ? b.title : undefined,
-        body: typeof b.body === 'string' ? b.body : undefined,
-        extraFields: b.extraFields && typeof b.extraFields === 'object' ? (b.extraFields as Record<string, unknown>) : undefined,
-        municipality: typeof b.municipality === 'string' ? b.municipality : undefined,
+        title: typeof b.title === 'string' ? b.title.slice(0, 300) : undefined,
+        body: typeof b.body === 'string' ? b.body.slice(0, 4000) : undefined,
+        extraFields: safeExtra,
+        municipality: typeof b.municipality === 'string' ? b.municipality.slice(0, 80) : undefined,
       });
 
       return res.status(200).json(result);

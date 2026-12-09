@@ -32,22 +32,45 @@ service firebase.storage {
     }
 
     // ──────────────────────────────────────────────
+    // Anonymous report media (no uploader UID in the Storage URL)
+    // ──────────────────────────────────────────────
+    // Allows signed-in citizens (including anonymous guests) to upload evidence
+    // for anonymous reports without leaking their Firebase UID inside the public
+    // download URL (`reports/anon/<randomReportId>/<file>`). Directory listing is
+    // strictly disabled; only exact object GET with its token/path is permitted.
+    match /reports/anon/{reportId}/{imageId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+                    && ((isVideo() && request.resource.size < 50 * 1024 * 1024)
+                        || (request.resource.size < 15 * 1024 * 1024
+                            && (isImage() || isAudio() || isDocument())));
+      allow update, delete: if request.auth != null
+                            && (request.auth.token.admin == true
+                                || request.auth.token.superadmin == true
+                                || request.auth.token.approver == true);
+    }
+
+    // ──────────────────────────────────────────────
     // Report media (images/videos/documents/audio uploaded by citizens)
     // ──────────────────────────────────────────────
     // The client also stores forum post images, story media, ad creatives and
     // videos under this prefix (scope = 'forum', 'ads', 'videos', ...).
     match /reports/{userId}/{reportId}/{imageId} {
-      // Read: anyone with the URL can view (public content)
-      allow read: if true;
+      // Direct object GET only; never allow directory enumeration of unapproved
+      // or rejected evidence in `/reports/`.
+      allow get: if true;
+      allow list: if false;
 
       // `write` covers delete as well, and on a delete `request.resource` is null,
       // so size/type conditions raise an error and the owner could never remove
       // their own upload. Create/update and delete are therefore separate.
-      allow create, update: if isOwner(userId)
+      allow create, update: if userId != 'anon'
+                            && isOwner(userId)
                             && ((isVideo() && request.resource.size < 50 * 1024 * 1024)  // ~30 s of phone video
                                 || (request.resource.size < 15 * 1024 * 1024  // 15 MB max for everything else
                                     && (isImage() || isAudio() || isDocument())));
-      allow delete: if isOwner(userId);
+      allow delete: if userId != 'anon' && isOwner(userId);
     }
 
     // ──────────────────────────────────────────────
@@ -74,7 +97,8 @@ service firebase.storage {
     // an image or video instead of accepting any file type up to 30 MB, which made
     // the bucket free public file hosting.
     match /forum_reels/{userId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create, update: if isOwner(userId)
                             && request.resource.size < 30 * 1024 * 1024
                             && (isImage() || isVideo());
@@ -82,7 +106,8 @@ service firebase.storage {
     }
 
     match /forumStories/{userId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create, update: if isOwner(userId)
                             && request.resource.size < 30 * 1024 * 1024
                             && (isImage() || isVideo());
@@ -90,7 +115,8 @@ service firebase.storage {
     }
 
     match /forum/{userId}/{allPaths=**} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create, update: if isOwner(userId)
                             && request.resource.size < 15 * 1024 * 1024
                             && (isImage() || isVideo());
@@ -98,10 +124,11 @@ service firebase.storage {
     }
 
     // ──────────────────────────────────────────────
-    // User avatars - public read, owner write
+    // User avatars - public object GET, owner write (no listing)
     // ──────────────────────────────────────────────
     match /avatars/{userId}/{fileName} {
-      allow read: if true;
+      allow get: if true;
+      allow list: if false;
       allow create, update: if isOwner(userId)
                             && request.resource.size < 5 * 1024 * 1024  // 5 MB max
                             && isImage();

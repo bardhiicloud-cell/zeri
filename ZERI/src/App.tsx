@@ -449,7 +449,8 @@ export default function App() {
       if (firebaseUser) {
         const qPersonalNotifications = query(
           collection(db, 'notifications'),
-          where('userId', '==', firebaseUser.uid)
+          where('userId', '==', firebaseUser.uid),
+          limit(50)
         );
         unsubscribePersonalNotifications = onSnapshot(qPersonalNotifications, snapshot => {
           personalNotifications = snapshot.docs.map(notificationDoc => {
@@ -458,7 +459,7 @@ export default function App() {
               ? data.createdAt.toDate().toISOString()
               : typeof data.createdAt === 'string' ? data.createdAt : new Date().toISOString();
             return { ...data, id: notificationDoc.id, createdAt };
-          });
+          }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
           syncNotifications();
         }, error => {
           console.error('Njoftimet personale nuk u ngarkuan:', error);
@@ -710,13 +711,13 @@ export default function App() {
     // with traffic. Bounded to what a page can display.
     const qAds = query(collection(db, "ads"), limit(PUBLIC_LIMITS.ads));
     const unsubscribeAds = onSnapshot(qAds, (snapshot) => {
-      if (!snapshot.empty) {
-        const liveAds = snapshot.docs.map(doc => ({
-          ...doc.data(),
-          id: doc.id
-        })) as any;
-        setAds(liveAds);
-      }
+      const liveAds = snapshot.empty
+        ? []
+        : snapshot.docs.map(doc => ({
+            ...doc.data(),
+            id: doc.id
+          })) as any;
+      setAds(liveAds);
     }, (error) => {
       console.error("Gabim me rikthimin e reklamave", error);
     });
@@ -728,18 +729,29 @@ export default function App() {
       where('audience', '==', 'all'),
       // The rules only let a visitor read published broadcasts; the query has to say so, or the
       // whole read is refused for everyone but staff.
-      where('state', '==', 'published')
+      where('state', '==', 'published'),
+      limit(25)
     );
     const unsubscribeSettings = onSnapshot(doc(db, 'settings', 'general'), (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const prev = useStore.getState().systemSettings;
         useStore.getState().setSystemSettings({
+          ...prev,
           showReels: data.showReels !== false,
           adContactPhone: realContactOrEmpty(data.adContactPhone),
           adContactEmail: realContactOrEmpty(data.adContactEmail),
           adContactCompanyName: data.adContactCompanyName || 'Platforma Qytetare Ad-Tech',
           adSlogan: data.adSlogan || 'Zgjidhni hapësirën e përshtatshme dhe promovoni shërbimet tuaja në platformë.',
           adWhatsApp: realContactOrEmpty(data.adWhatsApp),
+          popupEnabled: data.popupEnabled === true,
+          popupTitle: typeof data.popupTitle === 'string' ? data.popupTitle : '',
+          popupMessage: typeof data.popupMessage === 'string' ? data.popupMessage : '',
+          popupSeverity: data.popupSeverity === 'critical' || data.popupSeverity === 'serious' ? data.popupSeverity : 'info',
+          directorateName: typeof data.directorateName === 'string' ? data.directorateName : prev.directorateName,
+          supportEmail: typeof data.supportEmail === 'string' ? data.supportEmail : prev.supportEmail,
+          require2FA: typeof data.require2FA === 'boolean' ? data.require2FA : prev.require2FA,
+          logRetentionDays: typeof data.logRetentionDays === 'number' ? data.logRetentionDays : prev.logRetentionDays,
         });
         if (data.donationUrls && typeof data.donationUrls === 'object') {
           useStore.setState({
@@ -750,6 +762,8 @@ export default function App() {
           });
         }
       }
+    }, (error) => {
+      console.error('Cilësimet e përgjithshme nuk u ngarkuan:', error);
     });
 
     const unsubscribePublicNotifications = onSnapshot(qPublicNotifications, snapshot => {
@@ -804,8 +818,10 @@ export default function App() {
     // operation.
     const qCategories = query(collection(db, "categories"), limit(PUBLIC_LIMITS.categories));
     const unsubscribeCategories = onSnapshot(qCategories, (snapshot) => {
-      const liveCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
-      useStore.setState({ categories: liveCategories });
+      if (!snapshot.empty) {
+        const liveCategories = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })) as any[];
+        useStore.setState({ categories: liveCategories });
+      }
     }, (error) => console.error("Gabim me rikthimin e categories", error));
 
     // Re-check SLAs every 5 minutes

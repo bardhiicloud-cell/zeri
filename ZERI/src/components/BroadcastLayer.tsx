@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { AlertTriangle, ArrowRight, Megaphone, X } from 'lucide-react';
-import { db } from '../lib/firebase';
+import { useStore } from '../lib/store';
 import { dt } from '@/src/lib/dt';
 import { cn } from '../lib/utils';
 import { isAgeVerified } from '../lib/ageGate';
@@ -17,25 +16,25 @@ interface Broadcast {
   urgent?: boolean;
   type?: string;
   state?: string;
+  audience?: string;
   placements?: unknown;
   expiresAt?: unknown;
   createdAt?: unknown;
 }
 
-const iso = (value: unknown): string => {
-  if (typeof value === 'string') return value;
-  const v = value as { toDate?: () => Date } | null;
-  return typeof v?.toDate === 'function' ? v.toDate().toISOString() : '';
-};
-
-/** Published broadcasts, live. Both constraints are in the query so the rules can prove the read is allowed. */
+/**
+ * Reuses the global `notifications` listener already hydrated into `useStore`
+ * by `App.tsx`, eliminating 2–3 duplicate `onSnapshot` subscriptions per page.
+ */
 function useBroadcasts(): Broadcast[] {
-  const [items, setItems] = useState<Broadcast[]>([]);
-  useEffect(() => {
-    const q = query(collection(db, 'notifications'), where('audience', '==', 'all'), where('state', '==', 'published'), limit(25));
-    return onSnapshot(q, snap => setItems(snap.docs.map(d => ({ ...(d.data() as Broadcast), id: d.id, createdAt: iso((d.data() as Broadcast).createdAt) }))), () => setItems([]));
-  }, []);
-  return items;
+  const notifications = useStore((s) => s.notifications);
+  return useMemo(
+    () =>
+      (notifications as unknown as Broadcast[]).filter(
+        (n) => n.audience === 'all' && (!n.state || n.state === 'published'),
+      ),
+    [notifications],
+  );
 }
 
 const readSet = (key: string): string[] => {

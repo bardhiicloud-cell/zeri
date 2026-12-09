@@ -178,18 +178,24 @@ export default function ActorAccessControl({ account, onChanged }: Props) {
     setIsBusy(true);
     try {
       const token = await requireAdminToken();
-      const response = await fetch(`/api/v1/admin/municipalities/${encodeURIComponent(account.id)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ isBanned: nextBanned }),
-      });
-      // A municipality route will not accept a non-municipal id; fall back to the
-      // staff route, which handles every staff role.
-      if (!response.ok && response.status !== 403) {
-        const result = await response.json().catch(() => ({}));
-        throw new Error(describeApiFailure(response.status, result));
+      const isMunicipalAccount = account.role === 'municipality';
+      let handledByMunicipalRoute = false;
+
+      if (isMunicipalAccount) {
+        const response = await fetch(`/api/v1/admin/municipalities/${encodeURIComponent(account.id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ isBanned: nextBanned }),
+        });
+        if (response.ok) {
+          handledByMunicipalRoute = true;
+        } else if (response.status !== 400 && response.status !== 403 && response.status !== 404) {
+          const result = await response.json().catch(() => ({}));
+          throw new Error(describeApiFailure(response.status, result));
+        }
       }
-      if (!response.ok) {
+
+      if (!handledByMunicipalRoute) {
         const staffRes = await fetch(`/api/v1/admin/users/${encodeURIComponent(account.id)}/role`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },

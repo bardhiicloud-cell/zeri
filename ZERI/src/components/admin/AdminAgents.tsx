@@ -469,22 +469,21 @@ export default function AdminAgents() {
         updatedPerms.push(perm as any);
       }
 
-      // Keep role synced for compatibility with existing layout guards.
-      //
-      // The panel grants below must NOT be treated as a role signal: giving an
-      // agent monitoring access does not make them an approver, and the previous
-      // else-branch silently reset the role to 'agent' whenever the last
-      // permission was removed — which also discarded any role the operator had
-      // chosen deliberately.
+      // Preserve any dedicated staff role (`newsadmin`, `monitor`, `debatwp`,
+      // `admin`, `superadmin`, `municipality`) explicitly chosen by the operator.
+      // Only auto-derive between the generic agent tiers (`agent` / `approver` / `adsadmin`)
+      // when the account is already in that generic tier.
+      const DEDICATED_STAFF_ROLES = new Set(['superadmin', 'admin', 'newsadmin', 'monitor', 'debatwp', 'municipality']);
       const PANEL_GRANTS = ['monitoring', 'monitorim', 'agents', 'municipalities', 'moderim'];
       let updatedRole = prev.role;
-      if (updatedPerms.includes('reports')) {
-        updatedRole = 'approver';
-      } else if (updatedPerms.includes('ads')) {
-        updatedRole = 'adsadmin';
-      } else if (!updatedPerms.some((p) => PANEL_GRANTS.includes(p as string))) {
-        // Only drop back to 'agent' when nothing else justifies a different role.
-        updatedRole = 'agent';
+      if (!DEDICATED_STAFF_ROLES.has(prev.role)) {
+        if (updatedPerms.includes('reports')) {
+          updatedRole = 'approver';
+        } else if (updatedPerms.includes('ads')) {
+          updatedRole = 'adsadmin';
+        } else if (!updatedPerms.some((p) => PANEL_GRANTS.includes(p as string))) {
+          updatedRole = 'agent';
+        }
       }
 
       return {
@@ -528,15 +527,17 @@ export default function AdminAgents() {
      * authority: `requireAdmin` reads the custom claim, not this field, so a
      * mismatch here degrades the UI, never the security boundary.
      */
+    const DEDICATED_STAFF_ROLES = new Set<User['role']>(['superadmin', 'admin', 'newsadmin', 'monitor', 'debatwp', 'municipality']);
+    const PANEL_GRANTS = new Set<string>(['monitoring', 'monitorim', 'agents', 'municipalities', 'moderim']);
     let nextRole: User['role'] = selectedAgent.role as User['role'];
-    if (nextRole === 'monitor') {
-      // Oversight is a role of its own, not something derived from sections.
-    } else if (next.includes('reports')) {
-      nextRole = 'approver';
-    } else if (next.includes('ads')) {
-      nextRole = 'adsadmin';
-    } else {
-      nextRole = 'agent';
+    if (!DEDICATED_STAFF_ROLES.has(nextRole)) {
+      if (next.includes('reports')) {
+        nextRole = 'approver';
+      } else if (next.includes('ads')) {
+        nextRole = 'adsadmin';
+      } else if (!next.some((p) => PANEL_GRANTS.has(p))) {
+        nextRole = 'agent';
+      }
     }
 
     try {

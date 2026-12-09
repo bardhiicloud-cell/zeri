@@ -534,7 +534,7 @@ async function startServer() {
   // (the global 1 MB parser had already rejected it), and every phone photo
   // above ~750 KB failed analysis.
   const defaultJson = express.json({ limit: '1mb' });
-  const imageJson = express.json({ limit: '12mb' });
+  const imageJson = express.json({ limit: '8mb' });
   // A cropped report photo also arrives as an image in JSON (server/reportPhotoEdit.ts).
   const isImageRoute = (path: string) =>
     path === '/api/analyze-issue' ||
@@ -613,7 +613,7 @@ async function startServer() {
             ? ["http://127.0.0.1:9099", "http://127.0.0.1:8080", "http://127.0.0.1:9199"]
             : []),
         ],
-        frameSrc: ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://www.google.com/recaptcha/", "https://recaptcha.google.com/recaptcha/"],
+        frameSrc: ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://www.google.com/recaptcha/", "https://recaptcha.google.com/recaptcha/", "https://www.youtube.com", "https://www.youtube-nocookie.com"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -707,6 +707,7 @@ async function startServer() {
   app.use('/api/municipality-health-check', aiRateLimiter);
   app.use('/api/dashboard/reporting-tips', aiRateLimiter);
   app.use('/api/dashboard/ai-news', aiRateLimiter);
+  app.use('/api/v1/ai', aiRateLimiter);
   app.use('/api', apiRateLimiter);
 
 
@@ -2320,11 +2321,11 @@ registerReportAssignmentRoutes(app, { requireAuth, db, authAdmin, actingUser, au
 registerPhotoEditRoutes(app, { requireAuth, db, bucket: storageBucket, actingUser, audit });
 registerMunicipalityDeskRoutes(app, { requireAuth, db, authAdmin, actingUser, audit, logEditorialEvent });
 registerTeamOverviewRoutes(app, { requireAuth, db, actingUser });
-registerTransparencyRoutes(app, { db });
+registerTransparencyRoutes(app, { db, apiLimiter: apiRateLimiter });
 registerReportCaseRoutes(app, { requireAuth, db, actingUser, audit });
 registerTrackLookupRoutes(app, { db, verifyToken: async (token) => (await authAdmin().verifyIdToken(token)).uid });
-registerAiMediaScannerRoutes(app, { generateContent: generateContentWithFallback });
-registerAiContentVerifierRoutes(app);
+registerAiMediaScannerRoutes(app, { generateContent: generateContentWithFallback, limiter: aiRateLimiter });
+registerAiContentVerifierRoutes(app, { limiter: aiRateLimiter });
 registerPublicReportRoutes(app, { db });
 registerGuestNumberRoutes(app, { requireAuth, db });
 registerReportPhotoRoutes(app, { requireAuth, db });
@@ -3016,8 +3017,17 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
           // Public root images have stable names, so cache them for a month but
           // allow background revalidation instead of marking them immutable.
           res.setHeader('Cache-Control', 'public, max-age=2592000, stale-while-revalidate=86400');
-        } else if (normalized.endsWith('/index.html')) {
+        } else if (
+          normalized.endsWith('/index.html') ||
+          normalized.endsWith('/sw.js') ||
+          normalized.endsWith('/version.json') ||
+          normalized.endsWith('/offline.html') ||
+          normalized.endsWith('/manifest.webmanifest')
+        ) {
           res.setHeader('Cache-Control', revalidate);
+          if (normalized.endsWith('/manifest.webmanifest')) {
+            res.setHeader('Content-Type', 'application/manifest+json');
+          }
         }
       }
     }));

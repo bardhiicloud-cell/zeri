@@ -895,6 +895,7 @@ export default function ReportIssue() {
           const send = () => uploadFileToStorage(media.file, 'reports', {
             userId: authorUid,
             scope: reportRef.id,
+            anonymous: isAnonymous,
             onProgress: (sent) => { sentBytes.set(index, sent); showProgress(); },
           });
           // When Storage is unusable (not set up, or refusing the file) a photo still goes

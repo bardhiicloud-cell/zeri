@@ -4,9 +4,11 @@
  *  - never touches /api/, Firebase, Google or any cross-origin request (reports,
  *    Track ID lookups, auth and payments must always hit the network);
  *  - navigations are network-first, with a static offline page as the fallback;
- *  - only same-origin static files (hashed /assets, icons, fonts) are cached.
+ *  - hashed /assets/ bundles are immutable cache-first and purged on each deploy
+ *    because VERSION is stamped with the build SHA by vite.config.ts;
+ *  - unhashed root icons/images/fonts use stale-while-revalidate so updates propagate.
  */
-const VERSION = 'zeri-v1';
+const VERSION = 'zeri-v2';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
@@ -30,23 +32,58 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js') return;
+  if (url.pathname.startsWith('/api/') || url.pathname === '/sw.js' || url.pathname === '/version.json') return;
 
   if (req.mode === 'navigate') {
-    event.respondWith(fetch(req).catch(() => caches.match(OFFLINE_URL)));
+    event.respondWith(
+      fetch(req).catch(async () => {
+        const cached = await caches.match(OFFLINE_URL);
+        return (
+          cached ||
+          new Response('Jeni jashtë linje. Kontrolloni lidhjen me internetin dhe provoni përsëri.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          })
+        );
+      })
+    );
     return;
   }
 
-  const isStatic = url.pathname.startsWith('/assets/') || /\.(?:png|jpg|jpeg|svg|webp|woff2?|ico)$/i.test(url.pathname);
-  if (!isStatic) return;
+  const isHashedAsset = url.pathname.startsWith('/assets/');
+  const isRootStatic = /\.(?:png|jpg|jpeg|svg|webp|woff2?|ico)$/i.test(url.pathname);
+  if (!isHashedAsset && !isRootStatic) return;
 
+  if (isHashedAsset) {
+    event.respondWith(
+      caches.open(STATIC).then(async (cache) => {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+        return res;
+      })
+    );
+    return;
+  }
+
+  // Unhashed root assets (/favicon.png, /cover.jpg, /logo-mark.png, /icon-*.png):
+  // stale-while-revalidate so returning users see updated branding without hard-clearing cache.
   event.respondWith(
     caches.open(STATIC).then(async (cache) => {
       const hit = await cache.match(req);
-      if (hit) return hit;
-      const res = await fetch(req);
-      if (res.ok && res.type === 'basic') cache.put(req, res.clone());
-      return res;
+      const networkFetch = fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+          return res;
+        })
+        .catch(() => null);
+      if (hit) {
+        event.waitUntil(networkFetch);
+        return hit;
+      }
+      const fresh = await networkFetch;
+      return fresh || new Response('', { status: 504 });
     })
   );
 });

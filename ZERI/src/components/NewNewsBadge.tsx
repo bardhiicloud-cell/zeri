@@ -111,6 +111,91 @@ function readPrefs(): NotificationPrefs {
   }
 }
 
+/**
+ * Ref-counted shared Firestore listener state so mounting `<ResponseNotificationsBell />`
+ * in both `<TopNavbar />` (desktop) and `<MobileNav />` (mobile) opens at most ONE
+ * `reports` query and ONE bounded `notificationReads` query per signed-in user.
+ */
+interface SharedBellSnapshot {
+  myReports: any[];
+  hasReports: boolean;
+  generalRead: Set<string>;
+}
+
+let sharedBellUid: string | null = null;
+let sharedBellState: SharedBellSnapshot = { myReports: [], hasReports: false, generalRead: new Set() };
+const sharedBellSubscribers = new Set<(snap: SharedBellSnapshot) => void>();
+let unsubSharedReports: (() => void) | null = null;
+let unsubSharedReads: (() => void) | null = null;
+
+function teardownSharedBell() {
+  unsubSharedReports?.();
+  unsubSharedReads?.();
+  unsubSharedReports = null;
+  unsubSharedReads = null;
+  sharedBellUid = null;
+}
+
+function subscribeSharedBell(uid: string, cb: (snap: SharedBellSnapshot) => void): () => void {
+  if (sharedBellUid !== uid) {
+    teardownSharedBell();
+    sharedBellUid = uid;
+    sharedBellState = { myReports: [], hasReports: false, generalRead: new Set() };
+
+    const qReports = query(
+      collection(db, 'reports'),
+      where('authorId', '==', uid),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    );
+    unsubSharedReports = onSnapshot(
+      qReports,
+      (snap) => {
+        sharedBellState = {
+          ...sharedBellState,
+          myReports: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+          hasReports: true,
+        };
+        sharedBellSubscribers.forEach((fn) => fn(sharedBellState));
+      },
+      () => {
+        sharedBellState = { ...sharedBellState, hasReports: false };
+        sharedBellSubscribers.forEach((fn) => fn(sharedBellState));
+      },
+    );
+
+    const qReads = query(
+      collection(db, 'notificationReads'),
+      where('userId', '==', uid),
+      limit(100),
+    );
+    unsubSharedReads = onSnapshot(
+      qReads,
+      (snap) => {
+        sharedBellState = {
+          ...sharedBellState,
+          generalRead: new Set(snap.docs.map((d) => d.data().notificationId as string)),
+        };
+        sharedBellSubscribers.forEach((fn) => fn(sharedBellState));
+      },
+      () => {
+        sharedBellState = { ...sharedBellState, generalRead: new Set() };
+        sharedBellSubscribers.forEach((fn) => fn(sharedBellState));
+      },
+    );
+  }
+
+  sharedBellSubscribers.add(cb);
+  cb(sharedBellState);
+
+  return () => {
+    sharedBellSubscribers.delete(cb);
+    if (sharedBellSubscribers.size === 0) {
+      teardownSharedBell();
+    }
+  };
+}
+
 export function ResponseNotificationsBell() {
   const [tab, setTab] = useState<Tab>('report');
   const [isOpen, setIsOpen] = useState(false);
@@ -134,31 +219,26 @@ export function ResponseNotificationsBell() {
   const storeNotifications = useStore((s) => s.notifications);
   const currentUserId = currentUser && currentUser.role !== 'guest' ? currentUser.id : null;
 
-  // ── Report channel ────────────────────────────────────────────────
+  // ── Report & read-marker channels (shared ref-counted subscription) ──
   const [myReports, setMyReports] = useState<any[]>([]);
   const [hasReports, setHasReports] = useState(false);
   const [reportSeen, setReportSeen] = useState<string[]>(() => readLocalSeen(REPORT_READ_KEY));
+  const [generalRead, setGeneralRead] = useState<Set<string>>(
+    () => new Set(currentUserId ? [] : readLocalSeen(GENERAL_READ_KEY)),
+  );
 
   useEffect(() => {
     if (!currentUserId) {
       setMyReports([]);
       setHasReports(false);
+      setGeneralRead(new Set(readLocalSeen(GENERAL_READ_KEY)));
       return;
     }
-    const q = query(
-      collection(db, 'reports'),
-      where('authorId', '==', currentUserId),
-      orderBy('createdAt', 'desc'),
-      limit(50),
-    );
-    return onSnapshot(
-      q,
-      (snap) => {
-        setMyReports(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-        setHasReports(true);
-      },
-      () => setHasReports(false),
-    );
+    return subscribeSharedBell(currentUserId, (snap) => {
+      setMyReports(snap.myReports);
+      setHasReports(snap.hasReports);
+      setGeneralRead(snap.generalRead);
+    });
   }, [currentUserId]);
 
   const reportUpdates = useMemo<ResponseUpdate[]>(() => {
@@ -194,23 +274,6 @@ export function ResponseNotificationsBell() {
       ),
     [storeNotifications],
   );
-
-  const [generalRead, setGeneralRead] = useState<Set<string>>(
-    () => new Set(currentUserId ? [] : readLocalSeen(GENERAL_READ_KEY)),
-  );
-
-  useEffect(() => {
-    if (!currentUserId) {
-      setGeneralRead(new Set(readLocalSeen(GENERAL_READ_KEY)));
-      return;
-    }
-    const q = query(collection(db, 'notificationReads'), where('userId', '==', currentUserId));
-    return onSnapshot(
-      q,
-      (snap) => setGeneralRead(new Set(snap.docs.map((d) => d.data().notificationId as string))),
-      () => setGeneralRead(new Set()),
-    );
-  }, [currentUserId]);
 
   const generalUnread = broadcasts.filter((n) => !generalRead.has(n.id));
   const totalUnread = (prefs.report ? reportUnread.length : 0) + (prefs.general ? generalUnread.length : 0);

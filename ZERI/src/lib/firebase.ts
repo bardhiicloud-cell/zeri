@@ -243,7 +243,7 @@ export async function getUserRole(): Promise<string | null> {
 export const uploadFileToStorage = async (
   file: File,
   kind: UploadKind,
-  options?: { userId?: string; scope?: string; onProgress?: (sent: number, total: number) => void }
+  options?: { userId?: string; scope?: string; anonymous?: boolean; onProgress?: (sent: number, total: number) => void }
 ): Promise<string> => {
   if (!file) throw new Error("Asnjë fajll nuk u dha.");
 
@@ -279,9 +279,13 @@ export const uploadFileToStorage = async (
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(-80);
   const uniqueName = `${Date.now()}_${safeName}`;
 
+  // Anonymous report uploads go under `reports/anon/<reportId>/<file>` so the
+  // whistleblower's Firebase UID is never exposed inside the public Storage URL.
   const fullPath = kind === 'avatars'
     ? `avatars/${uid}/${uniqueName}`
-    : `${kind}/${uid}/${safeScope}/${uniqueName}`;
+    : kind === 'reports' && options?.anonymous
+      ? `reports/anon/${safeScope}/${uniqueName}`
+      : `${kind}/${uid}/${safeScope}/${uniqueName}`;
 
   // Loading the Storage chunk sits outside the stall timers below; on a weak link (or a
   // chunk that changed after a deploy) it never settled and the report froze at 0%.

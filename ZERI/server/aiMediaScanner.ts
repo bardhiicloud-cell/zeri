@@ -457,13 +457,32 @@ ${SECTOR_CATEGORIES.join('\n')}`,
   }
 }
 
+const MAX_BASE64_CHARS = 6_500_000;
+const MAX_TOTAL_BASE64_CHARS = 10_000_000;
+
+/**
+ * Verifies magic-byte signatures of base64-encoded raster images (JPEG, PNG,
+ * WebP, GIF) or PDF documents so attackers cannot send megabytes of arbitrary
+ * non-media payloads to burn Gemini Vision tokens.
+ */
+export function hasValidMediaMagicBytes(cleanBase64: string): boolean {
+  if (!cleanBase64 || cleanBase64.length < 16) return false;
+  return (
+    cleanBase64.startsWith('/9j/') ||       // JPEG (FF D8 FF)
+    cleanBase64.startsWith('iVBORw0KGgo') || // PNG  (89 50 4E 47 0D 0A 1A 0A)
+    cleanBase64.startsWith('UklGR') ||       // WebP (RIFF....WEBP)
+    cleanBase64.startsWith('R0lGOD') ||      // GIF  (GIF87a / GIF89a)
+    cleanBase64.startsWith('JVBERi0')        // PDF  (%PDF-)
+  );
+}
+
 export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps): void {
   const limiter = deps.limiter ?? createIpRateLimiter({
-    windowMs: 10 * 60_000,
-    max: 45,
-    floodFactor: 3,
-    banMs: 15 * 60_000,
-    message: 'Shumë skanime AI në kohë të shkurtër. Provoni përsëri pas pak minutash.',
+    windowMs: 60_000,
+    max: 10,
+    floodFactor: 2,
+    banMs: 10 * 60_000,
+    message: 'Shumë skanime AI në kohë të shkurtër. Provoni përsëri pas një minute.',
     code: 'AI_SCAN_RATE_LIMIT',
   });
 
@@ -493,6 +512,7 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
       // Collect up to 3 image frames (1 for photo/document, up to 3 keyframes for video)
       const rawFrames = Array.isArray(body.frames) ? body.frames.slice(0, 3) : [];
       const inlineParts: Array<{ inlineData: { mimeType: string; data: string } }> = [];
+      let totalChars = 0;
 
       for (const frame of rawFrames) {
         if (!frame || typeof frame !== 'object') continue;
@@ -502,14 +522,24 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
           ? f.mimeType.toLowerCase()
           : 'image/jpeg';
         if (!dataStr) continue;
-        if (dataStr.length > 6_500_000) {
+        if (dataStr.length > MAX_BASE64_CHARS || totalChars + dataStr.length > MAX_TOTAL_BASE64_CHARS) {
           return res.status(413).json({ error: 'Skedari është shumë i madh për skanim AI.' });
         }
+        if (!hasValidMediaMagicBytes(dataStr)) {
+          return res.status(400).json({ error: 'Formati binar i skedarit nuk përputhet me foto ose PDF të vlefshme.' });
+        }
+        totalChars += dataStr.length;
         inlineParts.push({ inlineData: { mimeType: mime, data: dataStr } });
       }
 
       if (inlineParts.length === 0 && typeof body.imageBase64 === 'string' && body.imageBase64.trim()) {
         const cleanData = body.imageBase64.replace(/^data:[^,]+,/, '').trim();
+        if (cleanData.length > MAX_BASE64_CHARS) {
+          return res.status(413).json({ error: 'Skedari është shumë i madh për skanim AI.' });
+        }
+        if (!hasValidMediaMagicBytes(cleanData)) {
+          return res.status(400).json({ error: 'Formati binar i skedarit nuk përputhet me foto ose PDF të vlefshme.' });
+        }
         const mime = typeof body.mimeType === 'string' && ALLOWED_IMAGE_MIMES.has(body.mimeType.toLowerCase())
           ? body.mimeType.toLowerCase()
           : 'image/jpeg';
@@ -645,8 +675,11 @@ ${flowGuidance.relevanceRule}`;
       if (!rawData) {
         return res.status(400).json({ ok: false, error: 'Ju lutem ngarkoni një foto ose screenshot që përmban Track ID-në.' });
       }
-      if (rawData.length > 6_500_000) {
+      if (rawData.length > MAX_BASE64_CHARS) {
         return res.status(413).json({ ok: false, error: 'Fotoja është shumë e madhe (maksimumi 5MB).' });
+      }
+      if (!hasValidMediaMagicBytes(rawData)) {
+        return res.status(400).json({ ok: false, error: 'Formati binar i skedarit nuk është foto ose PDF e vlefshme.' });
       }
       const mimeType = typeof body.mimeType === 'string' && ALLOWED_IMAGE_MIMES.has(body.mimeType.toLowerCase())
         ? body.mimeType.toLowerCase()

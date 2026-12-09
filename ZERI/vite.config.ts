@@ -1,13 +1,14 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import fs from 'node:fs';
 import path from 'path';
 import {execSync} from 'node:child_process';
 import {defineConfig, loadEnv, type Plugin} from 'vite';
 
 /**
- * Writes /version.json into the build: the commit and time it was built from.
- * Opening https://<site>/version.json answers "which version is live?" without
- * guessing from behaviour. Never contains configuration or secrets.
+ * Writes /version.json into the build AND stamps dist/sw.js with the exact build
+ * identifier so every deploy automatically purges stale CacheStorage buckets on
+ * returning browsers instead of accumulating old bundles under a static key.
  */
 function buildVersion(): Plugin {
   const git = (cmd: string) => {
@@ -17,19 +18,31 @@ function buildVersion(): Plugin {
       return 'unknown';
     }
   };
+  let swVersion = 'zeri-v2';
   return {
     name: 'zeri-build-version',
     apply: 'build',
     generateBundle() {
+      const commit = git('git rev-parse --short HEAD');
+      const builtAt = new Date().toISOString();
+      swVersion = `zeri-${commit}-${Date.now().toString(36)}`;
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
         source: JSON.stringify({
-          commit: git('git rev-parse --short HEAD'),
+          commit,
           commitDate: git('git log -1 --format=%cI'),
-          builtAt: new Date().toISOString(),
+          builtAt,
         }, null, 2),
       });
+    },
+    closeBundle() {
+      const swPath = path.resolve(__dirname, 'dist', 'sw.js');
+      if (fs.existsSync(swPath)) {
+        const raw = fs.readFileSync(swPath, 'utf8');
+        const stamped = raw.replace(/const VERSION = '[^']+';/, `const VERSION = '${swVersion}';`);
+        fs.writeFileSync(swPath, stamped, 'utf8');
+      }
     },
   };
 }

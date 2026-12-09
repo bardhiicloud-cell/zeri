@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Bell, Megaphone, X } from 'lucide-react';
-import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, limit, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
@@ -57,16 +57,18 @@ export function AnnouncementBanner() {
   const [dismissed, setDismissed] = useState<string[]>(readDismissed);
 
   /**
-   * Only published notices are requested, and only the newest handful.
-   * `where('published','==',true)` keeps drafts off the wire rather than
-   * filtering them in the browser after they have already been downloaded.
+   * Filter server-side by `published == true`, `isTicker == true`, and
+   * `category == 'Njoftim Zyrtar'` (equality-only merge uses built-in single-field
+   * indexes with zero composite index required) instead of downloading 100 full
+   * news articles on every route visit.
    */
   useEffect(() => onSnapshot(
     query(
       collection(db, 'newsArticles'),
       where('published', '==', true),
-      orderBy('createdAt', 'desc'),
-      limit(100)
+      where('isTicker', '==', true),
+      where('category', '==', 'Njoftim Zyrtar'),
+      limit(15)
     ),
     (snapshot) => {
       setItems(snapshot.docs

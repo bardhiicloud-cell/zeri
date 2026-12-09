@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const setDocMock = vi.fn(async (..._args: unknown[]) => undefined);
+const deleteDocMock = vi.fn(async (..._args: unknown[]) => undefined);
+const updateDocMock = vi.fn(async (..._args: unknown[]) => undefined);
 
 vi.mock('firebase/firestore', async (importOriginal) => {
   const actual = await importOriginal<typeof import('firebase/firestore')>();
@@ -8,6 +10,8 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     ...actual,
     doc: (...args: unknown[]) => ({ args }),
     setDoc: (...args: unknown[]) => setDocMock(...args),
+    deleteDoc: (...args: unknown[]) => deleteDocMock(...args),
+    updateDoc: (...args: unknown[]) => updateDocMock(...args),
   };
 });
 
@@ -17,6 +21,7 @@ vi.mock('../../src/lib/firebase', () => ({
 }));
 
 import { useStore } from '../../src/lib/store';
+import { hasValidMediaMagicBytes } from '../../server/aiMediaScanner';
 import {
   validateDonationApplication,
   validateHealthCase,
@@ -65,6 +70,52 @@ describe('src/lib/store launch-clean defaults & actions', () => {
     await s.updateDonationUrls({ charity: 'https://gofundme.com/f/kosova', maintenance: 'https://opencollective.com/zeri' });
     expect(useStore.getState().donationUrls.charity).toBe('https://gofundme.com/f/kosova');
     expect(setDocMock).toHaveBeenCalled();
+  });
+
+  it('never leaks PII/roles/adSense to localStorage, clears sensitive slices on logout, and guards failed report mutations', async () => {
+    const s = useStore.getState();
+    s.setCurrentUser({ id: 'u1', name: 'Staff', email: 'staff@ks.gov', role: 'superadmin', points: 0, avatar: '' } as never);
+    s.setAuditLogs([{ id: 'a1', action: 'Login', status: 'success', details: 'ok', createdAt: '2026-12-09', user: 'staff@ks.gov' } as never]);
+    s.setSystemSettings({ ...s.systemSettings, adSenseClientId: 'ca-pub-secret', adSenseSlot: '999' });
+    s.setReports([{ id: 'rep-1', title: 'Rruga', description: 'Dëmtim', status: 'Approved' } as never]);
+
+    if (typeof localStorage !== 'undefined') {
+      const persistedRaw = localStorage.getItem('civic-platform-prefs-v4') || '{}';
+      expect(persistedRaw).not.toContain('staff@ks.gov');
+      expect(persistedRaw).not.toContain('ca-pub-secret');
+      expect(persistedRaw).not.toContain('superadmin');
+    }
+
+    // Failed deleteReport / updateReport must NOT mutate local state
+    deleteDocMock.mockRejectedValueOnce(new Error('permission-denied'));
+    await s.deleteReport('rep-1');
+    expect(useStore.getState().reports.map((r) => r.id)).toContain('rep-1');
+
+    updateDocMock.mockRejectedValueOnce(new Error('permission-denied'));
+    await s.updateReport('rep-1', { title: 'Changed', status: 'Resolved' } as never);
+    expect(useStore.getState().reports.find((r) => r.id === 'rep-1')?.title).toBe('Rruga');
+
+    // Successful updateReport strips `status` and updates allowed fields
+    updateDocMock.mockResolvedValueOnce(undefined);
+    await s.updateReport('rep-1', { title: 'Rruga e Re', status: 'Resolved' } as never);
+    expect(useStore.getState().reports.find((r) => r.id === 'rep-1')?.title).toBe('Rruga e Re');
+    expect(useStore.getState().reports.find((r) => r.id === 'rep-1')?.status).toBe('Approved');
+
+    // Logout wipes all sensitive slices
+    s.logout();
+    const afterLogout = useStore.getState();
+    expect(afterLogout.currentUser).toBeNull();
+    expect(afterLogout.auditLogs).toEqual([]);
+    expect(afterLogout.reports).toEqual([]);
+    expect(afterLogout.systemSettings.adSenseClientId).toBeUndefined();
+  });
+
+  it('validates media magic-byte signatures against non-image base64 abuse', () => {
+    expect(hasValidMediaMagicBytes('/9j/4AAQSkZJRgABAQAAAQABAAD/')).toBe(true);
+    expect(hasValidMediaMagicBytes('iVBORw0KGgoAAAANSUhEUgAAAAUA')).toBe(true);
+    expect(hasValidMediaMagicBytes('JVBERi0xLjQKJeLjz9MKMyAwIG9i')).toBe(true);
+    expect(hasValidMediaMagicBytes('AAAAAAAAAAAAAAAAAAAAAAAAAAAA')).toBe(false);
+    expect(hasValidMediaMagicBytes('')).toBe(false);
   });
 });
 
