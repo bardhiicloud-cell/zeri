@@ -20,7 +20,7 @@ import { AppLayout } from './components/layout/AppLayout.tsx';
 import { AppFooter } from './components/AppFooter';
 import CookieConsentBanner, { CookiePreferencesButton } from './components/CookieConsentBanner.tsx';
 const FloatingSupportBot = React.lazy(() => import('./components/FloatingSupportBot'));
-const Dashboard = React.lazy(() => import('./pages/Dashboard.tsx'));
+import Dashboard from './pages/Dashboard.tsx';
 const DetailedRegistryPage = React.lazy(() => import('./pages/DetailedRegistryPage.tsx'));
 const TrackIdPage = React.lazy(() => import('./pages/TrackIdPage'));
 const ReportsHubPage = React.lazy(() => import('./pages/ReportsHubPage'));
@@ -858,7 +858,7 @@ export default function App() {
             <RouteTitle />
             <RuntimeTranslation />
           <ScrollToTop />
-          <Suspense fallback={<div className="h-screen w-full flex items-center justify-center bg-slate-50 dark:bg-slate-900"><div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-indigo-600"></div></div>}>
+          <Suspense fallback={<div className="h-screen w-full flex items-center justify-center bg-(--color-page)"><div className="animate-spin rounded-full h-10 w-10 border-2 border-slate-300 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400"></div></div>}>
               <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -888,6 +888,7 @@ export default function App() {
               <Route path="/komunat" element={<KomunatPage />} />
               <Route path="/sherbimet" element={<SherbimetPage />} />
               <Route path="/Idea" element={<IdeaPage />} />
+              <Route path="/idea" element={<IdeaPage />} />
               <Route path="/projektet" element={<ProjektetPage />} />
               <Route path="/lajme" element={<LajmePage />} />
               <Route path="/lajmet" element={<LajmePage />} />
@@ -944,6 +945,7 @@ export default function App() {
               <Route path="komunat" element={<KomunatPage />} />
               <Route path="sherbimet" element={<SherbimetPage />} />
               <Route path="Idea" element={<IdeaPage />} />
+              <Route path="idea" element={<IdeaPage />} />
               <Route path="projektet" element={<ProjektetPage />} />
               <Route path="lajme" element={<LajmePage />} />
               <Route path="kontakt" element={<KontaktPage />} />

@@ -27789,5 +27789,964 @@
     "sr": "Dokaz je prošao osnovne bezbednosne provere. Možete preći na sledeći korak.",
     "bs": "Dokaz je prošao osnovne sigurnosne provjere. Možete preći na sljedeći korak.",
     "tr": "Kanıt temel güvenlik kontrollerini geçti. Bir sonraki adıma geçebilirsiniz."
+  },
+  "12 Muajt e Fundit": {
+    "en": "Last 12 Months",
+    "de": "Letzte 12 Monate",
+    "sr": "Poslednjih 12 meseci",
+    "bs": "Posljednjih 12 mjeseci",
+    "tr": "Son 12 Ay"
+  },
+  "Adresim Institucional": {
+    "en": "Institutional Routing",
+    "de": "Institutionelle Zuweisung",
+    "sr": "Institucionalno usmeravanje",
+    "bs": "Institucionalno usmjeravanje",
+    "tr": "Kurumsal Yönlendirme"
+  },
+  "Analiza Operacionale, Ritmi Kohor & Cilësia e të Dhënave": {
+    "en": "Operational Analysis, Temporal Rhythm & Data Quality",
+    "de": "Operative Analyse, Zeitrhythmus & Datenqualität",
+    "sr": "Operativna analiza, vremenski ritam i kvalitet podataka",
+    "bs": "Operativna analiza, vremenski ritam i kvalitet podataka",
+    "tr": "Operasyonel Analiz, Zamansal Ritim ve Veri Kalitesi"
+  },
+  "Asnjë komunë nuk përputhet me kërkimin aktual.": {
+    "en": "No municipality matches the current search.",
+    "de": "Keine Gemeinde entspricht der aktuellen Suche.",
+    "sr": "Nijedna opština ne odgovara trenutnoj pretrazi.",
+    "bs": "Nijedna općina ne odgovara trenutnoj pretrazi.",
+    "tr": "Mevcut aramayla eşleşen belediye bulunamadı."
+  },
+  "Asnjë komunë nuk u gjet për filtrat aktualë.": {
+    "en": "No municipality found for the current filters.",
+    "de": "Keine Gemeinde für die aktuellen Filter gefunden.",
+    "sr": "Nijedna opština nije pronađena za trenutne filtere.",
+    "bs": "Nijedna općina nije pronađena za trenutne filtere.",
+    "tr": "Mevcut filtreler için belediye bulunamadı."
+  },
+  "Asnjë rast kritik aktiv": {
+    "en": "No active critical cases",
+    "de": "Keine aktiven kritischen Fälle",
+    "sr": "Nema aktivnih kritičnih slučajeva",
+    "bs": "Nema aktivnih kritičnih slučajeva",
+    "tr": "Aktif kritik vaka yok"
+  },
+  "Diel": {
+    "en": "Sun",
+    "de": "So",
+    "sr": "Ned",
+    "bs": "Ned",
+    "tr": "Paz"
+  },
+  "Ditore": {
+    "en": "Daily",
+    "de": "Täglich",
+    "sr": "Dnevno",
+    "bs": "Dnevno",
+    "tr": "Günlük"
+  },
+  "Dosje e shkarkueshme & Arkivim Offline": {
+    "en": "Downloadable Dossier & Offline Archiving",
+    "de": "Herunterladbare Akte & Offline-Archivierung",
+    "sr": "Dosije za preuzimanje i oflajn arhiviranje",
+    "bs": "Dosje za preuzimanje i offline arhiviranje",
+    "tr": "İndirilebilir Dosya ve Çevrimdışı Arşivleme"
+  },
+  "Dëshmi Foto / Video": {
+    "en": "Photo / Video Evidence",
+    "de": "Foto- / Videonachweis",
+    "sr": "Foto / video dokazi",
+    "bs": "Foto / video dokazi",
+    "tr": "Fotoğraf / Video Kanıtı"
+  },
+  "Ecuria Mujore Zyrtare (Regjistri Qendror)": {
+    "en": "Official Monthly Progress (Central Registry)",
+    "de": "Offizieller Monatsverlauf (Zentralregister)",
+    "sr": "Zvanični mesečni tok (Centralni registar)",
+    "bs": "Zvanični mjesečni tok (Centralni registar)",
+    "tr": "Resmi Aylık Seyir (Merkezi Kayıt)"
+  },
+  "Ecuria kumulative e rasteve të pranuara kundrejt zgjidhjeve": {
+    "en": "Cumulative trajectory of received cases versus resolutions",
+    "de": "Kumulativer Verlauf eingegangener Fälle gegenüber Lösungen",
+    "sr": "Kumulativni tok primljenih slučajeva u odnosu na rešenja",
+    "bs": "Kumulativni tok primljenih slučajeva u odnosu na rješenja",
+    "tr": "Kabul edilen vakaların çözümlere karşı kümülatif seyri"
+  },
+  "Efikasiteti aktual": {
+    "en": "Current efficiency",
+    "de": "Aktuelle Effizienz",
+    "sr": "Trenutna efikasnost",
+    "bs": "Trenutna efikasnost",
+    "tr": "Mevcut verimlilik"
+  },
+  "Efikasiteti i zgjidhjes (%)": {
+    "en": "Resolution efficiency (%)",
+    "de": "Lösungseffizienz (%)",
+    "sr": "Efikasnost rešavanja (%)",
+    "bs": "Efikasnost rješavanja (%)",
+    "tr": "Çözüm verimliliği (%)"
+  },
+  "Enjte": {
+    "en": "Thu",
+    "de": "Do",
+    "sr": "Čet",
+    "bs": "Čet",
+    "tr": "Per"
+  },
+  "Faza e Trajtimit": {
+    "en": "Processing Stage",
+    "de": "Bearbeitungsphase",
+    "sr": "Faza obrade",
+    "bs": "Faza obrade",
+    "tr": "İşlem Aşaması"
+  },
+  "Filtra aktivë:": {
+    "en": "Active filters:",
+    "de": "Aktive Filter:",
+    "sr": "Aktivni filteri:",
+    "bs": "Aktivni filteri:",
+    "tr": "Aktif filtreler:"
+  },
+  "Fokuso": {
+    "en": "Focus",
+    "de": "Fokus",
+    "sr": "Fokusiraj",
+    "bs": "Fokusiraj",
+    "tr": "Odakla"
+  },
+  "Gjithsej Raportime": {
+    "en": "Total Reports",
+    "de": "Meldungen gesamt",
+    "sr": "Ukupno prijava",
+    "bs": "Ukupno prijava",
+    "tr": "Toplam Bildirim"
+  },
+  "Grafiku mujor zyrtar": {
+    "en": "Official monthly chart",
+    "de": "Offizielles Monatsdiagramm",
+    "sr": "Zvanični mesečni grafik",
+    "bs": "Zvanični mjesečni grafik",
+    "tr": "Resmi aylık grafik"
+  },
+  "Hap Regjistrin e Plotë →": {
+    "en": "Open Full Registry →",
+    "de": "Vollständiges Register öffnen →",
+    "sr": "Otvori kompletan registar →",
+    "bs": "Otvori kompletan registar →",
+    "tr": "Tam Kaydı Aç →"
+  },
+  "Hënë": {
+    "en": "Mon",
+    "de": "Mo",
+    "sr": "Pon",
+    "bs": "Pon",
+    "tr": "Pzt"
+  },
+  "Indeksi Qytetar": {
+    "en": "Civic Index",
+    "de": "Bürgerindex",
+    "sr": "Građanski indeks",
+    "bs": "Građanski indeks",
+    "tr": "Vatandaşlık Endeksi"
+  },
+  "Jashtë afatit": {
+    "en": "Overdue",
+    "de": "Überfällig",
+    "sr": "Prekoračen rok",
+    "bs": "Prekoračen rok",
+    "tr": "Süresi Geçmiş"
+  },
+  "Koha mesatare": {
+    "en": "Average time",
+    "de": "Durchschnittszeit",
+    "sr": "Prosečno vreme",
+    "bs": "Prosječno vrijeme",
+    "tr": "Ortalama süre"
+  },
+  "Komuna A": {
+    "en": "Municipality A",
+    "de": "Gemeinde A",
+    "sr": "Opština A",
+    "bs": "Općina A",
+    "tr": "Belediye A"
+  },
+  "Komuna B": {
+    "en": "Municipality B",
+    "de": "Gemeinde B",
+    "sr": "Opština B",
+    "bs": "Općina B",
+    "tr": "Belediye B"
+  },
+  "Komuna në Tabelë": {
+    "en": "Municipalities in Table",
+    "de": "Gemeinden in Tabelle",
+    "sr": "Opština u tabeli",
+    "bs": "Općina u tabeli",
+    "tr": "Tablodaki Belediyeler"
+  },
+  "Komuna në fokus": {
+    "en": "Municipalities in focus",
+    "de": "Gemeinden im Fokus",
+    "sr": "Opštine u fokusu",
+    "bs": "Općine u fokusu",
+    "tr": "Odaktaki belediyeler"
+  },
+  "Krahaso Performancën ndërmjet Dy Komunave": {
+    "en": "Compare Performance Between Two Municipalities",
+    "de": "Leistung zwischen zwei Gemeinden vergleichen",
+    "sr": "Uporedi učinak između dve opštine",
+    "bs": "Uporedi učinak između dvije općine",
+    "tr": "İki Belediye Arasındaki Performansı Karşılaştır"
+  },
+  "Krahasuar me": {
+    "en": "Compared to",
+    "de": "Im Vergleich zu",
+    "sr": "U poređenju sa",
+    "bs": "U poređenju sa",
+    "tr": "Şuna kıyasla:"
+  },
+  "Krahasues Institucional 1-me-1": {
+    "en": "1-on-1 Institutional Comparator",
+    "de": "Institutioneller 1-zu-1-Vergleich",
+    "sr": "Institucionalno poređenje 1-na-1",
+    "bs": "Institucionalno poređenje 1-na-1",
+    "tr": "1'e 1 Kurumsal Karşılaştırıcı"
+  },
+  "Kumulative": {
+    "en": "Cumulative",
+    "de": "Kumulativ",
+    "sr": "Kumulativno",
+    "bs": "Kumulativno",
+    "tr": "Kümülatif"
+  },
+  "Kërko komunën në tabelë": {
+    "en": "Search municipality in table",
+    "de": "Gemeinde in der Tabelle suchen",
+    "sr": "Pretraži opštinu u tabeli",
+    "bs": "Pretraži općinu u tabeli",
+    "tr": "Tabloda belediye ara"
+  },
+  "Kërko komunën ose sektorin...": {
+    "en": "Search municipality or sector...",
+    "de": "Gemeinde oder Sektor suchen...",
+    "sr": "Pretraži opštinu ili sektor...",
+    "bs": "Pretraži općinu ili sektor...",
+    "tr": "Belediye veya sektör ara..."
+  },
+  "Martë": {
+    "en": "Tue",
+    "de": "Di",
+    "sr": "Uto",
+    "bs": "Uto",
+    "tr": "Sal"
+  },
+  "Mbrëmje (17–22)": {
+    "en": "Evening (17–22)",
+    "de": "Abend (17–22)",
+    "sr": "Veče (17–22)",
+    "bs": "Večer (17–22)",
+    "tr": "Akşam (17–22)"
+  },
+  "Mbulimi me dëshmi foto/video (%)": {
+    "en": "Photo/video evidence coverage (%)",
+    "de": "Abdeckung mit Foto-/Videonachweisen (%)",
+    "sr": "Pokrivenost foto/video dokazima (%)",
+    "bs": "Pokrivenost foto/video dokazima (%)",
+    "tr": "Fotoğraf/video kanıt kapsamı (%)"
+  },
+  "Mbështetje / Vota": {
+    "en": "Endorsements / Upvotes",
+    "de": "Unterstützungen / Stimmen",
+    "sr": "Podrška / Glasovi",
+    "bs": "Podrška / Glasovi",
+    "tr": "Destek / Oylar"
+  },
+  "Mbështetje komunitare": {
+    "en": "Community support",
+    "de": "Unterstützung der Gemeinschaft",
+    "sr": "Podrška zajednice",
+    "bs": "Podrška zajednice",
+    "tr": "Topluluk desteği"
+  },
+  "Me Dëshmi": {
+    "en": "With Evidence",
+    "de": "Mit Nachweis",
+    "sr": "Sa dokazima",
+    "bs": "Sa dokazima",
+    "tr": "Kanıtlı"
+  },
+  "Me dëshmi vizuale": {
+    "en": "With visual evidence",
+    "de": "Mit visuellem Nachweis",
+    "sr": "Sa vizuelnim dokazom",
+    "bs": "Sa vizuelnim dokazom",
+    "tr": "Görsel kanıtlı"
+  },
+  "Mediana": {
+    "en": "Median",
+    "de": "Median",
+    "sr": "Medijana",
+    "bs": "Medijana",
+    "tr": "Medyan"
+  },
+  "Mediana zyrtare": {
+    "en": "Official median",
+    "de": "Offizieller Median",
+    "sr": "Zvanična medijana",
+    "bs": "Zvanična medijana",
+    "tr": "Resmi medyan"
+  },
+  "Mesditë (12–17)": {
+    "en": "Midday (12–17)",
+    "de": "Mittag (12–17)",
+    "sr": "Podne (12–17)",
+    "bs": "Podne (12–17)",
+    "tr": "Öğle (12–17)"
+  },
+  "Monitorim shumë-dimensional i raportimeve, efikasitetit komunal, shpejtësisë së zgjidhjes dhe cilësisë së dëshmive në të gjitha 38 komunat e Republikës së Kosovës.": {
+    "en": "Multi-dimensional monitoring of civic reports, municipal efficiency, resolution speed, and evidence quality across all 38 municipalities of the Republic of Kosovo.",
+    "de": "Mehrdimensionale Überwachung von Bürgermeldungen, kommunaler Effizienz, Lösungsgeschwindigkeit und Nachweisqualität in allen 38 Gemeinden der Republik Kosovo.",
+    "sr": "Višedimenzionalno praćenje prijava građana, opštinske efikasnosti, brzine rešavanja i kvaliteta dokaza u svih 38 opština Republike Kosovo.",
+    "bs": "Višedimenzionalno praćenje prijava građana, općinske efikasnosti, brzine rješavanja i kvaliteta dokaza u svih 38 općina Republike Kosovo.",
+    "tr": "Kosova Cumhuriyeti'nin 38 belediyesinin tamamında vatandaş bildirimlerinin, belediye verimliliğinin, çözüm hızının ve kanıt kalitesinin çok boyutlu izlenmesi."
+  },
+  "Mëngjes (06–12)": {
+    "en": "Morning (06–12)",
+    "de": "Morgen (06–12)",
+    "sr": "Jutro (06–12)",
+    "bs": "Jutro (06–12)",
+    "tr": "Sabah (06–12)"
+  },
+  "Mënyra e grafikut": {
+    "en": "Chart mode",
+    "de": "Diagrammmodus",
+    "sr": "Režim grafika",
+    "bs": "Režim grafika",
+    "tr": "Grafik modu"
+  },
+  "Mërkurë": {
+    "en": "Wed",
+    "de": "Mi",
+    "sr": "Sre",
+    "bs": "Sri",
+    "tr": "Çar"
+  },
+  "Natë (22–06)": {
+    "en": "Night (22–06)",
+    "de": "Nacht (22–06)",
+    "sr": "Noć (22–06)",
+    "bs": "Noć (22–06)",
+    "tr": "Gece (22–06)"
+  },
+  "Nuk ka të dhëna të mjaftueshme për matricën komunale në këtë filtër.": {
+    "en": "Insufficient data for the municipal matrix under this filter.",
+    "de": "Nicht genügend Daten für die Gemeindematrix unter diesem Filter.",
+    "sr": "Nema dovoljno podataka za opštinsku matricu pod ovim filterom.",
+    "bs": "Nema dovoljno podataka za općinsku matricu pod ovim filterom.",
+    "tr": "Bu filtre altında belediye matrisi için yeterli veri yok."
+  },
+  "Numri zyrtar i raportimeve të pranuara sipas muajit në bazën qendrore të të dhënave": {
+    "en": "Official number of accepted reports by month in the central database",
+    "de": "Offizielle Anzahl angenommener Meldungen pro Monat in der zentralen Datenbank",
+    "sr": "Zvanični broj prihvaćenih prijava po mesecima u centralnoj bazi podataka",
+    "bs": "Zvanični broj prihvaćenih prijava po mjesecima u centralnoj bazi podataka",
+    "tr": "Merkezi veritabanında aylara göre kabul edilen resmi bildirim sayısı"
+  },
+  "Në Trajtim Aktiv": {
+    "en": "Actively In Progress",
+    "de": "Aktiv in Bearbeitung",
+    "sr": "Aktivno u obradi",
+    "bs": "Aktivno u obradi",
+    "tr": "Aktif İşlemde"
+  },
+  "Në datasetin aktual të filtruar": {
+    "en": "In the current filtered dataset",
+    "de": "Im aktuell gefilterten Datensatz",
+    "sr": "U trenutno filtriranom skupu podataka",
+    "bs": "U trenutno filtriranom skupu podataka",
+    "tr": "Mevcut filtrelenmiş veri kümesinde"
+  },
+  "Në trajtim aktiv": {
+    "en": "Actively in progress",
+    "de": "Aktiv in Bearbeitung",
+    "sr": "Aktivno u obradi",
+    "bs": "Aktivno u obradi",
+    "tr": "Aktif işlemde"
+  },
+  "Objektivi i synuar komunal: 80%": {
+    "en": "Municipal target benchmark: 80%",
+    "de": "Kommunaler Zielwert: 80 %",
+    "sr": "Opštinski ciljni standard: 80%",
+    "bs": "Općinski ciljni standard: 80%",
+    "tr": "Hedeflenen belediye ölçütü: %80"
+  },
+  "Observatori Kombëtar i të Dhënave Qytetare": {
+    "en": "National Civic Data Observatory",
+    "de": "Nationales Observatorium für Bürgerdaten",
+    "sr": "Nacionalna opservatorija građanskih podataka",
+    "bs": "Nacionalna opservatorija građanskih podataka",
+    "tr": "Ulusal Vatandaşlık Verileri Gözlemevi"
+  },
+  "Open Data JSON": {
+    "en": "Open Data JSON",
+    "de": "Open Data JSON",
+    "sr": "Open Data JSON",
+    "bs": "Open Data JSON",
+    "tr": "Açık Veri JSON"
+  },
+  "Pa kategori në këtë filtër": {
+    "en": "No categories in this filter",
+    "de": "Keine Kategorien in diesem Filter",
+    "sr": "Nema kategorija u ovom filteru",
+    "bs": "Nema kategorija u ovom filteru",
+    "tr": "Bu filtrede kategori yok"
+  },
+  "Paketa Open Data (JSON) u shkarkua me sukses.": {
+    "en": "Open Data package (JSON) downloaded successfully.",
+    "de": "Open-Data-Paket (JSON) erfolgreich heruntergeladen.",
+    "sr": "Open Data paket (JSON) je uspešno preuzet.",
+    "bs": "Open Data paket (JSON) je uspješno preuzet.",
+    "tr": "Açık Veri paketi (JSON) başarıyla indirildi."
+  },
+  "Performanca sipas Sektorëve": {
+    "en": "Performance by Sector",
+    "de": "Leistung nach Sektoren",
+    "sr": "Učinak po sektorima",
+    "bs": "Učinak po sektorima",
+    "tr": "Sektörlere Göre Performans"
+  },
+  "Periudha krahasuese paraprake:": {
+    "en": "Previous comparison period:",
+    "de": "Vorheriger Vergleichszeitraum:",
+    "sr": "Prethodni uporedni period:",
+    "bs": "Prethodni uporedni period:",
+    "tr": "Önceki karşılaştırma dönemi:"
+  },
+  "Periudhë e re raportuese": {
+    "en": "New reporting period",
+    "de": "Neuer Berichtszeitraum",
+    "sr": "Novi izveštajni period",
+    "bs": "Novi izvještajni period",
+    "tr": "Yeni raporlama dönemi"
+  },
+  "Pjesëmarrja & Ndërveprimi": {
+    "en": "Participation & Interaction",
+    "de": "Beteiligung & Interaktion",
+    "sr": "Učešće i interakcija",
+    "bs": "Učešće i interakcija",
+    "tr": "Katılım ve Etkileşim"
+  },
+  "Pranimi": {
+    "en": "Acceptance",
+    "de": "Annahme",
+    "sr": "Prihvatanje",
+    "bs": "Prihvatanje",
+    "tr": "Kabul"
+  },
+  "Premte": {
+    "en": "Fri",
+    "de": "Fr",
+    "sr": "Pet",
+    "bs": "Pet",
+    "tr": "Cum"
+  },
+  "Printo / PDF": {
+    "en": "Print / PDF",
+    "de": "Drucken / PDF",
+    "sr": "Štampaj / PDF",
+    "bs": "Štampaj / PDF",
+    "tr": "Yazdır / PDF"
+  },
+  "Propozo ide dhe projekte për komunën tënde.": {
+    "en": "Propose ideas and projects for your municipality.",
+    "de": "Schlagen Sie Ideen und Projekte für Ihre Gemeinde vor.",
+    "sr": "Predložite ideje i projekte za svoju opštinu.",
+    "bs": "Predložite ideje i projekte za svoju općinu.",
+    "tr": "Belediyeniz için fikir ve projeler önerin."
+  },
+  "Përgjigja zyrtare:": {
+    "en": "Official response:",
+    "de": "Offizielle Antwort:",
+    "sr": "Zvanični odgovor:",
+    "bs": "Zvanični odgovor:",
+    "tr": "Resmi yanıt:"
+  },
+  "Përmbush objektivin kombëtar (≥80%)": {
+    "en": "Meets national target (≥80%)",
+    "de": "Erfüllt nationales Ziel (≥80 %)",
+    "sr": "Ispunjeno nacionalno merilo (≥80%)",
+    "bs": "Ispunjeno nacionalno mjerilo (≥80%)",
+    "tr": "Ulusal hedefi karşılıyor (≥%80)"
+  },
+  "Qytetarë kontribuues unikë që kanë dokumentuar çështje në këtë grup raportimesh.": {
+    "en": "Unique contributing citizens who documented issues in this report set.",
+    "de": "Eindeutige beitragende Bürger, die Anliegen in diesem Datensatz dokumentiert haben.",
+    "sr": "Jedinstveni građani saradnici koji su dokumentovali probleme u ovom skupu prijava.",
+    "bs": "Jedinstveni građani saradnici koji su dokumentovali probleme u ovom skupu prijava.",
+    "tr": "Bu bildirim grubunda sorunları belgeleyen benzersiz katılımcı vatandaşlar."
+  },
+  "Raportime në pamje": {
+    "en": "Reports in view",
+    "de": "Meldungen in Ansicht",
+    "sr": "Prijave u prikazu",
+    "bs": "Prijave u prikazu",
+    "tr": "Görünümdeki bildirimler"
+  },
+  "Raportime të Reja": {
+    "en": "New Reports",
+    "de": "Neue Meldungen",
+    "sr": "Nove prijave",
+    "bs": "Nove prijave",
+    "tr": "Yeni Bildirimler"
+  },
+  "Raste Urgjente & Kritike": {
+    "en": "Urgent & Critical Cases",
+    "de": "Dringende & kritische Fälle",
+    "sr": "Hitni i kritični slučajevi",
+    "bs": "Hitni i kritični slučajevi",
+    "tr": "Acil ve Kritik Vakalar"
+  },
+  "Raste të mbyllura me konfirmim dhe përgjigje publike institucionale": {
+    "en": "Closed cases with confirmation and public institutional response",
+    "de": "Abgeschlossene Fälle mit Bestätigung und öffentlicher institutioneller Antwort",
+    "sr": "Zatvoreni slučajevi sa potvrdom i javnim institucionalnim odgovorom",
+    "bs": "Zatvoreni slučajevi sa potvrdom i javnim institucionalnim odgovorom",
+    "tr": "Onay ve kamuya açık kurumsal yanıtla kapatılan vakalar"
+  },
+  "Regjistri Qendror Zyrtar (Server):": {
+    "en": "Official Central Registry (Server):",
+    "de": "Offizielles Zentralregister (Server):",
+    "sr": "Zvanični centralni registar (Server):",
+    "bs": "Zvanični centralni registar (Server):",
+    "tr": "Resmi Merkezi Kayıt (Sunucu):"
+  },
+  "Rendit komunat sipas": {
+    "en": "Sort municipalities by",
+    "de": "Gemeinden sortieren nach",
+    "sr": "Sortiraj opštine po",
+    "bs": "Sortiraj općine po",
+    "tr": "Belediyeleri sırala"
+  },
+  "Renditni dhe krahasoni efikasitetin, ngarkesën aktive dhe shpejtësinë e zgjidhjes së problematikave qytetare.": {
+    "en": "Rank and compare efficiency, active workload, and speed of resolving civic issues.",
+    "de": "Ordnen und vergleichen Sie Effizienz, aktive Auslastung und Lösungsgeschwindigkeit bei Bürgeranliegen.",
+    "sr": "Rangirajte i uporedite efikasnost, aktivno opterećenje i brzinu rešavanja građanskih problema.",
+    "bs": "Rangirajte i uporedite efikasnost, aktivno opterećenje i brzinu rješavanja građanskih problema.",
+    "tr": "Vatandaş sorunlarının çözüm hızını, aktif iş yükünü ve verimliliği sıralayın ve karşılaştırın."
+  },
+  "Rivendos të gjithë filtrat": {
+    "en": "Reset all filters",
+    "de": "Alle Filter zurücksetzen",
+    "sr": "Resetuj sve filtere",
+    "bs": "Resetuj sve filtere",
+    "tr": "Tüm filtreleri sıfırla"
+  },
+  "Rrjedha ditore e rasteve të reja dhe rasteve të mbyllura me sukses": {
+    "en": "Daily flow of new cases and successfully closed cases",
+    "de": "Täglicher Verlauf neuer und erfolgreich abgeschlossener Fälle",
+    "sr": "Dnevni tok novih i uspešno zatvorenih slučajeva",
+    "bs": "Dnevni tok novih i uspješno zatvorenih slučajeva",
+    "tr": "Yeni vakaların ve başarıyla kapatılan vakaların günlük akışı"
+  },
+  "Seksionet analitike": {
+    "en": "Analytical sections",
+    "de": "Analytische Bereiche",
+    "sr": "Analitičke sekcije",
+    "bs": "Analitičke sekcije",
+    "tr": "Analitik bölümler"
+  },
+  "Sektori kryesor:": {
+    "en": "Leading sector:",
+    "de": "Hauptsektor:",
+    "sr": "Glavni sektor:",
+    "bs": "Glavni sektor:",
+    "tr": "Öne çıkan sektör:"
+  },
+  "Sektorët Problemorë sipas Komunave me Vëllim Kryesor": {
+    "en": "Issue Sectors Across Highest-Volume Municipalities",
+    "de": "Problemsektoren nach aufkommensstärksten Gemeinden",
+    "sr": "Problematični sektori po opštinama sa najvećim obimom",
+    "bs": "Problematični sektori po općinama sa najvećim obimom",
+    "tr": "En Yüksek Hacimli Belediyelere Göre Sorunlu Sektörler"
+  },
+  "Shfaq të gjitha 38 komunat": {
+    "en": "Show all 38 municipalities",
+    "de": "Alle 38 Gemeinden anzeigen",
+    "sr": "Prikaži svih 38 opština",
+    "bs": "Prikaži svih 38 općina",
+    "tr": "Tüm 38 belediyeyi göster"
+  },
+  "Shfaq vetëm me raportime": {
+    "en": "Show only with reports",
+    "de": "Nur mit Meldungen anzeigen",
+    "sr": "Prikaži samo sa prijavama",
+    "bs": "Prikaži samo sa prijavama",
+    "tr": "Yalnızca bildirimi olanları göster"
+  },
+  "Shiko në Hartë": {
+    "en": "View on Map",
+    "de": "Auf Karte ansehen",
+    "sr": "Pogledaj na mapi",
+    "bs": "Pogledaj na mapi",
+    "tr": "Haritada Gör"
+  },
+  "Shpejtësia e Zgjidhjes": {
+    "en": "Resolution Speed",
+    "de": "Lösungsgeschwindigkeit",
+    "sr": "Brzina rešavanja",
+    "bs": "Brzina rješavanja",
+    "tr": "Çözüm Hızı"
+  },
+  "Shpërndarja krahasuese e 6 kategorive kryesore në qendrat me aktivitet më të lartë": {
+    "en": "Comparative breakdown of the top 6 categories across highest-activity centers",
+    "de": "Vergleichende Verteilung der 6 Hauptkategorien in den aktivsten Zentren",
+    "sr": "Uporedna raspodela 6 glavnih kategorija u centrima sa najvećom aktivnošću",
+    "bs": "Uporedna raspodjela 6 glavnih kategorija u centrima sa najvećom aktivnošću",
+    "tr": "En yüksek hareketliliğe sahip merkezlerde ilk 6 kategorinin karşılaştırmalı dağılımı"
+  },
+  "Shpërndarja sipas fazës procedurale, shkallës së rrezikut, ditëve të javës dhe fashave orare mbi": {
+    "en": "Distribution by procedural stage, risk level, days of week, and hourly intervals across",
+    "de": "Verteilung nach Verfahrensstand, Risikostufe, Wochentagen und Zeitfenstern über",
+    "sr": "Raspodela po proceduralnoj fazi, stepenu rizika, danima u nedelji i vremenskim intervalima na",
+    "bs": "Raspodjela po proceduralnoj fazi, stepenu rizika, danima u sedmici i vremenskim intervalima na",
+    "tr": "Prosedür aşaması, risk düzeyi, haftanın günleri ve saat dilimlerine göre dağılım:"
+  },
+  "Shtunë": {
+    "en": "Sat",
+    "de": "Sa",
+    "sr": "Sub",
+    "bs": "Sub",
+    "tr": "Cmt"
+  },
+  "Sintezë Ekzekutive në Kohë Reale": {
+    "en": "Real-Time Executive Synthesis",
+    "de": "Echtzeit-Exekutivsynthese",
+    "sr": "Izvršna sinteza u realnom vremenu",
+    "bs": "Izvršna sinteza u realnom vremenu",
+    "tr": "Gerçek Zamanlı Yönetici Özeti"
+  },
+  "Statistikat & Analitika Ekzekutive": {
+    "en": "Executive Statistics & Analytics",
+    "de": "Exekutive Statistik & Analytik",
+    "sr": "Izvršna statistika i analitika",
+    "bs": "Izvršna statistika i analitika",
+    "tr": "Yönetici İstatistikleri ve Analitik"
+  },
+  "Tabela statistikore CSV u shkarkua me sukses.": {
+    "en": "Statistical CSV table downloaded successfully.",
+    "de": "Statistische CSV-Tabelle erfolgreich heruntergeladen.",
+    "sr": "Statistička CSV tabela je uspešno preuzeta.",
+    "bs": "Statistička CSV tabela je uspješno preuzeta.",
+    "tr": "İstatistiksel CSV tablosu başarıyla indirildi."
+  },
+  "Të gjitha urgjencat": {
+    "en": "All urgency levels",
+    "de": "Alle Dringlichkeitsstufen",
+    "sr": "Svi nivoi hitnosti",
+    "bs": "Svi nivoi hitnosti",
+    "tr": "Tüm aciliyet düzeyleri"
+  },
+  "Të verifikuara nga serveri": {
+    "en": "Server-verified",
+    "de": "Vom Server verifiziert",
+    "sr": "Verifikovano sa servera",
+    "bs": "Verifikovano sa servera",
+    "tr": "Sunucu tarafından doğrulandı"
+  },
+  "Veprim": {
+    "en": "Action",
+    "de": "Aktion",
+    "sr": "Akcija",
+    "bs": "Akcija",
+    "tr": "İşlem"
+  },
+  "Verifiko metodologjinë": {
+    "en": "Verify methodology",
+    "de": "Methodik prüfen",
+    "sr": "Proveri metodologiju",
+    "bs": "Provjeri metodologiju",
+    "tr": "Metodolojiyi doğrula"
+  },
+  "Vëllimi i raportimeve": {
+    "en": "Report volume",
+    "de": "Meldungsvolumen",
+    "sr": "Obim prijava",
+    "bs": "Obim prijava",
+    "tr": "Bildirim hacmi"
+  },
+  "Zgjidh një ose disa raportime nga rezultatet e filtruar. Dosja përmban tekstin, statusin, vendndodhjen, historikun dhe fotot/videot e integruara për printim ose arkivim PDF.": {
+    "en": "Select one or more reports from the filtered results. The dossier includes text, status, location, timeline, and embedded photos/videos ready for printing or PDF archiving.",
+    "de": "Wählen Sie eine oder mehrere Meldungen aus den gefilterten Ergebnissen. Die Akte enthält Text, Status, Standort, Verlauf sowie eingebettete Fotos/Videos zum Drucken oder zur PDF-Archivierung.",
+    "sr": "Izaberite jednu ili više prijava iz filtriranih rezultata. Dosije sadrži tekst, status, lokaciju, istorijat i ugrađene fotografije/video zapise spremne za štampu ili PDF arhiviranje.",
+    "bs": "Odaberite jednu ili više prijava iz filtriranih rezultata. Dosje sadrži tekst, status, lokaciju, historijat i ugrađene fotografije/video zapise spremne za štampu ili PDF arhiviranje.",
+    "tr": "Filtrelenmiş sonuçlardan bir veya daha fazla bildirim seçin. Dosya; yazdırma veya PDF arşivleme için metin, durum, konum, geçmiş ve gömülü fotoğraf/videoları içerir."
+  },
+  "Zgjidh raportimet dhe shkarko dosjen zyrtare": {
+    "en": "Select reports and download official dossier",
+    "de": "Meldungen auswählen und offizielle Akte herunterladen",
+    "sr": "Izaberite prijave i preuzmite zvanični dosije",
+    "bs": "Odaberite prijave i preuzmite zvanični dosje",
+    "tr": "Bildirimleri seçin ve resmi dosyayı indirin"
+  },
+  "Zgjidh së paku një raportim për dosjen.": {
+    "en": "Select at least one report for the dossier.",
+    "de": "Wählen Sie mindestens eine Meldung für die Akte aus.",
+    "sr": "Izaberite najmanje jednu prijavu za dosije.",
+    "bs": "Odaberite najmanje jednu prijavu za dosje.",
+    "tr": "Dosya için en az bir bildirim seçin."
+  },
+  "Zgjidhjet e Fundit Zyrtare të Verifikuara": {
+    "en": "Latest Verified Official Resolutions",
+    "de": "Neueste verifizierte offizielle Lösungen",
+    "sr": "Najnovija verifikovana zvanična rešenja",
+    "bs": "Najnovija verifikovana zvanična rješenja",
+    "tr": "Doğrulanmış Son Resmi Çözümler"
+  },
+  "Zgjidhni dy komuna për të krahasuar drejtpërdrejt vëllimin e çështjeve, përqindjen e zgjidhjes, shpejtësinë e reagimit dhe dëshmitë.": {
+    "en": "Select two municipalities to directly compare issue volume, resolution percentage, response speed, and evidence.",
+    "de": "Wählen Sie zwei Gemeinden aus, um Fallvolumen, Lösungsquote, Reaktionszeit und Nachweise direkt zu vergleichen.",
+    "sr": "Izaberite dve opštine za direktno poređenje obima slučajeva, procenta rešavanja, brzine reagovanja i dokaza.",
+    "bs": "Odaberite dvije općine za direktno poređenje obima slučajeva, procenta rješavanja, brzine reagovanja i dokaza.",
+    "tr": "Sorun hacmini, çözüm yüzdesini, yanıt hızını ve kanıtları doğrudan karşılaştırmak için iki belediye seçin."
+  },
+  "Zgjidhur më": {
+    "en": "Resolved on",
+    "de": "Gelöst am",
+    "sr": "Rešeno",
+    "bs": "Riješeno",
+    "tr": "Çözüm tarihi:"
+  },
+  "e rasteve në këtë pamje": {
+    "en": "of cases in this view",
+    "de": "der Fälle in dieser Ansicht",
+    "sr": "slučajeva u ovom prikazu",
+    "bs": "slučajeva u ovom prikazu",
+    "tr": "bu görünümdeki vakaların"
+  },
+  "komuna me aktivitet": {
+    "en": "municipalities with activity",
+    "de": "Gemeinden mit Aktivität",
+    "sr": "opština sa aktivnošću",
+    "bs": "općina sa aktivnošću",
+    "tr": "aktif belediye"
+  },
+  "me drejtori përgjegjëse": {
+    "en": "with assigned department",
+    "de": "mit zuständiger Abteilung",
+    "sr": "sa dodeljenom direkcijom",
+    "bs": "sa dodijeljenom direkcijom",
+    "tr": "sorumlu müdürlük atanmış"
+  },
+  "ndaj periudhës paraprake": {
+    "en": "vs previous period",
+    "de": "ggü. Vorzeitraum",
+    "sr": "u odnosu na prethodni period",
+    "bs": "u odnosu na prethodni period",
+    "tr": "önceki döneme göre"
+  },
+  "paraprake": {
+    "en": "previous",
+    "de": "vorherigen",
+    "sr": "prethodnih",
+    "bs": "prethodnih",
+    "tr": "önceki"
+  },
+  "presin shqyrtimin fillestar": {
+    "en": "awaiting initial review",
+    "de": "warten auf Erstprüfung",
+    "sr": "čekaju početni pregled",
+    "bs": "čekaju početni pregled",
+    "tr": "ilk incelemeyi bekliyor"
+  },
+  "raportime të dokumentuara": {
+    "en": "documented reports",
+    "de": "dokumentierte Meldungen",
+    "sr": "dokumentovanih prijava",
+    "bs": "dokumentovanih prijava",
+    "tr": "belgelenmiş bildirim"
+  },
+  "raportime.": {
+    "en": "reports.",
+    "de": "Meldungen.",
+    "sr": "prijava.",
+    "bs": "prijava.",
+    "tr": "bildirim."
+  },
+  "të regjistruara gjithsej": {
+    "en": "registered in total",
+    "de": "insgesamt registriert",
+    "sr": "ukupno registrovanih",
+    "bs": "ukupno registrovanih",
+    "tr": "toplam kayıtlı"
+  },
+  "të zgjidhura": {
+    "en": "resolved",
+    "de": "gelöst",
+    "sr": "rešenih",
+    "bs": "riješenih",
+    "tr": "çözüldü"
+  },
+  "Pamja e Plotë": {
+    "en": "Full Overview",
+    "de": "Gesamtansicht",
+    "sr": "Kompletan pregled",
+    "bs": "Kompletan pregled",
+    "tr": "Tam Görünüm"
+  },
+  "Trendet & Sektorët": {
+    "en": "Trends & Sectors",
+    "de": "Trends & Sektoren",
+    "sr": "Trendovi i sektori",
+    "bs": "Trendovi i sektori",
+    "tr": "Eğilimler ve Sektörler"
+  },
+  "38 Komunat & Krahasimi": {
+    "en": "38 Municipalities & Comparison",
+    "de": "38 Gemeinden & Vergleich",
+    "sr": "38 opština i poređenje",
+    "bs": "38 općina i poređenje",
+    "tr": "38 Belediye ve Karşılaştırma"
+  },
+  "Operacionet & Cilësia": {
+    "en": "Operations & Quality",
+    "de": "Betrieb & Qualität",
+    "sr": "Operacije i kvalitet",
+    "bs": "Operacije i kvalitet",
+    "tr": "Operasyonlar ve Kalite"
+  },
+  "Dosja & Open Data": {
+    "en": "Dossier & Open Data",
+    "de": "Akte & Open Data",
+    "sr": "Dosije i Open Data",
+    "bs": "Dosje i Open Data",
+    "tr": "Dosya ve Açık Veri"
+  },
+  "Gjendja Procedurale": {
+    "en": "Procedural Status",
+    "de": "Verfahrensstatus",
+    "sr": "Proceduralno stanje",
+    "bs": "Proceduralno stanje",
+    "tr": "Prosedür Durumu"
+  },
+  "Shkalla e Urgjencës": {
+    "en": "Urgency Level",
+    "de": "Dringlichkeitsstufe",
+    "sr": "Stepen hitnosti",
+    "bs": "Stepen hitnosti",
+    "tr": "Aciliyet Düzeyi"
+  },
+  "Prioriteti operativ i ndërhyrjes": {
+    "en": "Operational priority of intervention",
+    "de": "Operative Einsatzpriorität",
+    "sr": "Operativni prioritet intervencije",
+    "bs": "Operativni prioritet intervencije",
+    "tr": "Operasyonel müdahale önceliği"
+  },
+  "Ritmi sipas Ditës së Javës": {
+    "en": "Activity by Day of Week",
+    "de": "Aktivität nach Wochentag",
+    "sr": "Ritam po danima u nedelji",
+    "bs": "Ritam po danima u sedmici",
+    "tr": "Haftanın Günlerine Göre Ritim"
+  },
+  "Ngarkesa nga e Hëna në të Diel": {
+    "en": "Workload from Monday to Sunday",
+    "de": "Aufkommen von Montag bis Sonntag",
+    "sr": "Opterećenje od ponedeljka do nedelje",
+    "bs": "Opterećenje od ponedjeljka do nedjelje",
+    "tr": "Pazartesiden Pazara iş yükü"
+  },
+  "Profili Orar i Raportimit": {
+    "en": "Hourly Reporting Profile",
+    "de": "Stündliches Meldeprofil",
+    "sr": "Satni profil prijavljivanja",
+    "bs": "Satni profil prijavljivanja",
+    "tr": "Saatlik Bildirim Profili"
+  },
+  "Kur raportojnë më së shumti qytetarët": {
+    "en": "When citizens submit reports most frequently",
+    "de": "Wann Bürger am häufigsten melden",
+    "sr": "Kada građani najčešće podnose prijave",
+    "bs": "Kada građani najčešće podnose prijave",
+    "tr": "Vatandaşların en sık bildirimde bulunduğu saatler"
+  },
+  "Me komunë të identifikuar": {
+    "en": "With identified municipality",
+    "de": "Mit identifizierter Gemeinde",
+    "sr": "Sa identifikovanom opštinom",
+    "bs": "Sa identifikovanom općinom",
+    "tr": "Belediyesi tanımlanmış"
+  },
+  "Me koordinata të sakta GPS": {
+    "en": "With accurate GPS coordinates",
+    "de": "Mit genauen GPS-Koordinaten",
+    "sr": "Sa tačnim GPS koordinatama",
+    "bs": "Sa tačnim GPS koordinatama",
+    "tr": "Kesin GPS koordinatlı"
+  },
+  "Me dëshmi vizuale (Foto/Video)": {
+    "en": "With visual evidence (Photo/Video)",
+    "de": "Mit visuellem Nachweis (Foto/Video)",
+    "sr": "Sa vizuelnim dokazom (Foto/Video)",
+    "bs": "Sa vizuelnim dokazom (Foto/Video)",
+    "tr": "Görsel kanıtlı (Fotoğraf/Video)"
+  },
+  "Me institucion përgjegjës të caktuar": {
+    "en": "With assigned responsible institution",
+    "de": "Mit zugewiesener zuständiger Institution",
+    "sr": "Sa dodeljenom nadležnom institucijom",
+    "bs": "Sa dodijeljenom nadležnom institucijom",
+    "tr": "Sorumlu kurumu atanmış"
+  },
+  "Vëllimi": {
+    "en": "Volume",
+    "de": "Volumen",
+    "sr": "Obim",
+    "bs": "Obim",
+    "tr": "Hacim"
+  },
+  "Efikasiteti (%)": {
+    "en": "Efficiency (%)",
+    "de": "Effizienz (%)",
+    "sr": "Efikasnost (%)",
+    "bs": "Efikasnost (%)",
+    "tr": "Verimlilik (%)"
+  },
+  "Shpejtësia": {
+    "en": "Speed",
+    "de": "Geschwindigkeit",
+    "sr": "Brzina",
+    "bs": "Brzina",
+    "tr": "Hız"
+  },
+  "Pa ngarkesë": {
+    "en": "No active load",
+    "de": "Keine aktive Last",
+    "sr": "Bez opterećenja",
+    "bs": "Bez opterećenja",
+    "tr": "Aktif yük yok"
+  },
+  "Lartë (Përmbush Standardet)": {
+    "en": "High (Meets Standards)",
+    "de": "Hoch (Erfüllt Standards)",
+    "sr": "Visoko (Ispunjava standarde)",
+    "bs": "Visoko (Ispunjava standarde)",
+    "tr": "Yüksek (Standartları Karşılıyor)"
+  },
+  "Mesatare (Në Progres)": {
+    "en": "Medium (In Progress)",
+    "de": "Mittel (In Bearbeitung)",
+    "sr": "Srednje (U napretku)",
+    "bs": "Srednje (U napretku)",
+    "tr": "Orta (Devam Ediyor)"
+  },
+  "Kërkon Përshpejtim": {
+    "en": "Needs Acceleration",
+    "de": "Beschleunigung erforderlich",
+    "sr": "Zahteva ubrzanje",
+    "bs": "Zahtijeva ubrzanje",
+    "tr": "Hızlandırma Gerekiyor"
   }
 }

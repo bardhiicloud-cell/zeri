@@ -79,6 +79,7 @@ export default function Dashboard() {
   const polls = useStore((state) => state.polls || []);
   const reportsStatus = useStore((state) => state.reportsStatus);
   const userMunicipality = useStore((state) => state.userMunicipality);
+  const setUserMunicipality = useStore((state) => state.setUserMunicipality);
 
   const hasMoreReports = useStore((state) => state.hasMoreReports);
   const currentUser = useStore((state) => state.currentUser);
@@ -108,7 +109,6 @@ export default function Dashboard() {
    * sidebar and every other page still pointed somewhere else. There is now no
    * second copy to fall out of step.
    */
-  const setUserMunicipality = useStore((state) => state.setUserMunicipality);
   const activeMunicipality = isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '';
   const heroMunicipality = activeMunicipality || 'Prishtinë';
   const fallbackHero = getMunicipalityHeroImage(heroMunicipality);
@@ -206,7 +206,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="w-full min-h-screen bg-(--color-page) dark:bg-[#111B24] text-slate-900 dark:text-white flex flex-col font-sans transition-colors duration-200">
+    <div className="w-full min-h-screen bg-(--color-page) dark:bg-(--color-page) text-slate-900 dark:text-white flex flex-col font-sans transition-colors duration-200">
 
 
       {/* MAIN CONTENT WRAPPER */}
@@ -621,7 +621,7 @@ export default function Dashboard() {
                       {dt('Idetë Qytetare')}
                     </h4>
                     <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-slate-400">
-                      Propozoni ide dhe zgjidhje për komunën tuaj.
+                      {dt('Propozo ide dhe projekte për komunën tënde.')}
                     </p>
                   </div>
                   <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-600 transition group-hover:gap-1.5">
@@ -867,13 +867,22 @@ export default function Dashboard() {
             </div>
           </div>
 
-          <Link 
-            to="/statistikat"
-            className="px-6 py-3 bg-[#1e3a8a] hover:bg-blue-800 text-white rounded-xl text-xs font-black shadow-md flex items-center gap-2 transition hover:scale-105 active:scale-95 shrink-0"
-          >
-            <span>{dt('Të dhënat e hapura')}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Link 
+              to="/statistikat"
+              className="px-5 py-3 bg-[#1e3a8a] hover:bg-blue-700 text-white rounded-xl text-xs font-black shadow-md inline-flex items-center gap-2 transition active:scale-95"
+            >
+              <span>{dt('Statistikat & Analitika')}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link 
+              to="/transparenca"
+              className="px-4 py-3 border border-white/20 bg-white/10 hover:bg-white/15 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2 transition active:scale-95"
+            >
+              <ShieldCheck className="w-4 h-4 text-cyan-300" />
+              <span>{dt('Qendra e Transparencës')}</span>
+            </Link>
+          </div>
         </div>
 
         {/* Strategic footer banner slot: sits cleanly at the true bottom of the dashboard. */}

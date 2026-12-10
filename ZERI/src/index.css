@@ -425,8 +425,8 @@ html.dark input:-webkit-autofill:focus {
   }
 
   html.dark body {
-    background-color: var(--color-brand-dark);
-    color: var(--color-surface);
+    background-color: var(--color-page);
+    color: var(--color-text);
   }
 
   h1, .h1 { font-size: 32px; font-weight: 700; }

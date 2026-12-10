@@ -39,8 +39,14 @@ function useEverOpened(open: boolean): boolean {
 /** Shown inside the shell while a lazily loaded page downloads. */
 function PageLoading() {
   return (
-    <div className="flex min-h-[50vh] w-full flex-1 items-center justify-center" role="status" aria-live="polite">
-      <div className="h-9 w-9 animate-spin rounded-full border-2 border-slate-300 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400" />
+    <div className="mx-auto w-full max-w-[1440px] flex-1 space-y-5 px-4 py-6 sm:px-6 lg:px-8" role="status" aria-live="polite">
+      <div className="h-48 w-full animate-pulse rounded-[28px] border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-slate-900/70" />
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <div className="h-28 animate-pulse rounded-2xl border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-slate-900/70" />
+        <div className="h-28 animate-pulse rounded-2xl border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-slate-900/70" />
+        <div className="h-28 animate-pulse rounded-2xl border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-slate-900/70" />
+        <div className="h-28 animate-pulse rounded-2xl border border-slate-200/60 bg-white/70 dark:border-white/10 dark:bg-slate-900/70" />
+      </div>
       <span className="sr-only">{dt('Duke ngarkuar seksionin...')}</span>
     </div>
   );
@@ -142,10 +148,10 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
      * renders neither the top bar nor the sidebar.
      */
     <div className={isForumPage
-      ? "relative h-dvh w-full max-w-full overflow-hidden bg-(--color-page) font-sans text-(--color-text) dark:bg-(--color-brand-dark) dark:text-white"
+      ? "relative h-dvh w-full max-w-full overflow-hidden bg-(--color-page) font-sans text-(--color-text) dark:bg-(--color-page) dark:text-white"
       : isNewsPage
         ? "relative min-h-screen w-full max-w-full bg-slate-50 font-sans text-slate-900 dark:bg-slate-950 dark:text-slate-100"
-        : "relative min-h-screen w-full max-w-full bg-(--color-page) font-sans text-(--color-text) transition-colors mobile-bottom-safe md:pb-0 dark:bg-(--color-brand-dark) dark:text-white"}>
+        : "relative min-h-screen w-full max-w-full bg-(--color-page) font-sans text-(--color-text) transition-colors mobile-bottom-safe md:pb-0 dark:bg-(--color-page) dark:text-white"}>
       {/*
         Overlays. They are siblings of the grid, never children of it, so they
         cannot claim a grid track no matter how they position themselves.
