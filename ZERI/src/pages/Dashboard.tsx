@@ -347,6 +347,14 @@ export default function Dashboard() {
         {/* Primary actions replaced the four KPI counters: those numbers now live on /statistikat. */}
         <QuickAccessGrid />
 
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Pozicioni 1 · Krye"
+          municipality={activeMunicipality || undefined}
+          className="max-w-none"
+        />
+
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
           {[
             { label: 'Raporte publike', value: countsUnavailable ? '—' : `${totalReportsCount.toLocaleString('de-DE')}${hasMoreReports ? '+' : ''}`, tone: 'blue', icon: FileText },
@@ -557,6 +565,14 @@ export default function Dashboard() {
 
          {/* Two-level engagement block: sponsorship strip plus the Track ID and
              Ideas Bank widgets, directly under the map and reports table. */}
+         <AdBanner
+           position="inline"
+           slotIndex={1}
+           slotLabel="Pozicioni 2 · Harta & Raportet"
+           municipality={activeMunicipality || undefined}
+           className="max-w-none"
+         />
+
          <DashboardEngagementBlock municipality={activeMunicipality || undefined} />
 
          {/*
@@ -850,6 +866,14 @@ export default function Dashboard() {
 
         </div>
 
+        <AdBanner
+          position="feed"
+          slotIndex={2}
+          slotLabel="Pozicioni 3 · Seksioni Qytetar"
+          municipality={activeMunicipality || undefined}
+          className="max-w-none"
+        />
+
         {/* 8. TRANSPARENCY & OPEN DATA BANNER (DARK NAVY) */}
         <div className="w-full bg-[#0b1a30] text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
@@ -888,8 +912,10 @@ export default function Dashboard() {
         {/* Strategic footer banner slot: sits cleanly at the true bottom of the dashboard. */}
         <AdBanner
           position="banner"
+          slotIndex={3}
+          slotLabel="Pozicioni 4 · Fund"
           municipality={activeMunicipality || undefined}
-          className="mt-2"
+          className="mt-2 max-w-none"
         />
 
       </div>

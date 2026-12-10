@@ -1117,6 +1117,14 @@ export default function StatisticsPage() {
           )}
         </div>
 
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Pozicioni 1 · Statistikat Krye"
+          municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality}
+          className="mb-6 max-w-none print:hidden"
+        />
+
         {/* 4. INTELLIGENCE SYNTHESIS & OFFICIAL SERVER TELEMETRY BANNER */}
         <div className="mb-7 overflow-hidden rounded-[2rem] border border-indigo-900/40 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-xl sm:p-6">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
@@ -1964,7 +1972,7 @@ export default function StatisticsPage() {
           </>
         )}
 
-        <AdBanner position="inline" className="mb-8 max-w-none print:hidden" />
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Analiza Sektoriale" municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality} className="mb-8 max-w-none print:hidden" />
 
         {/* 9. RECENT VERIFIED OUTCOMES & DOWNLOADABLE DOSSIER BUILDER */}
         {showDossier && (
@@ -2198,8 +2206,10 @@ export default function StatisticsPage() {
 
         <AdBanner
           position="banner"
+          slotIndex={2}
+          slotLabel="Pozicioni 3 · Statistikat Fund"
           municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality}
-          className="mt-8 print:hidden"
+          className="mt-8 max-w-none print:hidden"
         />
 
       </div>

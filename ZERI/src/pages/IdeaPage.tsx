@@ -119,6 +119,7 @@ export default function IdeaPage() {
         subtitle={dt('Laboratori i Ideve është hapësira ku qytetarët propozojnë funksione, shërbime dhe mënyra të reja për ta bërë Zërin Qytetarëve më të dobishëm për çdo komunë.')}
         actions={<a href="#idea-form" className="au-btn au-btn-light">{dt('Propozo një ide')} <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>}
       />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Idetë Krye" className="my-4 max-w-none" />
 
       <ol className="grid grid-cols-2 gap-2.5 sm:grid-cols-4" aria-label={dt('Si funksionon')}>
         {steps.map((s, i) => (
@@ -192,7 +193,10 @@ export default function IdeaPage() {
         </form>
       </section>
 
-      <AdBanner position="banner" className="mx-auto" />
+      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Idetë Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Idetë Fund" className="max-w-none" />
+        </div>
     </AuraPage>
     </>
   );

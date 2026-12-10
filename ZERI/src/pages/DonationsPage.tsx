@@ -483,6 +483,7 @@ export default function DonationsPage() {
               ) : undefined
             }
           />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Donacionet Krye" className="my-4 max-w-none" />
         </div>
 
         {/* 3-Step Transparency & Trust Bar */}
@@ -1179,7 +1180,10 @@ export default function DonationsPage() {
         )}
 
         {/* Discreet footer ad slot: strictly below all humanitarian content */}
-        <AdBanner position="banner" className="mt-8 mx-auto" />
+        <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Donacionet Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Donacionet Fund" className="max-w-none" />
+        </div>
 
         <AnimatePresence>
           {selectedCause && (

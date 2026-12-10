@@ -96,6 +96,8 @@ export default function KosovaSectionPage() {
           </Link>
         )}
 
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Kapitulli" className="max-w-none" />
+
         {cards.length > 0 && (
           <section aria-label={section.title[lang]} className="grid gap-4 md:grid-cols-2">
             {cards.map((e, i) => (
@@ -107,6 +109,8 @@ export default function KosovaSectionPage() {
         )}
 
         {useChronicle && <Chronicle entries={dated} content={content} lang={lang} title={t('timeline')} />}
+
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Mes Artikujve" className="max-w-none" />
 
         <nav aria-label={t('chapters')} className="grid gap-3 border-t pt-8 hx-rule sm:grid-cols-2">
           {prev ? (
@@ -125,7 +129,7 @@ export default function KosovaSectionPage() {
           )}
         </nav>
 
-        <AdBanner position="banner" className="mt-10" />
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Kapitulli" className="mt-6 max-w-none" />
       </div>
     </div>
   );

@@ -366,6 +366,7 @@ export default function PollsPage() {
             />
           }
         />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Sondazhet Krye" className="my-4 max-w-none" />
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -766,7 +767,10 @@ export default function PollsPage() {
 
         {/* Footer ad slot */}
         <div className="mt-10">
-          <AdBanner position="banner" className="mx-auto" />
+          <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Sondazhet Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Sondazhet Fund" className="max-w-none" />
+        </div>
         </div>
       </div>
 

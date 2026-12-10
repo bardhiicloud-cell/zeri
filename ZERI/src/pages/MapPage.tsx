@@ -296,6 +296,17 @@ export default function MapPage() {
         : "flex-1 h-full min-h-[50vh] z-0"
     )}>
       <h1 className="sr-only">{dt('Harta e Raporteve')}</h1>
+      {!isFullscreen && (
+        <div className="px-3 py-2 bg-(--color-page) border-b border-slate-200/70 dark:border-white/10">
+          <AdBanner
+            position="top"
+            slotIndex={0}
+            slotLabel="Pozicioni 1 · Krye Harta"
+            municipality={selectedMunicipality || undefined}
+            className="max-w-none"
+          />
+        </div>
+      )}
       {/* Searching Overlay */}
       {isSearching && (
         <div className="absolute inset-0 z-[12000] bg-white/80 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-500 text-[var(--color-text)] dark:text-[var(--color-surface)]">
@@ -825,11 +836,22 @@ export default function MapPage() {
       </div>
 
       {!isFullscreen && (
-        <AdBanner
-          position="banner"
-          municipality={selectedMunicipality || undefined}
-          className="mt-4"
-        />
+        <div className="grid grid-cols-1 gap-3 bg-(--color-page) px-3 py-4 lg:grid-cols-2 sm:px-6">
+          <AdBanner
+            position="inline"
+            slotIndex={1}
+            slotLabel="Pozicioni 2 · Harta Majtas"
+            municipality={selectedMunicipality || undefined}
+            className="max-w-none"
+          />
+          <AdBanner
+            position="banner"
+            slotIndex={2}
+            slotLabel="Pozicioni 3 · Harta Djathtas"
+            municipality={selectedMunicipality || undefined}
+            className="max-w-none"
+          />
+        </div>
       )}
 
       {selectedReportId && (() => {

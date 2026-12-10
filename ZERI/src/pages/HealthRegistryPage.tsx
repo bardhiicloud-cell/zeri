@@ -669,6 +669,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
               )}
             </>}
           />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Shëndetësia Krye" className="my-4 max-w-none" />
         </div>
       </div>
 
@@ -1210,7 +1211,10 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
           Renders nothing when unsold — never sits between the reader and a case or tab.
         */}
         <div className="pt-4">
-          <AdBanner position="banner" className="mx-auto" />
+          <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Shëndetësia Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shëndetësia Fund" className="max-w-none" />
+        </div>
         </div>
       </div>
 

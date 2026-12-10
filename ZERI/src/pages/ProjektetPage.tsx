@@ -49,6 +49,7 @@ export default function ProjektetPage() {
         subtitle={dt('Çfarë mund të bëni në Zëri i Qytetarëve: çdo modul më poshtë hapet te faqja e tij reale.')}
         aside={<AuraStats items={[{ value: MODULES.length, label: dt('module') }, { value: FIELDS.length, label: dt('Fusha') }]} />}
       />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Projektet Krye" className="my-4 max-w-none" />
 
       <AuraNote tone="warn" icon={Info}>
         <p className="font-semibold">{dt('Projektet komunale')}</p>
@@ -78,7 +79,10 @@ export default function ProjektetPage() {
         </ul>
       </AuraSection>
 
-      <AdBanner position="banner" className="mt-8" />
+      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Projektet Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Projektet Fund" className="max-w-none" />
+        </div>
     </AuraPage>
   );
 }

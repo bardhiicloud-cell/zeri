@@ -28748,5 +28748,285 @@
     "sr": "Zahteva ubrzanje",
     "bs": "Zahtijeva ubrzanje",
     "tr": "Hızlandırma Gerekiyor"
+  },
+  "Apliko": {
+    "en": "Apply",
+    "de": "Bewerben",
+    "sr": "Пријави се",
+    "bs": "Prijavi se",
+    "tr": "Başvur"
+  },
+  "Dil nga ekrani i plotë": {
+    "en": "Exit fullscreen",
+    "de": "Vollbild verlassen",
+    "sr": "Изађи из целог екрана",
+    "bs": "Izađi iz punog ekrana",
+    "tr": "Tam ekrandan çık"
+  },
+  "Eksporto HTML me Foto": {
+    "en": "Export HTML with Photos",
+    "de": "HTML mit Fotos exportieren",
+    "sr": "Извези HTML са фотографијама",
+    "bs": "Izvezi HTML sa fotografijama",
+    "tr": "Fotoğraflı HTML Dışa Aktar"
+  },
+  "Filtro problemet nga harta sipas muajit, komunës dhe repartit shtetëror/komunal dhe eksporto dosjen zyrtare me datë, lokacion, dëmtim dhe foto.": {
+    "en": "Filter map issues by month, municipality, and state/municipal department, and export the official dossier with date, location, damage, and photos.",
+    "de": "Filtern Sie Kartenprobleme nach Monat, Gemeinde und staatlicher/kommunaler Abteilung und exportieren Sie die offizielle Akte mit Datum, Ort, Schaden und Fotos.",
+    "sr": "Филтрирајте проблеме са мапе по месецу, општини и државном/општинском одељењу и извезите званични досије са датумом, локацијом, штетом и фотографијама.",
+    "bs": "Filtrirajte probleme sa mape po mjesecu, općini i državnom/općinskom odjeljenju i izvezite službeni dosije sa datumom, lokacijom, štetom i fotografijama.",
+    "tr": "Haritadaki sorunları aya, belediyeye ve devlet/belediye birimine göre filtreleyin ve tarih, konum, hasar ve fotoğraflarla resmi dosyayı dışa aktarın."
+  },
+  "Gati për eksport mujor": {
+    "en": "Ready for monthly export",
+    "de": "Bereit für monatlichen Export",
+    "sr": "Спремно за месечни извоз",
+    "bs": "Spremno za mjesečni izvoz",
+    "tr": "Aylık dışa aktarıma hazır"
+  },
+  "Hapësirë strategjike e lirë": {
+    "en": "Available strategic space",
+    "de": "Verfügbarer strategischer Werbeplatz",
+    "sr": "Слободан стратешки простор",
+    "bs": "Slobodan strateški prostor",
+    "tr": "Müsait stratejik alan"
+  },
+  "Harta & Raport Mujor": {
+    "en": "Map & Monthly Report",
+    "de": "Karte & Monatsbericht",
+    "sr": "Мапа и месечни извештај",
+    "bs": "Mapa i mjesečni izvještaj",
+    "tr": "Harita ve Aylık Rapor"
+  },
+  "Harta GIS & Raport Mujor": {
+    "en": "GIS Map & Monthly Report",
+    "de": "GIS-Karte & Monatsbericht",
+    "sr": "ГИС мапа и месечни извештај",
+    "bs": "GIS mapa i mjesečni izvještaj",
+    "tr": "CBS Haritası ve Aylık Rapor"
+  },
+  "Harta Interaktive GIS & Raporti Mujor (PDF / CSV / HTML)": {
+    "en": "Interactive GIS Map & Monthly Report (PDF / CSV / HTML)",
+    "de": "Interaktive GIS-Karte & Monatsbericht (PDF / CSV / HTML)",
+    "sr": "Интерактивна ГИС мапа и месечни извештај (PDF / CSV / HTML)",
+    "bs": "Interaktivna GIS mapa i mjesečni izvještaj (PDF / CSV / HTML)",
+    "tr": "Etkileşimli CBS Haritası ve Aylık Rapor (PDF / CSV / HTML)"
+  },
+  "Harta Interaktive GIS & Raporti Mujor Institucional": {
+    "en": "Interactive GIS Map & Monthly Institutional Report",
+    "de": "Interaktive GIS-Karte & Monatlicher Institutionsbericht",
+    "sr": "Интерактивна ГИС мапа и месечни институционални извештај",
+    "bs": "Interaktivna GIS mapa i mjesečni institucionalni izvještaj",
+    "tr": "Etkileşimli CBS Haritası ve Aylık Kurumsal Rapor"
+  },
+  "Harta e Errët": {
+    "en": "Dark Map",
+    "de": "Dunkle Karte",
+    "sr": "Тамна мапа",
+    "bs": "Tamna mapa",
+    "tr": "Koyu Harita"
+  },
+  "Harta e Çelët": {
+    "en": "Light Map",
+    "de": "Helle Karte",
+    "sr": "Светла мапа",
+    "bs": "Svijetla mapa",
+    "tr": "Açık Harita"
+  },
+  "Institucioni i synuar": {
+    "en": "Target institution",
+    "de": "Zielinstitution",
+    "sr": "Циљна институција",
+    "bs": "Ciljna institucija",
+    "tr": "Hedef kurum"
+  },
+  "Kritike & Urgjente": {
+    "en": "Critical & Urgent",
+    "de": "Kritisch & Dringend",
+    "sr": "Критично и хитно",
+    "bs": "Kritično i hitno",
+    "tr": "Kritik ve Acil"
+  },
+  "Kërko adresë, Track ID, dëmtim...": {
+    "en": "Search address, Track ID, damage...",
+    "de": "Adresse, Track-ID, Schaden suchen...",
+    "sr": "Претражи адресу, Track ID, штету...",
+    "bs": "Pretraži adresu, Track ID, štetu...",
+    "tr": "Adres, Track ID, hasar ara..."
+  },
+  "LIVE GIS": {
+    "en": "LIVE GIS",
+    "de": "LIVE GIS",
+    "sr": "LIVE GIS",
+    "bs": "LIVE GIS",
+    "tr": "CANLI CBS"
+  },
+  "Lokacioni": {
+    "en": "Location",
+    "de": "Standort",
+    "sr": "Локација",
+    "bs": "Lokacija",
+    "tr": "Konum"
+  },
+  "Me Dëshmi Fotografike": {
+    "en": "With Photo Evidence",
+    "de": "Mit Fotobeweisen",
+    "sr": "Са фото-доказима",
+    "bs": "Sa foto-dokazima",
+    "tr": "Fotoğraf Kanıtlı"
+  },
+  "Muaji i raportit": {
+    "en": "Report month",
+    "de": "Berichtsmonat",
+    "sr": "Месец извештаја",
+    "bs": "Mjesec izvještaja",
+    "tr": "Rapor ayı"
+  },
+  "Ndryshoni muajin, komunën ose repartin për të parë rastet dhe për të gjeneruar raportin mujor.": {
+    "en": "Change the month, municipality, or department to view cases and generate the monthly report.",
+    "de": "Ändern Sie Monat, Gemeinde oder Abteilung, um Fälle anzuzeigen und den Monatsbericht zu erstellen.",
+    "sr": "Промените месец, општину или одељење да бисте видели случајеве и генерисали месечни извештај.",
+    "bs": "Promijenite mjesec, općinu ili odjeljenje da biste vidjeli slučajeve i generisali mjesečni izvještaj.",
+    "tr": "Vakaları görüntülemek ve aylık raporu oluşturmak için ayı, belediyeyi veya birimi değiştirin."
+  },
+  "Nuk u gjet asnjë raportim": {
+    "en": "No reports found",
+    "de": "Keine Meldungen gefunden",
+    "sr": "Није пронађена ниједна пријава",
+    "bs": "Nije pronađena nijedna prijava",
+    "tr": "Hiçbir bildirim bulunamadı"
+  },
+  "Raporti mujor HTML (me foto & lokacion) u shkarkua me sukses.": {
+    "en": "Monthly HTML report (with photos & location) downloaded successfully.",
+    "de": "Monatlicher HTML-Bericht (mit Fotos & Standort) erfolgreich heruntergeladen.",
+    "sr": "Месечни HTML извештај (са фотографијама и локацијом) је успешно преузет.",
+    "bs": "Mjesečni HTML izvještaj (sa fotografijama i lokacijom) je uspješno preuzet.",
+    "tr": "Aylık HTML raporu (fotoğraf ve konumla) başarıyla indirildi."
+  },
+  "Raporti mujor PDF u hap për printim / ruajtje zyrtare.": {
+    "en": "Monthly PDF report opened for official printing / saving.",
+    "de": "Monatlicher PDF-Bericht zum offiziellen Drucken / Speichern geöffnet.",
+    "sr": "Месечни PDF извештај је отворен за званично штампање / чување.",
+    "bs": "Mjesečni PDF izvještaj je otvoren za službeno štampanje / čuvanje.",
+    "tr": "Aylık PDF raporu resmi yazdırma / kaydetme için açıldı."
+  },
+  "Raportime në Filtër": {
+    "en": "Filtered Reports",
+    "de": "Gefilterte Meldungen",
+    "sr": "Филтриране пријаве",
+    "bs": "Filtrirane prijave",
+    "tr": "Filtrelenmiş Bildirimler"
+  },
+  "Reklamo këtu": {
+    "en": "Advertise here",
+    "de": "Hier werben",
+    "sr": "Оглашавајте се овде",
+    "bs": "Oglašavajte se ovdje",
+    "tr": "Burada reklam verin"
+  },
+  "Reparti": {
+    "en": "Department",
+    "de": "Abteilung",
+    "sr": "Одељење",
+    "bs": "Odjeljenje",
+    "tr": "Birim"
+  },
+  "Reparti Shtetëror / Komunal": {
+    "en": "State / Municipal Department",
+    "de": "Staatliche / Kommunale Abteilung",
+    "sr": "Државно / општинско одељење",
+    "bs": "Državno / općinsko odjeljenje",
+    "tr": "Devlet / Belediye Birimi"
+  },
+  "Shfletuesi bllokoi dritaren e printimit — raporti u shkarkua si HTML i gatshëm për PDF.": {
+    "en": "Browser blocked the print window — report downloaded as print-ready HTML.",
+    "de": "Browser blockierte das Druckfenster — Bericht als druckfertiges HTML heruntergeladen.",
+    "sr": "Прегледач је блокирао прозор за штампу — извештај је преузет као HTML спреман за PDF.",
+    "bs": "Preglednik je blokirao prozor za štampu — izvještaj je preuzet kao HTML spreman za PDF.",
+    "tr": "Tarayıcı yazdırma penceresini engelledi — rapor PDF'ye hazır HTML olarak indirildi."
+  },
+  "Shiko në hartë": {
+    "en": "View on map",
+    "de": "Auf Karte anzeigen",
+    "sr": "Прикажи на мапи",
+    "bs": "Prikaži na mapi",
+    "tr": "Haritada gör"
+  },
+  "Tabela CSV / Excel u shkarkua me sukses.": {
+    "en": "CSV / Excel table downloaded successfully.",
+    "de": "CSV-/Excel-Tabelle erfolgreich heruntergeladen.",
+    "sr": "CSV / Excel табела је успешно преузета.",
+    "bs": "CSV / Excel tabela je uspješno preuzeta.",
+    "tr": "CSV / Excel tablosu başarıyla indirildi."
+  },
+  "Territori Nacional (38 Komuna)": {
+    "en": "National Territory (38 Municipalities)",
+    "de": "Staatsgebiet (38 Gemeinden)",
+    "sr": "Национална територија (38 општина)",
+    "bs": "Nacionalna teritorija (38 općina)",
+    "tr": "Ulusal Bölge (38 Belediye)"
+  },
+  "Të gjitha zonat": {
+    "en": "All zones",
+    "de": "Alle Zonen",
+    "sr": "Све зоне",
+    "bs": "Sve zone",
+    "tr": "Tüm bölgeler"
+  },
+  "Të gjithë muajt": {
+    "en": "All months",
+    "de": "Alle Monate",
+    "sr": "Сви месеци",
+    "bs": "Svi mjeseci",
+    "tr": "Tüm aylar"
+  },
+  "Zgjero në ekran të plotë": {
+    "en": "Expand to fullscreen",
+    "de": "Auf Vollbild erweitern",
+    "sr": "Прошири на цео екран",
+    "bs": "Proširi na puni ekran",
+    "tr": "Tam ekrana genişlet"
+  },
+  "Zgjidh për eksport": {
+    "en": "Select for export",
+    "de": "Für Export auswählen",
+    "sr": "Изабери за извоз",
+    "bs": "Izaberi za izvoz",
+    "tr": "Dışa aktarım için seç"
+  },
+  "Zonë Rurale": {
+    "en": "Rural Zone",
+    "de": "Ländliche Zone",
+    "sr": "Рурална зона",
+    "bs": "Ruralna zona",
+    "tr": "Kırsal Bölge"
+  },
+  "Zonë Urbane": {
+    "en": "Urban Zone",
+    "de": "Städtische Zone",
+    "sr": "Урбана зона",
+    "bs": "Urbana zona",
+    "tr": "Kentsel Bölge"
+  },
+  "foto gjithsej": {
+    "en": "total photos",
+    "de": "Fotos insgesamt",
+    "sr": "укупно фотографија",
+    "bs": "ukupno fotografija",
+    "tr": "toplam fotoğraf"
+  },
+  "kërkojnë prioritet": {
+    "en": "require priority",
+    "de": "erfordern Priorität",
+    "sr": "захтевају приоритет",
+    "bs": "zahtijevaju prioritet",
+    "tr": "öncelik gerektiriyor"
+  },
+  "me GPS": {
+    "en": "with GPS",
+    "de": "mit GPS",
+    "sr": "са ГПС-ом",
+    "bs": "sa GPS-om",
+    "tr": "GPS ile"
   }
 }

@@ -391,6 +391,8 @@ export default function DetailedRegistryPage() {
         />
       )}
 
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Regjistri" className="max-w-none" municipality={selectedMunicipality || undefined} />
+
       <section id="registry-results" aria-labelledby="registry-results-title" className="scroll-mt-24 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -442,7 +444,7 @@ export default function DetailedRegistryPage() {
           </div>
         )}
 
-        {!loading && filteredReports.length > 0 && <AdBanner position="feed" className="max-w-none" municipality={selectedMunicipality || undefined} />}
+        {!loading && filteredReports.length > 0 && <AdBanner position="feed" slotIndex={1} slotLabel="Pozicioni 2 · Mes Raportimeve" className="max-w-none" municipality={selectedMunicipality || undefined} />}
 
         {totalPages > 1 && !loading && (
           <nav aria-label={dt('Faqet e regjistrit')} className="flex flex-wrap items-center justify-center gap-2 pt-2">
@@ -461,7 +463,7 @@ export default function DetailedRegistryPage() {
         )}
       </section>
 
-      <div className="pt-2"><AdBanner position="banner" className="mx-auto" /></div>
+      <div className="pt-2"><AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Regjistri" className="max-w-none" municipality={selectedMunicipality || undefined} /></div>
 
       {selectedReportId && selectedReport && <ReportDetailModal report={selectedReport} onClose={() => setSelectedReportId(null)} />}
       {selectedReportId && !selectedReport && !loading && (

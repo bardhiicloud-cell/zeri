@@ -301,6 +301,7 @@ export default function SherbimetPage() {
           { value: 'Track-ID', label: dt('ndjekje publike e çdo rasti') },
         ]} />}
       />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Shërbimet Krye" className="my-4 max-w-none" />
 
       {/* Who provides what: two compact cards, no table. */}
       <AuraSection id="who" title={dt('Kush e ofron shërbimin?')}>
@@ -439,7 +440,10 @@ export default function SherbimetPage() {
         {dt('Keni nevojë për ndihmë?')} <Link to="/ndihma" className="font-semibold text-[var(--au-accent)]">{dt('Qendra e ndihmës')}</Link> · <Link to="/kontakt" className="font-semibold text-[var(--au-accent)]">{dt('Na shkruani')}</Link>
       </p>
 
-      <AdBanner position="banner" className="mt-8 mx-auto" />
+      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Shërbimet Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shërbimet Fund" className="max-w-none" />
+        </div>
     </AuraPage>
   );
 }

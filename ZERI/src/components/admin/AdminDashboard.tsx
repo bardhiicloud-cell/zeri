@@ -89,6 +89,7 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
       moderim: canAccessSection(currentUser, 'moderim'),
       security: canAccessSection(currentUser, 'security'),
       updates: canAccessSection(currentUser, 'updates'),
+      categories: canAccessSection(currentUser, 'categories'),
     }),
     [currentUser]
   );
@@ -393,6 +394,16 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
                 serviceHealth.recheck();
               }}
             />
+            {access.categories && (
+              <button
+                type="button"
+                onClick={() => onTabChange('categories')}
+                className={cn('flex items-center gap-2 rounded-xl border border-blue-400/30 bg-blue-600/90 px-4 py-2.5 text-xs font-bold text-white shadow-md transition-colors hover:bg-blue-500', FOCUS_RING)}
+              >
+                <MapPin className="h-4 w-4" aria-hidden="true" />
+                <span>{dt(`Harta GIS & Raport Mujor`)}</span>
+              </button>
+            )}
             {access.reports && (
               <button
                 type="button"

@@ -1,7 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
 import { useStore } from '../lib/store';
-import { BookOpen, Loader2, Menu, Search, ShieldAlert } from 'lucide-react';
+import { BookOpen, Loader2, MapPin, Menu, Search, ShieldAlert } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '../lib/utils';
 import { useNavigate } from 'react-router-dom';
@@ -358,6 +358,23 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
               <p className="hidden truncate text-[11px] text-slate-400 sm:block">{activeSection.hint}</p>
             )}
           </div>
+
+          {canAccessSection(viewer, 'categories') && (
+            <button
+              type="button"
+              onClick={() => selectSection('categories')}
+              title={dt('Harta Interaktive GIS & Raporti Mujor (PDF / CSV / HTML)')}
+              className={cn(
+                'inline-flex h-10 items-center gap-2 rounded-xl border px-3 text-xs font-bold transition-colors',
+                activeTab === 'categories'
+                  ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                  : 'border-blue-200 bg-blue-50/80 text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300 dark:hover:bg-blue-500/20'
+              )}
+            >
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">{dt('Harta & Raport Mujor')}</span>
+            </button>
+          )}
 
           {SECTION_GUIDES[activeTab] && (
             <button

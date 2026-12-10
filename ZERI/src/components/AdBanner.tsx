@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
 import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
-import { AD_FREE_SECTIONS, getAdSectionFromPath } from '../lib/adSections';
+import { AD_FREE_SECTIONS, getAdSectionFromPath, getAdSectionLabel } from '../lib/adSections';
 import {
   ExternalLink, Phone, MessageCircle, Sparkles,
   MapPin, X, Send, ArrowUpRight
@@ -21,19 +21,17 @@ interface AdBannerProps {
   position: string;
   className?: string;
   municipality?: string;
+  slotIndex?: number;
+  slotLabel?: string;
 }
 
 const SILENT_EMPTY_POSITIONS = new Set([
   'floating',
   'modal',
   'auth',
-  'map',
-  'banner',
-  'feed',
-  'article',
 ]);
 
-export default function AdBanner({ position, className, municipality }: AdBannerProps) {
+export default function AdBanner({ position, className, municipality, slotIndex = 0, slotLabel }: AdBannerProps) {
   const ads = useStore(state => state.ads);
   const systemSettings = useStore(state => state.systemSettings);
   const userMunicipality = useStore(state => state.userMunicipality);
@@ -94,14 +92,14 @@ export default function AdBanner({ position, className, municipality }: AdBanner
     }
 
     if (eligibleAds.length > 0) {
-      const selected = eligibleAds[Math.floor(Math.random() * eligibleAds.length)];
+      const selected = eligibleAds[slotIndex % eligibleAds.length];
       setActiveAd(selected);
       incrementAdView(selected.id);
     } else {
       setActiveAd(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, municipality, userMunicipality, adsSignature, currentSection, isAdFreeSection]);
+  }, [position, municipality, userMunicipality, adsSignature, currentSection, isAdFreeSection, slotIndex]);
 
   // A new creative gets a fresh chance to load; only the failed one is hidden.
   useEffect(() => {
@@ -327,8 +325,10 @@ export default function AdBanner({ position, className, municipality }: AdBanner
   const cleanPhone = contactPhone.replace(/\s+/g, '');
   const cleanWhatsApp = (realContactOrEmpty(systemSettings?.adWhatsApp) || contactPhone || '').replace(/[^0-9+]/g, '');
 
-  const isCompact = pos === 'sidebar' || pos === 'mobile-nav';
-  const isTopStrip = pos === 'top';
+  const isCompact = pos === 'sidebar' || pos === 'mobile-nav' || pos === 'map';
+  const isTopStrip = pos === 'top' || pos === 'feed' || pos === 'banner';
+  const sectionDisplay = getAdSectionLabel(currentSection);
+  const slotCaption = slotLabel ? `${sectionDisplay} · ${slotLabel}` : sectionDisplay;
 
   return (
     <>
@@ -342,22 +342,18 @@ export default function AdBanner({ position, className, municipality }: AdBanner
         }}
         role="group"
         tabIndex={0}
-        aria-label={dt('Kërkesë për Reklamim')}
+        aria-label={`${dt('Reklamo këtu')} — ${slotCaption}`}
         className={cn(
           'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
-          'relative overflow-hidden group rounded-xl border border-slate-200/90 dark:border-slate-700/70',
-          'bg-gradient-to-r from-white via-slate-50/95 to-blue-50/55 dark:from-slate-900 dark:via-slate-900/95 dark:to-blue-950/30',
-          'shadow-xs transition duration-300 cursor-pointer flex flex-col justify-center',
-          'hover:border-blue-300/80 dark:hover:border-blue-700/60 hover:shadow-md hover:shadow-slate-900/5 dark:hover:shadow-black/30',
-          isTopStrip ? 'min-h-[68px] px-3 py-2 sm:px-4' : isCompact ? 'p-4' : 'px-4 py-4 sm:px-5 sm:py-4',
+          'relative overflow-hidden group rounded-2xl border border-dashed border-slate-300/80 dark:border-white/15',
+          'bg-white/35 dark:bg-slate-900/25 backdrop-blur-[2px]',
+          'transition-all duration-300 cursor-pointer flex flex-col justify-center print:hidden',
+          'hover:border-blue-400/80 dark:hover:border-blue-400/50 hover:bg-white/70 dark:hover:bg-slate-900/55',
+          isTopStrip ? 'min-h-[58px] px-3.5 py-2.5 sm:px-4' : isCompact ? 'p-3.5' : 'px-4 py-3.5 sm:px-5',
           widthClass,
           className
         )}
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-blue-600 via-indigo-600 to-sky-500 opacity-85"
-        />
 
         {isCompact ? (
           /* Compact Vertical Editorial Card (Sidebar) */
@@ -366,7 +362,7 @@ export default function AdBanner({ position, className, municipality }: AdBanner
               <div className="inline-flex items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
                 <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
                 <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
-                  {dt('Hapësirë reklamimi')}
+                  {dt('Reklamo këtu')}
                 </span>
               </div>
               {municipality && municipality !== 'Të gjitha Komunat' && (
@@ -398,7 +394,7 @@ export default function AdBanner({ position, className, municipality }: AdBanner
                 onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
                 className="min-h-9 w-full rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
               >
-                {dt('Kërko ofertë')}
+                {dt('Apliko')}
               </button>
               <Link
                 to="/partneret"
@@ -444,11 +440,11 @@ export default function AdBanner({ position, className, municipality }: AdBanner
               <div className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
                 <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
                 <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
-                  {dt('Hapësirë reklamimi')}
+                  {dt('Reklamo këtu')}
                 </span>
               </div>
-              <h4 className="min-w-0 truncate text-xs sm:text-sm font-black tracking-tight text-slate-900 dark:text-slate-100">
-                {dt('Vendosni biznesin tuaj para qytetarëve të komunës suaj')}
+              <h4 className="min-w-0 truncate text-xs sm:text-sm font-bold tracking-tight text-slate-700 dark:text-slate-200">
+                {dt('Hapësirë strategjike e lirë')} <span className="font-normal text-slate-500 dark:text-slate-400">· {slotCaption}</span>
               </h4>
               {municipality && municipality !== 'Të gjitha Komunat' && (
                 <span className="hidden lg:inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-600 border border-slate-200/60 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300">
@@ -471,7 +467,7 @@ export default function AdBanner({ position, className, municipality }: AdBanner
                 onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
                 className="min-h-9 whitespace-nowrap rounded-lg bg-blue-700 px-3 sm:px-3.5 py-1.5 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
               >
-                {dt('Kërko ofertë')}
+                {dt('Apliko')}
               </button>
             </div>
           </div>
@@ -511,7 +507,7 @@ export default function AdBanner({ position, className, municipality }: AdBanner
                 onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
                 className="min-h-10 whitespace-nowrap rounded-lg bg-blue-700 px-3.5 sm:px-4 py-2 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
               >
-                {dt('Kërko ofertë')}
+                {dt('Apliko')}
               </button>
               <Link
                 to="/partneret"

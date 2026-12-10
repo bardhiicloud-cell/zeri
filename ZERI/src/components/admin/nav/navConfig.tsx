@@ -213,8 +213,8 @@ export const NAV_SECTIONS: readonly NavSection[] = [
   // ── System ─────────────────────────────────────────────────────────────────
   {
     id: 'categories', group: 'system', icon: MapIcon,
-    nav: 'Harta & GIS', label: 'Harta & GIS', hint: 'Ndarja gjeografike dhe rajonet',
-    keywords: ['harta', 'gis', 'map', 'rajone', 'kategori', 'categories'],
+    nav: 'Harta GIS & Raporte Mujore', label: 'Harta Interaktive GIS & Raporti Mujor Institucional', hint: 'Problemet në hartë sipas repartit (Mjedis, Urbanizëm, etj.) dhe eksport zyrtar PDF / CSV / HTML me foto',
+    keywords: ['harta', 'gis', 'map', 'rajone', 'kategori', 'categories', 'raport mujor', 'pdf', 'csv', 'html', 'mjedis', 'urbanizem', 'repart'],
     mergedInto: 'settings',
   },
   {

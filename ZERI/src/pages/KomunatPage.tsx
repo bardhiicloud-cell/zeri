@@ -366,6 +366,7 @@ export default function KomunatPage() {
             { value: '38', label: dt('komuna në Kosovë') },
           ]}
         />
+      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Komunat Krye" className="my-4 max-w-none" />
 
         <p role="note" className="rounded-2xl border border-amber-200/80 bg-amber-50/80 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-100">
           {dt('Popullsia dhe sipërfaqja janë të dhëna referuese dhe jo të verifikuara nga platforma; kryetari, telefoni dhe emaili nuk shfaqen sepse ndryshojnë dhe nuk kemi burim të verifikuar. Për informacion zyrtar shihni faqen e komunës.')}
@@ -565,7 +566,10 @@ export default function KomunatPage() {
           </ul>
         </details>
 
-        <AdBanner position="banner" municipality={expandedMuni || undefined} className="mt-8" />
+        <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Komunat Ndërmjet" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Komunat Fund" className="max-w-none" />
+        </div>
 
       </div>
     </div>

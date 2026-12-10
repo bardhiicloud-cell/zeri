@@ -194,6 +194,8 @@ export default function KosovaHubPage() {
           </ul>
         </section>
 
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Kapitujt e Kosovës" className="max-w-none" />
+
         {/* ── The KLA archive: a major feature of its own ─────────────────── */}
         <section aria-labelledby="hx-uck" className="hx-uck-hero hx-grain relative isolate overflow-hidden rounded-[28px]">
           <div className="grid gap-8 p-6 sm:p-10 lg:grid-cols-[1.15fr_1fr] lg:p-14">
@@ -261,6 +263,8 @@ export default function KosovaHubPage() {
           </section>
         )}
 
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Turizmi & Kultura" className="max-w-none" />
+
         {/* ── Featured ────────────────────────────────────────────────────── */}
         <section aria-label={lang === 'sq' ? 'Të zgjedhura' : 'Featured'} className="grid gap-4 md:grid-cols-3">
           {entriesOf(content, 'kosova').filter((e) => e.featured).slice(0, 3).map((e) => (
@@ -309,7 +313,7 @@ export default function KosovaHubPage() {
           </div>
         </section>
 
-        <AdBanner position="banner" className="mt-10" />
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Kosova" className="mt-6 max-w-none" />
       </div>
     </div>
   );
