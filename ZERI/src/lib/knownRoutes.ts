@@ -19,7 +19,7 @@ export const KNOWN_PAGE_ROOTS: readonly string[] = [
   'shendetesia', 'semundjet', 'sondazhet', 'sondazhe', 'komunat', 'sherbimet', 'Idea', 'idea', 'projektet',
   'lajme', 'lajmet', 'kontakt', 'kontakte', 'kontakt-numrat', 'rreth-projektit', 'rreth-nesh',
   'kushtet-e-perdorimit', 'terms', 'privatesia', 'politika-e-priveritetit', 'politika-e-cookies', 'donacion',
-  'partneret', 'zeri-qytetar', 'kosova', 'historia-e-uck',
+  'partneret', 'zeri-qytetar', 'pulsi', 'kosova', 'historia-e-uck',
   // Staff consoles: they exist, they are just not public pages.
   'komuna-panel', 'komuna', 'debatwp', 'debatiwp', 'agent', 'monitorim', 'menagjer', 'moderim', 'admin', 'approvals',
 ];

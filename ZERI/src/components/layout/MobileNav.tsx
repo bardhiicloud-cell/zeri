@@ -63,6 +63,7 @@ const QUICK_ACTIONS = [
 
 /** What the centre "+" offers: everything a citizen can send or look up in one tap. */
 const CREATE_ACTIONS = [
+  { id: 'pulse', label: 'Pulsi Qytetar Live', hint: 'Rrjedha live, pasaporta dhe gara e 38 komunave', icon: Sparkles, tone: 'from-orange-500 to-rose-600', href: '/pulsi' },
   { id: 'report', label: 'Raporto një problem', hint: 'Dërgo foto dhe vendndodhje te komuna', icon: PlusCircle, tone: 'from-blue-500 to-blue-800', href: '/raporto' },
   { id: 'mine', label: 'Raportet e mia · Track ID', hint: 'Statusi i çdo dërgese; kërkoni edhe me Track ID', icon: FolderOpen, tone: 'from-sky-500 to-cyan-700', href: '/raportet-e-mia' },
   { id: 'news', label: 'Raporto një lajm', hint: 'Dërgo lajm, foto ose video te redaksia', icon: Newspaper, tone: 'from-emerald-500 to-teal-700', href: '/lajmero' },
@@ -639,6 +640,22 @@ export function MobileNav() {
                     </div>
                   </section>
                 )}
+
+                {/* Featured Pulsi Qytetar Live banner inside the command sheet */}
+                <Link
+                  to="/pulsi"
+                  onClick={close}
+                  className="mb-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-indigo-600 p-3 text-white shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-black">Pulsi Qytetar Live</span>
+                    <span className="block truncate text-xs font-medium text-white/85">Rrjedha live · Pasaporta · Gara e 38 komunave</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
+                </Link>
 
                 {/*
                   Quick actions: the four things a citizen does rather than

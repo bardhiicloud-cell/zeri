@@ -5,7 +5,7 @@ import { auth } from '../../lib/firebase';
 import { signOut } from 'firebase/auth';
 import {
   PlusCircle, FileText, LogIn, LogOut, ShieldAlert,
-  Globe, Sun, Moon, Menu, Check, Home, UserRound
+  Globe, Sun, Moon, Menu, Check, Home, UserRound, Flame
 } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
@@ -198,6 +198,14 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
             </div>
           )}
         </div>
+
+        <Link
+          to="/pulsi"
+          className="hidden min-h-9 items-center gap-1.5 rounded-xl border border-orange-200/90 bg-gradient-to-r from-orange-50 to-amber-50 px-3 text-xs font-black text-orange-700 transition-colors hover:brightness-95 lg:inline-flex dark:border-orange-500/30 dark:from-orange-950/50 dark:to-amber-950/40 dark:text-orange-300"
+        >
+          <Flame className="h-3.5 w-3.5 text-orange-500" aria-hidden="true" />
+          Pulsi
+        </Link>
 
         <Link
           to="/trackid"

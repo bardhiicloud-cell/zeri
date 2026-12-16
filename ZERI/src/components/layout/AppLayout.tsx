@@ -9,6 +9,7 @@ import { NearbyAlerts } from './NearbyAlerts';
 import { AppFooter } from '../AppFooter.tsx';
 import AdBanner from '../AdBanner.tsx';
 import { TopNavbar } from './TopNavbar.tsx';
+import { MobileTopBar } from './MobileTopBar.tsx';
 import { AppSidebar } from './AppSidebar.tsx';
 import { MobileNav } from './MobileNav.tsx';
 import { SearchPalette, useGlobalSearch } from './GlobalSearch';
@@ -83,9 +84,23 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
 
   useEffect(() => {
     const openProfile = () => setIsProfileModalOpen(true);
+    const openLeaderboard = () => setIsLeaderboardOpen(true);
+    const openQuickReport = () => setIsQuickReportOpen(true);
     window.addEventListener('zeri:open-profile', openProfile);
-    return () => window.removeEventListener('zeri:open-profile', openProfile);
+    window.addEventListener('zeri:open-leaderboard', openLeaderboard);
+    window.addEventListener('zeri:open-quick-report', openQuickReport);
+    return () => {
+      window.removeEventListener('zeri:open-profile', openProfile);
+      window.removeEventListener('zeri:open-leaderboard', openLeaderboard);
+      window.removeEventListener('zeri:open-quick-report', openQuickReport);
+    };
   }, []);
+
+  // Instantaneous scroll-to-top on route change so mobile browsers never
+  // animate scrolling back up from the bottom of the previous page.
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+  }, [pathname]);
 
   const goTo = (href: string) => {
     navigate(href);
@@ -164,6 +179,8 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
       </div>
 
       {!isForumPage && !isNewsPage && <NearbyAlerts />}
+
+      {!isForumPage && !isNewsPage && <MobileTopBar />}
 
       {/*
         The top bar exists on desktop only. On mobile the brand, the search and

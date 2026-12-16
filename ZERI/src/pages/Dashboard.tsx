@@ -26,6 +26,7 @@ import { getMunicipalityPhoto } from '../lib/municipalityPhotos';
 import { ALL_SCOPE, isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
 import AdBanner from '../components/AdBanner.tsx';
 import { QuickAccessGrid } from '../components/dashboard/QuickAccessGrid';
+import { CivicPulseStrip } from '../components/dashboard/CivicPulseStrip';
 import { DashboardEngagementBlock } from '../components/dashboard/DashboardEngagementBlock.tsx';
 import { SocialFollowBlock } from '../components/SocialFollowBlock';
 import { getReportTopicLabel } from '../lib/reportTopics';
@@ -346,6 +347,9 @@ export default function Dashboard() {
         </div>
         )}
 
+        {/* Live Civic Pulse Hub: Citizen Passport, Daily Streak, 3 Micro-Missions & Live Civic Reels */}
+        <CivicPulseStrip reports={scopedReports} polls={polls} />
+
         {/* Below-the-fold archive cards are loaded only as the visitor approaches them. */}
         <DeferredSection className="min-h-[220px]" rootMargin="250px 0px">
           <React.Suspense fallback={<div className="grid min-h-[220px] grid-cols-1 gap-3 md:grid-cols-3 md:gap-4" aria-hidden="true"><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /></div>}>
@@ -503,8 +507,46 @@ export default function Dashboard() {
                 </Link>
               </div>
 
-              {/* Table */}
-              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={dt('Tabela e raportimeve')}>
+              {/* Mobile card list (320px–639px): crisp tap-ready rows without horizontal overflow */}
+              <div className="space-y-2 sm:hidden" role="list" aria-label={dt('Tabela e raportimeve')}>
+                {combinedRecentReports.length === 0 && (
+                  <p className="py-6 text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    {countsUnavailable ? dt('Raportet po ngarkohen.') : dt('Nuk ka ende raporte publike për këtë zonë.')}
+                  </p>
+                )}
+                {combinedRecentReports.map((row) => (
+                  <button
+                    key={row.id}
+                    type="button"
+                    onClick={() => {
+                      if (row.rawReport) {
+                        setSelectedReportId(row.rawReport.id);
+                      } else {
+                        navigate('/detailed-registry');
+                      }
+                    }}
+                    className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-left transition-colors active:bg-slate-100 dark:border-white/10 dark:bg-slate-800/50 dark:active:bg-slate-800"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">{row.code}</span>
+                        <span className="text-[11px] text-slate-400">·</span>
+                        <span className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{row.municipality}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs font-black text-slate-900 dark:text-white">{row.category}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className={cn("inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold", TONE_CLASSES[row.tone].badge)}>
+                        {row.status}
+                      </span>
+                      <span className="text-[10px] font-medium text-slate-400">{row.date}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {/* Desktop / Tablet Table */}
+              <div className="hidden overflow-x-auto sm:block" tabIndex={0} role="region" aria-label={dt('Tabela e raportimeve')}>
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-100 dark:border-white/5 text-xs font-bold uppercase tracking-wider text-slate-400">
@@ -527,8 +569,8 @@ export default function Dashboard() {
                       <tr
                         key={row.id}
                         onClick={() => {
-                          if ((row as any).rawReport) {
-                            setSelectedReportId((row as any).rawReport.id);
+                          if (row.rawReport) {
+                            setSelectedReportId(row.rawReport.id);
                           } else {
                             navigate('/detailed-registry');
                           }

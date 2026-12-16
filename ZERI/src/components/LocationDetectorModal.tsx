@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../lib/store';
 import { useLanguage } from '../lib/LanguageContext';
-import { MapPin, Navigation, Loader2, Search, CheckCircle2 } from 'lucide-react';
+import { MapPin, Navigation, Loader2, Search, CheckCircle2, X, Globe2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { normalizeMunicipalityName, isInsideKosovo } from '../lib/municipalityNormalizer';
@@ -20,9 +20,10 @@ import {
  * replaced null.
  */
 
+const QUICK_CITIES = ['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë', 'Podujevë'] as const;
+
 export function LocationDetectorModal() {
   const { dt } = useLanguage();
-  const userMunicipality = useStore(state => state.userMunicipality);
   const setUserMunicipality = useStore(state => state.setUserMunicipality);
   const [isLoading, setIsLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -153,41 +154,68 @@ export function LocationDetectorModal() {
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6">
+      <div className="fixed inset-0 z-[99999] flex items-end justify-center sm:items-center sm:p-6">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="absolute inset-0 bg-slate-900/40 dark:bg-slate-950/80 md:backdrop-blur-md"
+          onClick={() => handleManualSelect(ALL_SCOPE)}
+          className="absolute inset-0 bg-slate-950/55 md:backdrop-blur-md"
         />
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.98, y: 12 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ type: "spring", duration: 0.45, bounce: 0 }}
+          initial={{ opacity: 0, y: 28 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 28 }}
+          transition={{ type: "spring", duration: 0.34, bounce: 0 }}
           role="dialog"
           aria-modal="true"
           aria-labelledby="location-dialog-title"
-          className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900 md:flex-row"
+          className="relative flex max-h-[84dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[28px] border border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:border-white/10 dark:bg-slate-900 sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl md:flex-row md:pb-0"
         >
-          {/* Left Side: Presentation */}
-          <div className="relative flex shrink-0 flex-col justify-between overflow-hidden bg-(--color-brand-primary) p-4 text-white dark:bg-blue-700 md:w-2/5 md:p-6">
+          {/* Mobile drag pill + 1-tap dismiss */}
+          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 md:hidden dark:border-white/10">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                <MapPin className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-black text-slate-900 dark:text-white">
+                  {dt("Zgjidhni Vendndodhjen")}
+                </h2>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  1 prekje për komunën tuaj ose gjithë Kosovën
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => handleManualSelect(ALL_SCOPE)}
+              aria-label={dt('Mbyll')}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Left Side: Presentation (Desktop only so mobile stays compact & thumb-first) */}
+          <div className="relative hidden shrink-0 flex-col justify-between overflow-hidden bg-(--color-brand-primary) p-6 text-white dark:bg-blue-700 md:flex md:w-2/5">
             <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-900/20 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
 
             <div className="relative z-10">
-              <div className="hidden md:flex w-12 h-12 bg-white/20 backdrop-blur-sm rounded-2xl items-center justify-center mb-6 shadow-inner border border-white/20">
+              <div className="flex w-12 h-12 bg-white/20 backdrop-blur-sm rounded-2xl items-center justify-center mb-6 shadow-inner border border-white/20">
                 <MapPin className="w-6 h-6 text-white" />
               </div>
-              <h2 id="location-dialog-title" className="text-xl md:text-2xl font-black tracking-tight mb-1.5 md:mb-3">
+              <h2 id="location-dialog-title" className="text-2xl font-black tracking-tight mb-3">
                 {dt("Zgjidhni Vendndodhjen")}
               </h2>
-              <p className="text-blue-100 font-medium text-xs md:text-sm leading-relaxed md:mb-6">
+              <p className="text-blue-100 font-medium text-sm leading-relaxed mb-6">
                 {dt("Përjetoni platformën në mënyrë të personalizuar. Duke zgjedhur komunën tuaj, ne do t'ju shfaqim njoftimet, debatet dhe informacionet më relevante për zonën tuaj.")}
               </p>
             </div>
 
-            <div className="relative z-10 hidden space-y-3 md:block">
+            <div className="relative z-10 space-y-3">
               <div className="flex items-center gap-3 text-sm font-medium text-blue-50">
                 <CheckCircle2 className="w-5 h-5 text-emerald-400" />
                 <span>{dt("100% Privat dhe Anonim")}</span>
@@ -203,40 +231,55 @@ export function LocationDetectorModal() {
             </div>
           </div>
 
-          {/* Right Side: Selection */}
-          <div className="flex h-[calc(100dvh-12rem)] min-h-0 flex-col p-5 sm:p-6 md:h-auto md:max-h-[min(700px,calc(100dvh-2rem))] md:w-3/5">
-
-            <button
-              onClick={handleAutoDetect}
-              disabled={isLoading}
-              className="w-full mb-6 group relative overflow-hidden rounded-2xl bg-blue-50 dark:bg-slate-800 border border-blue-100 dark:border-blue-900/50 p-4 flex items-center gap-4 transition hover:border-blue-300 dark:hover:border-blue-700/50 hover:shadow-md active:scale-[0.98] disabled:opacity-70"
-            >
-              <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-900/50 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform duration-300">
+          {/* Right Side: Fast Thumb Selection */}
+          <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-6 md:max-h-[min(700px,calc(100dvh-2rem))] md:w-3/5">
+            {/* Primary 1-tap national & auto-detect row */}
+            <div className="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => handleManualSelect(ALL_SCOPE)}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-800 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-[0.98]"
+              >
+                <Globe2 className="h-4 w-4 shrink-0" />
+                <span>Gjithë Kosova (38 Komuna)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleAutoDetect}
+                disabled={isLoading}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2.5 text-xs font-bold text-blue-800 transition hover:border-blue-300 active:scale-[0.98] disabled:opacity-70 dark:border-blue-800/60 dark:bg-slate-800 dark:text-blue-200"
+              >
                 {isLoading ? (
-                  <Loader2 className="w-5 h-5 text-blue-600 dark:text-blue-400 animate-spin" />
+                  <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
                 ) : (
-                  <Navigation className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <Navigation className="h-4 w-4 shrink-0" />
                 )}
-              </div>
-              <div className="text-left flex-1">
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {dt("Gjej vendndodhjen time automatikisht")}
-                </h4>
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mt-0.5">
-                  {dt("Kërkon leje nga shfletuesi juaj")}
-                </p>
-              </div>
-            </button>
-
-            <div className="flex items-center gap-4 mb-6">
-              <div className="flex-1 h-px bg-slate-100 dark:bg-slate-800"></div>
-              <span className="text-xs font-black uppercase tracking-widest text-slate-600 dark:text-slate-300">
-                {dt("Ose Zgjidhni Manualisht")}
-              </span>
-              <div className="flex-1 h-px bg-slate-100 dark:bg-slate-800"></div>
+                <span>Gjej me GPS</span>
+              </button>
             </div>
 
-            <div className="relative mb-4">
+            {/* Instant 1-tap top cities grid */}
+            {!searchQuery.trim() && (
+              <div className="mb-3">
+                <p className="mb-1.5 text-[11px] font-black uppercase tracking-wider text-slate-400">
+                  Zgjedhje e shpejtë
+                </p>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  {QUICK_CITIES.map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => handleManualSelect(city)}
+                      className="min-h-10 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 transition hover:border-blue-400 hover:bg-blue-50 active:scale-[0.97] dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
+                    >
+                      {city}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="relative mb-2.5">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
@@ -244,40 +287,29 @@ export function LocationDetectorModal() {
                 aria-label={dt("Kërko komunën...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition placeholder:text-slate-400"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition placeholder:text-slate-400"
               />
             </div>
 
-            <div className="flex-1 overflow-y-auto pr-2 custom-scrollbar space-y-1.5 -mr-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 custom-scrollbar space-y-1">
               {filteredMunicipalities.length > 0 ? (
                 filteredMunicipalities.map(m => (
                   <button
                     key={m}
+                    type="button"
                     onClick={() => handleManualSelect(m)}
-                    className="w-full px-4 py-3 text-sm font-bold text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-blue-500/50 hover:bg-blue-50/50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400 rounded-xl text-left transition flex items-center justify-between group"
+                    className="w-full px-3.5 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-blue-500/50 hover:bg-blue-50/50 dark:hover:bg-blue-900/20 rounded-xl text-left transition flex items-center justify-between active:scale-[0.99]"
                   >
-                    {m}
-                    <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
-                      <MapPin className="w-3 h-3" />
-                    </div>
+                    <span>{m}</span>
+                    <MapPin className="w-3.5 h-3.5 text-slate-400" />
                   </button>
                 ))
               ) : (
-                <div className="py-8 text-center text-slate-600 dark:text-slate-400 text-sm font-medium">
+                <div className="py-6 text-center text-slate-600 dark:text-slate-400 text-sm font-medium">
                   {dt("Nuk u gjet asnjë komunë.")}
                 </div>
               )}
             </div>
-
-            <div className="pt-4 mt-2 border-t border-slate-100 dark:border-slate-800">
-              <button
-                onClick={() => handleManualSelect(ALL_SCOPE)}
-                className="w-full py-3 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
-              >
-                <span>{dt("Shiko gjithë Kosovën (Nacionale)")}</span>
-              </button>
-            </div>
-
           </div>
         </motion.div>
       </div>

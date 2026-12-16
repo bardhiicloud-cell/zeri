@@ -42,6 +42,7 @@ export const ROUTE_DESCRIPTIONS: Record<string, string> = {
   '/donacion': 'Mbështetni platformën Zëri Qytetarëve me një donacion.',
   '/partneret': 'Partnerët e platformës dhe mënyra si mund të reklamoni ose bashkëpunoni me ne.',
   '/zeri-qytetar': 'Çka bën Zëri Qytetarëve për qytetarët: raportim, ndjekje, transparencë dhe pjesëmarrje.',
+  '/pulsi': 'Pulsi Qytetar Live: rrjedha e drejtpërdrejtë e raporteve, pasaporta qytetare, seria ditore dhe gara e 38 komunave të Kosovës.',
   '/kosova': 'Kosova: histori, kulturë dhe trashëgimi, e treguar në kapituj të organizuar.',
   '/historia-e-uck': 'Arkivi i Historisë së UÇK-së: kapituj, dëshmi dhe kujtim për luftën çlirimtare.',
   '/login': 'Hyni në llogarinë tuaj në Zëri Qytetarëve për të ndjekur raportimet dhe për të marrë njoftime.',

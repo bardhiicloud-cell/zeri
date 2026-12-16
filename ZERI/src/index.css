@@ -411,12 +411,26 @@ html.dark input:-webkit-autofill:focus {
      * without creating a scroll container, so sticky keeps working.
      */
     overflow-x: clip;
-    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     /* Long words in the 20 supported languages (German, Armenian, Swiss German)
        wrap inside their card instead of pushing the page sideways. */
     overflow-wrap: break-word;
+  }
+
+  /* Zero 300ms double-tap delay on every iOS & Android browser. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="radio"] {
+    touch-action: manipulation;
   }
 
   /* Media never exceeds its column on narrow screens. */
@@ -687,13 +701,39 @@ html.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569
   100% { transform: translateX(-100%); }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767px) {
   .max-w-7xl, .max-w-6xl, .max-w-5xl, .max-w-4xl {
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
+    max-width: 100%;
+    box-sizing: border-box;
   }
+
+  /*
+   * 60/120Hz Mobile GPU Smoothness:
+   * Scrolling dozens of `backdrop-filter: blur(...)` layers forces mobile GPUs
+   * to re-sample and blur the background framebuffer every frame, dropping mid-range
+   * Android & older iPhones to 25-35fps. Inside `<main>`, cards use crisp opaque/tinted
+   * surfaces on phones while fixed docks/modals keep their glass blur.
+   */
+  main .luxury-card,
+  main .luxury-pill {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Native 60/120fps vertical snap-scroll deck for Pulsi Qytetar Live */
+.pulse-snap-deck {
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
+}
+.pulse-snap-deck::-webkit-scrollbar {
+  display: none;
+}
+.pulse-snap-card {
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
 }
 
 .animate-marquee { display: inline-block; white-space: nowrap; animation: marquee 25s linear infinite; }
@@ -840,13 +880,10 @@ html:not(.dark) :where(.text-slate-500, .text-gray-500):not(.luxury-hero *, [cla
  * their own sizes, and a control can opt out with `data-tap-compact`.
  */
 @media (pointer: coarse) {
-  button:not([data-tap-compact]):not(.leaflet-container *),
-  [role="button"]:not([data-tap-compact]):not(.leaflet-container *),
+  button:not([data-tap-compact]):not(.leaflet-container *):not([class*="h-6"]):not([class*="h-7"]):not([class*="h-8"]):not([class*="h-9"]):not([class*="py-0.5"]):not([class*="py-1 "]),
+  [role="button"]:not([data-tap-compact]):not(.leaflet-container *):not([class*="py-0.5"]):not([class*="py-1 "]),
   select:not([data-tap-compact]),
   input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([data-tap-compact]) {
     min-height: 44px;
-  }
-  button:not([data-tap-compact]):not(.leaflet-container *):not(:where(.min-w-0 *, [class*="w-full"], [class*="flex-1"])) {
-    min-width: 44px;
   }
 }
