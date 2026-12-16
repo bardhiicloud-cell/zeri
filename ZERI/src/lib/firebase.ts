@@ -1,14 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { initializeAppCheck, ReCaptchaV3Provider, ReCaptchaEnterpriseProvider } from 'firebase/app-check';
 import {
-  connectAuthEmulator,
   getAuth,
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   AuthProvider,
 } from 'firebase/auth';
-import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
+import { getFirestore } from 'firebase/firestore';
 import type { FirebaseStorage } from 'firebase/storage';
 import appletConfig from '../../firebase-applet-config.json';
 
@@ -57,20 +55,19 @@ const app = isFirstInit ? initializeApp(firebaseConfig) : getApp();
  * which do not check tokens.
  */
 const appCheckSiteKey = import.meta.env.VITE_FIREBASE_APPCHECK_SITE_KEY;
-if (isFirstInit && appCheckSiteKey && !usePrototypeEmulators) {
+if (isFirstInit && appCheckSiteKey && !usePrototypeEmulators && typeof window !== 'undefined') {
   if (import.meta.env.DEV) {
-    // localhost cannot pass reCAPTCHA. The debug token is generated once, logged
-    // to the console, and must be registered under Firebase Console → App Check
-    // → the web app → Manage debug tokens. Never shipped in a production build.
     (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN =
       import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN || true;
   }
-  initializeAppCheck(app, {
-    provider: import.meta.env.VITE_FIREBASE_APPCHECK_PROVIDER === 'enterprise'
-      ? new ReCaptchaEnterpriseProvider(appCheckSiteKey)
-      : new ReCaptchaV3Provider(appCheckSiteKey),
-    isTokenAutoRefreshEnabled: true,
-  });
+  void import('firebase/app-check').then(({ initializeAppCheck, ReCaptchaEnterpriseProvider, ReCaptchaV3Provider }) => {
+    initializeAppCheck(app, {
+      provider: import.meta.env.VITE_FIREBASE_APPCHECK_PROVIDER === 'enterprise'
+        ? new ReCaptchaEnterpriseProvider(appCheckSiteKey)
+        : new ReCaptchaV3Provider(appCheckSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }).catch(() => undefined);
 }
 
 const configuredDatabaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID || appletConfig.firestoreDatabaseId;
@@ -106,10 +103,12 @@ export function loadStorage() {
 }
 
 if (usePrototypeEmulators) {
-  // These fixed loopback endpoints are used only in a Vite development build
-  // with the explicit prototype + emulator flags and a demo-* project id.
-  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
-  connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  void Promise.all([import('firebase/auth'), import('firebase/firestore')]).then(
+    ([{ connectAuthEmulator }, { connectFirestoreEmulator }]) => {
+      connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+      connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    },
+  );
 }
 
 export const isPrototypeEmulatorMode = usePrototypeEmulators;

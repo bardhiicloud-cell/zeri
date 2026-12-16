@@ -849,7 +849,7 @@ app.get('/api/public/categories', async (_req, res) => {
 app.post('/api/translate', requireAuth, async (req, res) => {
   try {
     const { text, target, source = 'sq' } = req.body ?? {};
-    const { MAX_TRANSLATE_CHARS, translationCacheKey } = await import('./server/translate');
+    const { MAX_TRANSLATE_CHARS, translationCache, translationCacheKey } = await import('./server/translate');
 
     if (typeof text !== 'string' || !text.trim()) {
       return res.status(400).json({ error: 'Missing text to translate.' });
@@ -864,7 +864,7 @@ app.post('/api/translate', requireAuth, async (req, res) => {
     }
 
     const cacheKey = translationCacheKey(source, target, text);
-    const hit = cache.get<string>(cacheKey);
+    const hit = translationCache.get<string>(cacheKey);
     if (hit) {
       return res.json({ text: hit, cached: true });
     }
@@ -879,7 +879,7 @@ app.post('/api/translate', requireAuth, async (req, res) => {
       return res.status(503).json({ error: 'Translation temporarily unavailable.' });
     }
 
-    cache.set(cacheKey, translated, 7 * 24 * 60 * 60 * 1000);
+    translationCache.set(cacheKey, translated, 7 * 24 * 60 * 60 * 1000);
     res.json({ text: translated });
   } catch (error: any) {
     res.status(500).json({ error: publicError('Nuk mund të përkthehet teksti.', error) });
@@ -1919,6 +1919,7 @@ app.post('/api/v1/polls/:pollId/vote', pollVoteRateLimiter, requireAuth, async (
       Date.now(),
       { ipHash, maxPerIp: 5 }
     );
+    cache.invalidate('col:polls');
     return res.status(201).json(result);
   } catch (error: any) {
     if (error instanceof VoteError) {
@@ -2292,7 +2293,16 @@ app.get('/api/v1/municipality/reports', requireAuth, async (req, res) => {
       // where plus an `in` on status without a composite index, and 500 rows is
       // small enough to filter here without a measurable cost.
       if (editorialFirewall.canSeeReportStatus(actor, data.status)) {
-        reports.push({ id: doc.id, ...data });
+        const sanitized = { ...data };
+        if (sanitized.isAnonymous) {
+          delete sanitized.authorId;
+          delete sanitized.authorEmail;
+          delete sanitized.authorPhone;
+          sanitized.authorName = 'Anonim';
+        }
+        delete sanitized.internalNotes;
+        delete sanitized.moderationNotes;
+        reports.push({ id: doc.id, ...sanitized });
       }
     });
 
@@ -2480,14 +2490,20 @@ app.get('/api/v1/admin/editorial-log', requireAuth, requireSection('security'), 
  */
 app.get('/api/v1/public/editorial-transparency', async (_req, res) => {
   try {
+    const cacheKey = 'editorial:transparency:v1';
+    const cached = cache.get<{ totalDenied: number; byMunicipality: Record<string, number> }>(cacheKey);
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    if (cached) return res.json(cached);
+
     const snapshot = await db().collection('editorialLog').where('denied', '==', true).limit(1000).get();
     const byMunicipality: Record<string, number> = {};
     snapshot.forEach((doc: any) => {
       const m = String(doc.data()?.actorMunicipality || 'unknown');
       byMunicipality[m] = (byMunicipality[m] || 0) + 1;
     });
-    res.setHeader('Cache-Control', 'public, max-age=3600');
-    return res.json({ totalDenied: snapshot.size, byMunicipality });
+    const payload = { totalDenied: snapshot.size, byMunicipality };
+    cache.set(cacheKey, payload, 5 * 60_000);
+    return res.json(payload);
   } catch (error: any) {
     return res.status(500).json({ error: 'Raporti nuk u ngarkua.' });
   }

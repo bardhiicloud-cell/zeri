@@ -231,6 +231,8 @@ interface AppState {
   checkSLAs: () => void;
 }
 
+let isLoadingMoreReports = false;
+
 export const useStore = create<AppState>()(
   persist(
     (set, get) => ({
@@ -387,63 +389,71 @@ export const useStore = create<AppState>()(
       setHasMoreReports: (hasMore) => set({ hasMoreReports: hasMore }),
       loadMoreReports: async () => {
         const state = get();
-        if (!state.hasMoreReports || !state.lastVisibleReport) return;
+        if (!state.hasMoreReports || !state.lastVisibleReport || isLoadingMoreReports) return;
+        isLoadingMoreReports = true;
 
-        // The public feed pages by date through the server, not by Firestore document.
-        const publicCursor = (state.lastVisibleReport as { publicFeedCursor?: string }).publicFeedCursor;
-        if (publicCursor) {
-          try {
+        try {
+          // The public feed pages by date through the server, not by Firestore document.
+          const publicCursor = (state.lastVisibleReport as { publicFeedCursor?: string }).publicFeedCursor;
+          if (publicCursor) {
             const { fetchPublicReports } = await import('./publicReportsApi');
             const page = await fetchPublicReports({ cursor: publicCursor });
             state.appendReports(page.items);
             set({ lastVisibleReport: page.nextCursor ? { publicFeedCursor: page.nextCursor } : null, hasMoreReports: Boolean(page.nextCursor) });
-          } catch (err) {
-            console.error('Error loading more reports', err);
+            return;
           }
-          return;
-        }
-        
-        try {
+
           const { db } = await import('./firebase');
           const { collection, query, orderBy, limit, startAfter, getDocs } = await import('firebase/firestore');
-          
+
           const q = query(
-            collection(db, "reports"), 
-            orderBy("createdAt", "desc"), 
+            collection(db, "reports"),
+            orderBy("createdAt", "desc"),
             startAfter(state.lastVisibleReport),
             limit(100)
           );
-          
+
           const snapshot = await getDocs(q);
           if (snapshot.empty) {
             set({ hasMoreReports: false });
             return;
           }
-          
+
           set({ lastVisibleReport: snapshot.docs[snapshot.docs.length - 1] });
-          
+
+          const toIso = (val: any): string | undefined => {
+            if (!val) return undefined;
+            if (typeof val === 'string') return val;
+            if (typeof val.toDate === 'function') return val.toDate().toISOString();
+            if (typeof val === 'object' && typeof val.seconds === 'number') return new Date(val.seconds * 1000).toISOString();
+            return undefined;
+          };
+
           const nextReports = snapshot.docs.map(doc => {
             const data = doc.data();
-            let createdAt = data.createdAt;
-            if (createdAt && typeof createdAt.toDate === 'function') {
-              createdAt = createdAt.toDate().toISOString();
-            } else if (createdAt && typeof createdAt === 'object' && createdAt.seconds) {
-              createdAt = new Date(createdAt.seconds * 1000).toISOString();
-            }
+            const createdAt = toIso(data.createdAt) || new Date().toISOString();
+            const resolvedAt = toIso(data.resolvedAt);
+            const timeline = Array.isArray(data.timeline)
+              ? data.timeline.map((ev: any) => ({ ...ev, date: toIso(ev?.date) || ev?.date }))
+              : data.timeline;
             return {
               ...data,
               id: doc.id,
-              createdAt: createdAt || new Date().toISOString()
+              createdAt,
+              ...(resolvedAt ? { resolvedAt } : {}),
+              ...(timeline ? { timeline } : {}),
             } as Report;
           });
-          
+
           state.appendReports(nextReports);
-          
+
           if (snapshot.docs.length < 100) {
             set({ hasMoreReports: false });
           }
         } catch (err) {
           console.error("Error loading more reports", err);
+        } finally {
+          isLoadingMoreReports = false;
         }
       },
       setDonationCauses: (donationCauses) => set({ donationCauses }),
@@ -1131,7 +1141,7 @@ export const useStore = create<AppState>()(
         }
 
         if (isSpam) {
-           alert("Mesazhi u bllokua nga AI Guard për shkak të gjuhës së papërshtatshme!");
+           void reportStoreFailure('Mesazhi u bllokua nga AI Guard për shkak të gjuhës së papërshtatshme!', new Error('AI_GUARD_BLOCKED'));
            return;
         }
 

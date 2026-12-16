@@ -138,8 +138,9 @@ export default function AdminSupportChats({ openChatId }: { openChatId?: string 
   }, [chats, queue, search]);
 
   useEffect(() => {
+    if (isLoading) return;
     if (activeChatId && !visibleChats.some((chat) => chat.id === activeChatId)) setActiveChatId(null);
-  }, [activeChatId, visibleChats]);
+  }, [activeChatId, visibleChats, isLoading]);
 
   const activeChat = chats.find((chat) => chat.id === activeChatId) || null;
 

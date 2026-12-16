@@ -2,7 +2,9 @@ import { dt } from '@/src/lib/dt';
 import { useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useStore } from '../../lib/store';
-import { CONSENT_STORAGE_KEY } from '../../lib/consent';
+import { hasDecided, onConsentChange } from '../../lib/consent';
+import { isAgeVerified } from '../../lib/ageGate';
+import { useInstallApp } from '../../lib/useInstallApp';
 import { Plus, Share, SquarePlus, X, Check } from 'lucide-react';
 
 /**
@@ -22,71 +24,7 @@ import { Plus, Share, SquarePlus, X, Check } from 'lucide-react';
  * finished still frame.
  */
 
-const STORAGE_KEY = 'zeri-install-prompt';
-const GLOBAL_INSTALL_STATE_KEY = 'zeri_install_state_v2';
-const VISITS_BEFORE_PROMPT = 2;
 const MIN_DWELL_MS = 25_000;
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
-interface Stored {
-  visits: number;
-  snoozedUntil: number;
-  installed: boolean;
-  offered: boolean;
-}
-
-function readStored(): Stored {
-  try {
-    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    const globalRaw = JSON.parse(localStorage.getItem(GLOBAL_INSTALL_STATE_KEY) || '{}');
-    return {
-      visits: Number(raw.visits) || 0,
-      snoozedUntil: Number(raw.snoozedUntil) || 0,
-      installed: raw.installed === true || globalRaw.installed === true,
-      offered: raw.offered === true || globalRaw.offered === true || Number(globalRaw.dismissals) > 0 || Number(raw.snoozedUntil) > 0,
-    };
-  } catch {
-    return { visits: 0, snoozedUntil: 0, installed: false, offered: false };
-  }
-}
-
-function writeStored(patch: Partial<Stored>) {
-  try {
-    const next = { ...readStored(), ...patch };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    if (patch.offered || patch.installed) {
-      const globalRaw = JSON.parse(localStorage.getItem(GLOBAL_INSTALL_STATE_KEY) || '{}');
-      localStorage.setItem(GLOBAL_INSTALL_STATE_KEY, JSON.stringify({
-        ...globalRaw,
-        offered: true,
-        ...(patch.installed ? { installed: true } : { dismissals: (Number(globalRaw.dismissals) || 0) + 1 }),
-      }));
-    }
-  } catch {
-    /* private mode: the prompt just falls back to once per page load */
-  }
-}
-
-function isStandalone(): boolean {
-  return (
-    window.matchMedia?.('(display-mode: standalone)').matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
-}
-
-function isIos(): boolean {
-  const ua = navigator.userAgent;
-  return /iPad|iPhone|iPod/.test(ua) || (ua.includes('Macintosh') && navigator.maxTouchPoints > 1);
-}
-
-/** In-app browsers (Facebook, Instagram, TikTok…) cannot install anything. */
-function isInAppBrowser(): boolean {
-  return /FBAN|FBAV|Instagram|Line\/|TikTok|Snapchat|; wv\)/i.test(navigator.userAgent);
-}
 
 function PhoneDemo({ still }: { still: boolean }) {
   const tiles = ['#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#a78bfa', '#fb923c', '#38bdf8'];
@@ -134,73 +72,47 @@ function PhoneDemo({ still }: { still: boolean }) {
 export function InstallPrompt() {
   const reduceMotion = useReducedMotion() ?? false;
   const locationAnswered = useStore((state) => state.hasChosenMunicipality);
-  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
-  const [eligible, setEligible] = useState(false);
+  const {
+    standalone,
+    canPrompt,
+    needsManual,
+    inAppBrowser,
+    canInstall,
+    shouldOffer,
+    returning,
+    install: triggerInstall,
+    dismiss,
+    markOffered,
+  } = useInstallApp();
   const [open, setOpen] = useState(false);
   const [showIosSteps, setShowIosSteps] = useState(false);
   const [done, setDone] = useState(false);
+  const [consentReady, setConsentReady] = useState(() => hasDecided());
 
-  const ios = typeof navigator !== 'undefined' && isIos();
-  const inApp = typeof navigator !== 'undefined' && isInAppBrowser();
+  const ios = needsManual;
+  const inApp = inAppBrowser;
 
-  // Count the visit once per page load, and decide whether this device qualifies.
+  useEffect(() => onConsentChange(() => setConsentReady(hasDecided())), []);
+
   useEffect(() => {
-    if (isStandalone()) return;
+    if (standalone || !returning || !shouldOffer || !canInstall || done || !locationAnswered || !consentReady) {
+      return;
+    }
     const isPhone = window.matchMedia('(max-width: 767px)').matches && window.matchMedia('(pointer: coarse)').matches;
-    const stored = readStored();
-    writeStored({ visits: stored.visits + 1 });
-    if (!isPhone || stored.installed || stored.offered) return;
-    setEligible(stored.visits + 1 >= VISITS_BEFORE_PROMPT);
-  }, []);
+    if (!isPhone || !isAgeVerified()) return;
 
-  useEffect(() => {
-    const onPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferred(e as BeforeInstallPromptEvent);
-    };
-    const onInstalled = () => {
-      writeStored({ installed: true, offered: true });
-      setDeferred(null);
-      setDone(true);
+    const timer = window.setTimeout(() => {
+      if (!isAgeVerified() || !hasDecided()) return;
+      markOffered();
       setOpen(true);
-      window.setTimeout(() => setOpen(false), 2600);
-    };
-    window.addEventListener('beforeinstallprompt', onPrompt);
-    window.addEventListener('appinstalled', onInstalled);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onPrompt);
-      window.removeEventListener('appinstalled', onInstalled);
-    };
-  }, []);
-
-  // Open after the visitor has actually spent time here, and only if we can really help install.
-  const canInstall = Boolean(deferred) || ios;
-  useEffect(() => {
-    if (!eligible || !canInstall || done || !locationAnswered) return;
-    // Never stack on top of the age gate, cookie consent or location prompt: wait until both are answered.
-    const start = Date.now();
-    const id = window.setInterval(() => {
-      if (Date.now() - start < MIN_DWELL_MS) return;
-      let gatesDone = false;
-      try {
-        gatesDone =
-          localStorage.getItem('zeri_age_verified_v1') === 'passed' &&
-          localStorage.getItem(CONSENT_STORAGE_KEY) !== null;
-      } catch { /* storage blocked: stay quiet */ }
-      if (gatesDone) {
-        window.clearInterval(id);
-        writeStored({ offered: true });
-        setOpen(true);
-      }
-    }, 2000);
-    return () => window.clearInterval(id);
-  }, [eligible, canInstall, done, locationAnswered]);
+    }, MIN_DWELL_MS);
+    return () => window.clearTimeout(timer);
+  }, [standalone, returning, shouldOffer, canInstall, done, locationAnswered, consentReady, markOffered]);
 
   const snooze = useCallback(() => {
-    writeStored({ offered: true, snoozedUntil: Number.MAX_SAFE_INTEGER });
-    setEligible(false);
+    dismiss();
     setOpen(false);
-  }, []);
+  }, [dismiss]);
 
   useEffect(() => {
     if (!open) return;
@@ -210,12 +122,14 @@ export function InstallPrompt() {
   }, [open, snooze]);
 
   const install = async () => {
-    if (deferred) {
-      await deferred.prompt();
-      const choice = await deferred.userChoice;
-      setDeferred(null);
-      if (choice.outcome === 'dismissed') snooze();
-      else setOpen(false);
+    if (canPrompt) {
+      const outcome = await triggerInstall();
+      if (outcome === 'accepted') {
+        setDone(true);
+        window.setTimeout(() => setOpen(false), 2600);
+      } else if (outcome === 'dismissed') {
+        snooze();
+      }
       return;
     }
     setShowIosSteps(true);
@@ -261,7 +175,7 @@ export function InstallPrompt() {
                   </div>
                 </div>
 
-                {showIosSteps || (ios && !deferred) ? (
+                {showIosSteps || (ios && !canPrompt) ? (
                   <ol className="mt-3 space-y-2 text-[13px] text-slate-700 dark:text-slate-200">
                     {inApp && (
                       <li className="rounded-xl bg-amber-50 p-2 text-amber-900 dark:bg-amber-900/30 dark:text-amber-100">
@@ -290,7 +204,7 @@ export function InstallPrompt() {
                 ) : null}
 
                 <div className="mt-3 flex gap-2">
-                  {!(ios && !deferred) && (
+                  {!(ios && !canPrompt) && (
                     <button
                       type="button"
                       onClick={install}

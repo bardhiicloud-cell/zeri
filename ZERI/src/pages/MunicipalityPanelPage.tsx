@@ -283,7 +283,7 @@ export default function MunicipalityPanelPage() {
       {!effective && <p className="rounded-xl border border-dashed border-slate-200 p-10 text-center text-sm text-slate-500 dark:border-white/10">{dt('Zgjidhni një komunë për të parë punën e saj.')}</p>}
 
       {effective && tab === 'tasks' && (isMunicipal ? <ReportTasksPanel embedded /> : <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500 dark:border-white/10">{dt('Detyrat e komunës i sheh llogaria e komunës. Si inspektues, përdorni "Raportet sipas fazës".')}</p>)}
-      {effective && tab === 'stages' && <ReportQueuesPanel initialQueue="assigned" />}
+      {effective && tab === 'stages' && <ReportQueuesPanel initialQueue="assigned" municipalityScope={effective} />}
 
       {effective && tab === 'queue' && (
         <section className="space-y-4">
@@ -367,6 +367,17 @@ export default function MunicipalityPanelPage() {
             <PlanLock feature="health" what="Rastet shëndetësore" />
           ) : !canWork ? (
             <p className="rounded-xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-white/10">{dt('Rastet shihen nga llogaria e komunës.')}</p>
+          ) : healthError && healthCases === null ? (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 p-6 text-center dark:border-rose-500/30 dark:bg-rose-950/30">
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-200">{healthError}</p>
+              <button
+                type="button"
+                onClick={() => void refreshHealth()}
+                className="mt-3 rounded-xl bg-rose-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-rose-800"
+              >
+                {dt('Provo përsëri')}
+              </button>
+            </div>
           ) : healthCases === null ? (
             <p className="p-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" /></p>
           ) : healthCases.length === 0 ? (

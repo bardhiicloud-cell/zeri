@@ -139,14 +139,14 @@ export default function AdminPolls() {
     
     const submittedData = {
       ...newPoll,
-      expiresAt: expDate, createdAt: new Date().toISOString(),
+      expiresAt: expDate,
       options: newPoll.options.filter(o => o.text.trim() !== '')
     };
 
     if (editingPollId) {
       updatePoll(editingPollId, submittedData);
     } else {
-      createPoll(submittedData);
+      createPoll({ ...submittedData, createdAt: new Date().toISOString() });
       if (sourceProposalId) {
         updateDoc(doc(db, 'pollProposals', sourceProposalId), { status: 'approved' }).catch(() => undefined);
         setSourceProposalId(null);

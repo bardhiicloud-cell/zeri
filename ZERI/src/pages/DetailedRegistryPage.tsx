@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
@@ -61,7 +61,11 @@ const oneOf = <T extends string>(value: string | null, allowed: readonly T[], fa
   (allowed as readonly string[]).includes(value ?? '') ? (value as T) : fallback;
 
 const isoDay = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-const csvCell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+const csvCell = (value: unknown) => {
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 export default function DetailedRegistryPage() {
   const { dt } = useLanguage();
@@ -89,23 +93,25 @@ export default function DetailedRegistryPage() {
   const [datePreset, setDatePreset] = useState<DatePreset>(() => (searchParams.get('from') || searchParams.get('to') ? 'custom' : 'all'));
   const [selectedReportId, setSelectedReportId] = useState<string | null>(searchParams.get('report'));
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
-  const [selectedMunicipality, setSelectedMunicipality] = useState(() => (isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : ''));
-
-  // A link that names a municipality wins, and it sets the platform-wide scope
-  // rather than a private copy, so the sidebar and the map agree with it.
-  // (Komunat links with `?komuna=`, other pages with `?municipality=`.)
-  useEffect(() => {
+  const [selectedMunicipality, setSelectedMunicipality] = useState(() => {
     const named = searchParams.get('municipality') || searchParams.get('komuna');
-    if (named) {
-      setUserMunicipality(named);
-      setSelectedMunicipality(scopeKey(named));
-    }
-    // Only the first render consumes the link.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (named) return scopeKey(named);
+    return isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '';
+  });
+  const didInitScopeRef = useRef(false);
 
+  // A link that names a municipality wins on first mount and sets the platform-wide scope
+  // so the sidebar and the map agree with it. Subsequent sidebar changes always update this page.
   useEffect(() => {
-    if (searchParams.get('municipality') || searchParams.get('komuna')) return;
+    if (!didInitScopeRef.current) {
+      didInitScopeRef.current = true;
+      const named = searchParams.get('municipality') || searchParams.get('komuna');
+      if (named) {
+        setUserMunicipality(named);
+        setSelectedMunicipality(scopeKey(named));
+        return;
+      }
+    }
     setSelectedMunicipality(isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '');
     setCurrentPage(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -304,7 +310,7 @@ export default function DetailedRegistryPage() {
               onChange={event => { setSearchQuery(event.target.value); setCurrentPage(1); }}
               placeholder={dt('Kërko raporte, adresa, komuna ose ID...')}
               aria-label={dt('Kërko raporte, adresa ose ID...')}
-              className="min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm font-semibold outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 dark:border-white/10 dark:bg-slate-950"
+              className="min-h-12 w-full rounded-2xl border border-slate-200 bg-slate-50 pl-11 pr-4 text-sm font-semibold text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 dark:border-white/10 dark:bg-slate-950 dark:text-white dark:focus:bg-slate-900"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">

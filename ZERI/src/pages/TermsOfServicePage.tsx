@@ -173,7 +173,7 @@ export default function TermsOfServicePage() {
           ))}
         </div>
 
-        <main className="luxury-card space-y-8 rounded-[26px] p-6 sm:p-10">
+        <div className="luxury-card space-y-8 rounded-[26px] p-6 sm:p-10">
           <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-relaxed text-blue-900 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-100">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" aria-hidden="true" />
             <p>{dt('Ju lutemi lexoni këto kushte me kujdes para se të raportoni, komentoni ose përdorni shërbimet e platformës.')}</p>
@@ -249,7 +249,7 @@ export default function TermsOfServicePage() {
               {dt('Kontakto')}
             </Link>
           </div>
-        </main>
+        </div>
       </div>
     </div>
   );

@@ -38,6 +38,15 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
       formLoadedAtRef.current = Date.now();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
   
   if (!isOpen) return null;
 
@@ -173,6 +182,9 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
         onClick={onClose}
       >
         <motion.div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-report-modal-title"
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -180,10 +192,10 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
           className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col"
         >
           <div className="flex items-center justify-between p-5 border-b border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800/50">
-            <h3 className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
+            <h3 id="quick-report-modal-title" className="font-bold text-lg text-slate-900 dark:text-white flex items-center gap-2">
               <Plus className="w-5 h-5 text-blue-600" />{dt(`Raportim i Shpejtë`)}
             </h3>
-            <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-500 dark:text-slate-400 hover:bg-slate-200 rounded-xl transition-colors">
+            <button onClick={onClose} aria-label="Mbyll" className="p-2 text-slate-400 hover:text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-xl transition-colors">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -210,7 +222,7 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
                   required 
                   value={title}
                   onChange={e => setTitle(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:bg-slate-900 focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:focus:bg-slate-900 dark:text-white focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition"
                   placeholder={dt(`Çfarë problemi keni hasur?`)}
                 />
               </div>
@@ -222,7 +234,7 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
                   required
                   value={topicCategory}
                   onChange={e => setTopicCategory(e.target.value)}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:bg-slate-900 focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:focus:bg-slate-900 dark:text-white focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition"
                 >
                   <option value="">{dt('Zgjidhni temën kryesore')}</option>
                   {REPORT_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>)}
@@ -253,7 +265,7 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   rows={3}
-                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:bg-slate-900 focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition resize-none"
+                  className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 focus:bg-white dark:focus:bg-slate-900 dark:text-white focus:border-blue-500 rounded-xl px-4 py-2.5 outline-none transition resize-none"
                   placeholder={dt(`Jepni më shumë detaje...`)}
                 ></textarea>
               </div>
@@ -297,7 +309,7 @@ export function QuickReportModal({ isOpen, onClose }: QuickReportModalProps) {
               </button>
               <button 
                 type="submit" 
-                disabled={isSubmitting || !title || !description}
+                disabled={isSubmitting || isScanningMedia || !title || !description}
                 className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold rounded-xl transition shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none text-sm"
               >
                 {isSubmitting ? (

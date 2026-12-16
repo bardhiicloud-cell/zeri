@@ -43,8 +43,9 @@ service firebase.storage {
       allow list: if false;
       allow create: if request.auth != null
                     && ((isVideo() && request.resource.size < 50 * 1024 * 1024)
+                        || (isImage() && request.resource.size < 10 * 1024 * 1024)
                         || (request.resource.size < 15 * 1024 * 1024
-                            && (isImage() || isAudio() || isDocument())));
+                            && (isAudio() || isDocument())));
       allow update, delete: if request.auth != null
                             && (request.auth.token.admin == true
                                 || request.auth.token.superadmin == true
@@ -68,8 +69,9 @@ service firebase.storage {
       allow create, update: if userId != 'anon'
                             && isOwner(userId)
                             && ((isVideo() && request.resource.size < 50 * 1024 * 1024)  // ~30 s of phone video
-                                || (request.resource.size < 15 * 1024 * 1024  // 15 MB max for everything else
-                                    && (isImage() || isAudio() || isDocument())));
+                                || (isImage() && request.resource.size < 10 * 1024 * 1024) // 10 MB max for raster photos
+                                || (request.resource.size < 15 * 1024 * 1024  // 15 MB max for docs & audio
+                                    && (isAudio() || isDocument())));
       allow delete: if userId != 'anon' && isOwner(userId);
     }
 

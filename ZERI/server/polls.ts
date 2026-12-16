@@ -23,6 +23,18 @@ import { createIpRateLimiter } from './security';
 
 export const DEFAULT_MAX_VOTES_PER_IP = 5;
 
+export function parseExpiresAtMs(raw: unknown): number {
+  if (!raw) return Number.NaN;
+  if (typeof raw === 'number') return raw;
+  if (raw instanceof Date) return raw.getTime();
+  const maybeTs = raw as { toMillis?: () => number; seconds?: number; _seconds?: number };
+  if (typeof maybeTs.toMillis === 'function') return maybeTs.toMillis();
+  if (typeof maybeTs.seconds === 'number') return maybeTs.seconds * 1000;
+  if (typeof maybeTs._seconds === 'number') return maybeTs._seconds * 1000;
+  if (typeof raw === 'string') return Date.parse(raw);
+  return Number.NaN;
+}
+
 export const pollVoteRateLimiter: RequestHandler = createIpRateLimiter({
   windowMs: 10 * 60_000,
   max: 20,
@@ -122,7 +134,7 @@ export async function castVote(
 
       const poll = pollSnapshot.data() as Record<string, unknown>;
 
-      const expiresAt = new Date(String(poll.expiresAt ?? '')).getTime();
+      const expiresAt = parseExpiresAtMs(poll.expiresAt);
       if (Number.isFinite(expiresAt) && expiresAt < now) throw new VoteError('Sondazhi ka përfunduar.', 410);
 
       const pollOptions = Array.isArray(poll.options) ? (poll.options as Array<Record<string, unknown>>) : [];

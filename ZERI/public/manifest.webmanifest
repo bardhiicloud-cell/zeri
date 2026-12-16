@@ -9,9 +9,9 @@
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "orientation": "portrait-primary",
-  "background_color": "#050b18",
-  "theme_color": "#0a1a3a",
+  "orientation": "any",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
   "categories": ["government", "news", "social"],
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

@@ -860,7 +860,7 @@ export default function PollsPage() {
                     value={proposal.question}
                     onChange={(e) => setProposal({ ...proposal, question: e.target.value })}
                     placeholder="p.sh. A duhet të zgjerohen shtigjet e biçikletave në qendër?"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
                   />
                   {proposalFields.question && (
                     <p className="mt-1 text-xs font-semibold text-rose-600">{proposalFields.question}</p>
@@ -925,7 +925,7 @@ export default function PollsPage() {
                     value={proposal.description}
                     onChange={(e) => setProposal({ ...proposal, description: e.target.value })}
                     placeholder="Pse është e rëndësishme kjo pyetje për qytetarët?"
-                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
                   />
                 </div>
 
@@ -953,7 +953,7 @@ export default function PollsPage() {
                           value={opt}
                           onChange={(e) => handleProposalOptionChange(idx, e.target.value)}
                           placeholder={`Opsioni ${idx + 1}`}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-rose-500 focus:bg-white dark:border-white/10 dark:bg-slate-800 dark:text-white dark:focus:bg-slate-900"
                         />
                         {proposal.options.length > 2 && (
                           <button

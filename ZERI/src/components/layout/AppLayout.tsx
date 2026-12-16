@@ -3,7 +3,6 @@ import { InstallPrompt } from './InstallPrompt';
 import { Suspense, lazy, useState, useEffect, type ReactNode } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '../../lib/store';
-import { useLanguage } from '../../lib/LanguageContext';
 import { stripLocalePrefix } from '../../lib/adSections';
 import { NetworkStatus } from './NetworkStatus';
 import { NearbyAlerts } from './NearbyAlerts';
@@ -15,8 +14,9 @@ import { MobileNav } from './MobileNav.tsx';
 import { SearchPalette, useGlobalSearch } from './GlobalSearch';
 import { AnnouncementBanner } from '../AnnouncementBanner.tsx';
 import { BroadcastPopup, BroadcastStrip } from '../BroadcastLayer';
-import GuidedTour from '../GuidedTour';
 import { BackToTop } from '../BackToTop';
+
+const GuidedTour = lazy(() => import('../GuidedTour'));
 
 /*
  * Modals opened by a tap are separate chunks: none of them is needed to paint the
@@ -70,7 +70,6 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
   // The house ad slot belongs on browsing pages only, never above the home hero (it has its own slot below the content). Task pages (report, track, map, legal, contact, polls,
   // statistics, which carry their own inline slot) stay free of it so a citizen's first screen is the task.
   const showTopAd = ['/komunat', '/projektet', '/sherbimet'].includes(normalizedPath);
-  const { language } = useLanguage();
   const currentUser = useStore((state) => state.currentUser);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -186,7 +185,6 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
       {!isForumPage && !isNewsPage && <AppSidebar />}
 
       <main
-        key={language}
         className={isForumPage
           ? "col-span-1 flex h-full min-h-0 min-w-0 flex-col items-stretch overflow-hidden"
           : isNewsPage
@@ -233,9 +231,11 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
           >
             <Suspense fallback={<PageLoading />}>
               {children ?? <Outlet />}
-              <GuidedTour />
             </Suspense>
           </div>
+          <Suspense fallback={null}>
+            <GuidedTour />
+          </Suspense>
           <BroadcastPopup />
           <InstallPrompt />
           {!isForumPage && !isNewsPage && <AppFooter />}

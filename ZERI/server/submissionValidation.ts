@@ -337,11 +337,16 @@ export function validateHealthCase(body: unknown): Result<HealthCaseInput> {
     else donationUrl = urlRes.url;
   }
 
-  // Only allow private Storage path (`health/...`) or https URL for medical documents
+  // Only allow private Storage path (`health/<uid>/<scope>/<file>`) or https URL for medical documents
   let imageUrl = '';
   if (imageUrlRaw) {
-    if (imageUrlRaw.startsWith('health/') && !imageUrlRaw.includes('..')) {
-      imageUrl = imageUrlRaw;
+    if (/^health\/[A-Za-z0-9_-]{4,128}\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9._-]{3,160}$/.test(imageUrlRaw) && !imageUrlRaw.includes('..')) {
+      const callerUid = typeof b.callerUid === 'string' && b.callerUid.trim() ? b.callerUid.trim() : null;
+      if (callerUid && !imageUrlRaw.startsWith(`health/${callerUid}/`)) {
+        errors.imageUrl = 'Dokumenti shëndetësor nuk i përket sesionit tuaj.';
+      } else {
+        imageUrl = imageUrlRaw;
+      }
     } else if (/^https:\/\//i.test(imageUrlRaw)) {
       const urlRes = validateSafeExternalUrl(imageUrlRaw);
       if (urlRes.ok === false) errors.imageUrl = urlRes.error;

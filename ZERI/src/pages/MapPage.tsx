@@ -9,7 +9,7 @@ import { sq } from 'date-fns/locale';
 import { MapPin, Search, Filter, Layers, Clock, X, ChevronRight, Moon, Sun, Maximize, Minimize, LocateFixed, Activity, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '../lib/utils';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { KOSOVO_MUNICIPALITIES, KOSOVO_BOUNDS, MUNICIPALITY_COORDINATES } from '../lib/constants';
 import { ALL_KOSOVO_MUNICIPALITY_NEIGHBORHOODS, getMunicipalNeighborhoods } from '../lib/kosovoNeighborhoods';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
@@ -54,6 +54,7 @@ export const NEIGHBORHOOD_COORDINATES: Record<string, [number, number]> = {
 
 export default function MapPage() {
   const location = useLocation();
+  const [, setSearchParams] = useSearchParams();
   const { t, dt } = useLanguage();
   const reports = useStore(state => state.reports);
   const currentUser = useStore(state => state.currentUser);
@@ -190,6 +191,7 @@ export default function MapPage() {
       'Baxhë': true,
     });
     setUserMunicipality(ALL_SCOPE);
+    if (location.search) setSearchParams({}, { replace: true });
     toast.success(t('map_reset') + '!');
   };
 
@@ -259,6 +261,11 @@ export default function MapPage() {
   const handleMunicipalityChange = (municipality: string) => {
     setSelectedMunicipality(municipality);
     setUserMunicipality(municipality || ALL_SCOPE);
+    if (municipality) {
+      setSearchParams({ municipality }, { replace: true });
+    } else if (location.search) {
+      setSearchParams({}, { replace: true });
+    }
     if (window.innerWidth < 1024) {
       setIsHudOpen(false);
     }
@@ -384,7 +391,7 @@ export default function MapPage() {
           className={cn(
             "absolute z-[1001] transition-all duration-500 pointer-events-auto flex items-center justify-center shadow-xl backdrop-blur-md",
             isHudOpen 
-              ? "top-4 -right-14 bg-white/10 text-white p-3 rounded-2xl border border-white/20 hover:bg-white/20"
+              ? "top-4 -right-14 bg-slate-900/90 text-white p-3 rounded-2xl border border-white/25 hover:bg-slate-800"
               : "top-4 left-[340px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-none hover:scale-110"
           )}
         >
@@ -657,6 +664,7 @@ export default function MapPage() {
       )}>
         <button 
           onClick={handleMyLocation}
+          aria-label={t('map_my_location')}
           className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
           title={t('map_my_location')}
         >
@@ -664,6 +672,8 @@ export default function MapPage() {
         </button>
         <button 
           onClick={() => setIsHeatmapView(!isHeatmapView)}
+          aria-label={t('map_heatmap')}
+          aria-pressed={isHeatmapView}
           className={cn(
             "w-14 h-14 md:w-12 md:h-12 border rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center pointer-events-auto active:scale-95 transition-all mt-3",
             isHeatmapView ? "bg-rose-600 border-rose-600 text-white shadow-rose-600/30" : "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200/60 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -674,6 +684,7 @@ export default function MapPage() {
         </button>
         <button 
           onClick={handleResetMap}
+          aria-label={t('map_reset')}
           className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all mt-3"
           title={t('map_reset')}
         >
@@ -747,6 +758,7 @@ export default function MapPage() {
               className="absolute bottom-24 lg:bottom-6 left-1/2 -translate-x-1/2 lg:left-auto lg:-translate-x-0 lg:right-6 z-[1000] w-[calc(100%-2rem)] lg:w-85 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-white/10"
             >
               <button 
+                aria-label={dt('Mbyll')}
                 onClick={() => setActivePreviewReport(null)}
                 className="absolute top-2 right-2 bg-black/40 hover:bg-black/60 text-white p-1.5 rounded-full z-10 transition-colors backdrop-blur-sm"
               >

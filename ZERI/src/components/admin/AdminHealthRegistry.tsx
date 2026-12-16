@@ -17,10 +17,13 @@ import { STAFF_LIMITS } from '../../lib/loadLimits';
 import { cn } from '../../lib/utils';
 import type { HealthCase } from '../../pages/HealthRegistryPage.tsx';
 import AdminMedicineShortages from './AdminMedicineShortages.tsx';
+import { useStore } from '../../lib/store';
 import toast from 'react-hot-toast';
 import { askConfirm } from '../../lib/dialogs';
 
 export default function AdminHealthRegistry() {
+  const currentUser = useStore(state => state.currentUser);
+  const forcedMunicipality = currentUser?.role === 'municipality' && currentUser.municipality ? currentUser.municipality : null;
   // Section switcher: the patient registry vs. the medicine-shortage queue.
   const [registryTab, setRegistryTab] = useState<'cases' | 'shortages'>('cases');
   const [cases, setCases] = useState<HealthCase[]>([]);
@@ -86,6 +89,7 @@ export default function AdminHealthRegistry() {
   // Filtered cases
   const filteredCases = useMemo(() => {
     return cases.filter(c => {
+      if (forcedMunicipality && c.municipality !== forcedMunicipality) return false;
       const matchMuni = selectedMunicipality === 'all' || c.municipality === selectedMunicipality;
       const matchCat = selectedCategory === 'all' || c.category === selectedCategory;
       const matchUrg = selectedUrgency === 'all' || c.urgency === selectedUrgency;
@@ -281,10 +285,10 @@ export default function AdminHealthRegistry() {
           <div class="grid">
             <div class="field"><div class="field-label">Pacienti</div><div class="field-val">${c.isAnonymous ? 'Rast i Mbrojtur / Anonim' : escapeHtml(c.fullName)}</div></div>
             <div class="field"><div class="field-label">Mosha dhe Gjinia</div><div class="field-val">${escapeHtml(c.age)} vjeç • ${escapeHtml(c.gender)}</div></div>
-            <div class="field"><div class="field-label">Komuna & Lagjja</div><div class="field-val">Komuna e ${escapeHtml(c.municipality)} (${escapeHtml(c.neighborhood || 'Qendër')})</div></div>
+            <div class="field"><div class="field-label">Komuna & Lagjja</div><div class="field-val">Komuna e ${escapeHtml(c.municipality)} (${c.isAnonymous ? 'Anonim' : escapeHtml(c.neighborhood || 'Qendër')})</div></div>
             <div class="field"><div class="field-label">Urgjenca</div><div class="field-val urgent-badge">${escapeHtml(c.urgency)}</div></div>
             <div class="field"><div class="field-label">Kategoria Klinike</div><div class="field-val">${escapeHtml(c.category)}</div></div>
-            <div class="field"><div class="field-label">Telefoni i Kontaktit</div><div class="field-val">${escapeHtml(c.contactPhone || 'Pa kontakt të shënuar')}</div></div>
+            <div class="field"><div class="field-label">Telefoni i Kontaktit</div><div class="field-val">${c.isAnonymous ? 'Kontakt i mbrojtur (Anonim)' : escapeHtml(c.contactPhone || 'Pa kontakt të shënuar')}</div></div>
           </div>
 
           <div style="margin-top: 15px;">
@@ -443,27 +447,33 @@ export default function AdminHealthRegistry() {
       'Data e Regjistrimit'
     ];
 
+    const csvSafeCell = (value: unknown) => {
+      const raw = String(value ?? '').replace(/\r?\n/g, ' ').trim();
+      const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+
     const rows = filteredCases.map(c => [
       c.id,
-      `"${c.isAnonymous ? 'Anonim' : c.fullName}"`,
+      c.isAnonymous ? 'Anonim' : c.fullName,
       c.age,
       c.gender,
-      `"${c.municipality}"`,
-      `"${c.neighborhood || 'Qendër'}"`,
-      `"${c.category}"`,
-      `"${c.diagnosis.replace(/"/g, '""')}"`,
+      c.municipality,
+      c.isAnonymous ? 'Anonim' : (c.neighborhood || 'Qendër'),
+      c.category,
+      c.diagnosis,
       c.diagnosedYear,
       c.urgency,
-      `"${(c.needs || []).join('; ')}"`,
-      `"${c.contactPhone || '-'}"`,
-      `"${c.donationUrl || '-'}"`,
-      `"${c.hospitalTarget || (c.hospitalNotified ? 'Po' : 'Jo')}"`,
-      `"${c.hospitalNotifiedAt ? new Date(c.hospitalNotifiedAt).toLocaleDateString('sq-AL') : '-'}"`,
-      `"${c.imageUrl ? 'Ka foto' : 'Pa foto'}"`,
-      `"${new Date(c.createdAt).toLocaleDateString('sq-AL')}"`
-    ]);
+      (c.needs || []).join('; '),
+      c.isAnonymous ? 'Anonim' : (c.contactPhone || '-'),
+      c.isAnonymous ? '-' : (c.donationUrl || '-'),
+      c.hospitalTarget || (c.hospitalNotified ? 'Po' : 'Jo'),
+      c.hospitalNotifiedAt ? new Date(c.hospitalNotifiedAt).toLocaleDateString('sq-AL') : '-',
+      c.imageUrl ? 'Ka foto' : 'Pa foto',
+      new Date(c.createdAt).toLocaleDateString('sq-AL')
+    ].map(csvSafeCell));
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csvContent = '\uFEFF' + [headers.map(csvSafeCell).join(','), ...rows.map(r => r.join(','))].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -472,6 +482,7 @@ export default function AdminHealthRegistry() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success(dt('Skedari CSV u shkarkua me sukses!'));
   };
 
@@ -499,12 +510,12 @@ export default function AdminHealthRegistry() {
         <td>${escapeHtml(c.age)}</td>
         <td>${escapeHtml(c.gender)}</td>
         <td>${escapeHtml(c.municipality)}</td>
-        <td>${escapeHtml(c.neighborhood || dt('Qendër'))}</td>
+        <td>${c.isAnonymous ? '<em>' + escapeHtml(dt('Anonim')) + '</em>' : escapeHtml(c.neighborhood || dt('Qendër'))}</td>
         <td>${escapeHtml(c.category)}</td>
         <td>${escapeHtml(c.diagnosis)}</td>
         <td>${escapeHtml(c.urgency)}</td>
         <td>${escapeHtml((c.needs || []).join(', '))}</td>
-        <td>${escapeHtml(c.contactPhone || '-')}</td>
+        <td>${c.isAnonymous ? '<em>' + escapeHtml(dt('Anonim')) + '</em>' : escapeHtml(c.contactPhone || '-')}</td>
         <td>${escapeHtml(c.hospitalTarget || (c.hospitalNotified ? dt('Po') : dt('Jo')))}</td>
         <td>${escapeHtml(new Date(c.createdAt).toLocaleDateString('sq-AL'))}</td>
       </tr>`).join('');
@@ -513,7 +524,7 @@ export default function AdminHealthRegistry() {
 <html lang="sq">
 <head>
 <meta charset="utf-8">
-<title>${dt('Regjistri Shëndetësor')} — ${selectedMunicipality === 'all' ? dt('Të 38 komunat') : selectedMunicipality}</title>
+<title>${escapeHtml(dt('Regjistri Shëndetësor'))} — ${selectedMunicipality === 'all' ? escapeHtml(dt('Të 38 komunat')) : escapeHtml(selectedMunicipality)}</title>
 <style>
   body { font-family: system-ui, Segoe UI, sans-serif; margin: 32px; color: #0f172a; }
   h1 { font-size: 20px; margin: 0 0 4px; }
@@ -528,7 +539,7 @@ export default function AdminHealthRegistry() {
 </head>
 <body>
   <h1>${dt('Regjistri Shëndetësor')}</h1>
-  <div class="meta">${selectedMunicipality === 'all' ? dt('Të 38 komunat') : dt('Komuna') + ': ' + selectedMunicipality} · ${filteredCases.length} ${dt('raste')} · ${new Date().toLocaleString('sq-AL')}</div>
+  <div class="meta">${selectedMunicipality === 'all' ? escapeHtml(dt('Të 38 komunat')) : escapeHtml(dt('Komuna')) + ': ' + escapeHtml(selectedMunicipality)} · ${filteredCases.length} ${escapeHtml(dt('raste'))} · ${escapeHtml(new Date().toLocaleString('sq-AL'))}</div>
   <table>
     <thead><tr>
       <th>ID</th><th>${dt('Pacienti')}</th><th>${dt('Mosha')}</th><th>${dt('Gjinia')}</th>
@@ -550,6 +561,7 @@ export default function AdminHealthRegistry() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success(dt('Skedari HTML u shkarkua.'));
   };
 

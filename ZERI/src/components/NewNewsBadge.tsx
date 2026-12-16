@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, X, MessageSquare, Megaphone, FileText, AlertTriangle, CheckCircle2, Info, Link2, Settings2, CheckCheck } from 'lucide-react';
 import { collection, limit, onSnapshot, orderBy, query, serverTimestamp, setDoc, where, doc } from 'firebase/firestore';
-import { formatDistanceToNow } from 'date-fns';
-import { sq } from 'date-fns/locale';
 import { db } from '../lib/firebase';
 import { cn } from '../lib/utils';
 import { Link } from 'react-router-dom';
@@ -50,13 +48,20 @@ function writeLocalSeen(key: string, ids: string[]) {
 
 function relativeWhen(iso?: string): string {
   if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  try {
-    return formatDistanceToNow(d, { locale: sq, addSuffix: true });
-  } catch {
-    return '';
-  }
+  const ms = Date.parse(iso);
+  if (!Number.isFinite(ms)) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+  if (diffSec < 45) return 'tani';
+  const mins = Math.floor(diffSec / 60);
+  if (mins < 60) return `para ${mins} min.`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `para ${hours} ${hours === 1 ? 'ore' : 'orësh'}`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `para ${days} ${days === 1 ? 'dite' : 'ditësh'}`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `para ${months} ${months === 1 ? 'muaji' : 'muajsh'}`;
+  const years = Math.floor(days / 365);
+  return `para ${years} ${years === 1 ? 'viti' : 'vitesh'}`;
 }
 
 interface ResponseUpdate {

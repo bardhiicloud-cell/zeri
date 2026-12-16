@@ -51,9 +51,9 @@ export default function AdminUsers() {
       const { auth } = await import('../../lib/firebase');
       const { sendPasswordResetEmail } = await import('firebase/auth');
       await sendPasswordResetEmail(auth, email);
-      alert(`Email me udhëzimet e qasjes u dërgua me sukses tek: ${email}`);
+      toast.success(`Email me udhëzimet e qasjes u dërgua me sukses tek: ${email}`);
     } catch (e) {
-      alert('Gabim gjatë dërgimit të emailit: ' + e.message);
+      toast.error('Gabim gjatë dërgimit të emailit: ' + (e as Error).message);
     }
   };
 
@@ -273,7 +273,7 @@ export default function AdminUsers() {
               placeholder={dt(`Kërko...`)}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-11 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm font-medium placeholder:text-slate-400 focus:bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
+              className="w-full pl-11 pr-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
             />
          </div>
          {selectedIds.size > 0 && (
@@ -511,25 +511,54 @@ export default function AdminUsers() {
         </div>
 
         {/* Pagination Footer */}
-        {totalPages > 1 && (
-          <div className="px-6 py-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800 flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{dt(`Duke shfaqur`)} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredUsers.length)}{dt(`nga`)} {filteredUsers.length}</span>
-            <div className="flex items-center gap-1">
-              <button 
-                onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="p-1.5 rounded-xl hover:bg-slate-200 disabled:opacity-50 text-slate-500 dark:text-slate-400 transition-colors"
-              >
-                <ChevronLeft className="w-5 h-5" />
-              </button>
-              <span className="text-sm font-bold text-slate-900 dark:text-white min-w-[2rem] text-center">{currentPage}</span>
-              <button 
-                onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="p-1.5 rounded-xl hover:bg-slate-200 disabled:opacity-50 text-slate-500 dark:text-slate-400 transition-colors"
-              >
-                <ChevronRight className="w-5 h-5" />
-              </button>
+        {(totalPages > 1 || hasPrevious || hasMore) && (
+          <div className="px-6 py-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              {filteredUsers.length > 0
+                ? `${dt('Duke shfaqur')} ${(currentPage - 1) * itemsPerPage + 1} - ${Math.min(currentPage * itemsPerPage, filteredUsers.length)} ${dt('nga')} ${filteredUsers.length}`
+                : 'Asnjë përdorues në këtë faqe'}
+              {(hasPrevious || hasMore) ? ` · Grupi #${page + 1}` : ''}
+            </span>
+            <div className="flex items-center gap-3">
+              {totalPages > 1 && (
+                <div className="flex items-center gap-1">
+                  <button 
+                    onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+                    disabled={currentPage === 1}
+                    className="p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-500 dark:text-slate-400 transition-colors"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <span className="text-sm font-bold text-slate-900 dark:text-white min-w-[2rem] text-center">{currentPage}</span>
+                  <button 
+                    onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+                    disabled={currentPage === totalPages}
+                    className="p-1.5 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-50 text-slate-500 dark:text-slate-400 transition-colors"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              )}
+              {(hasPrevious || hasMore) && (
+                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-3 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => { setPage(Math.max(0, page - 1)); setCurrentPage(1); }}
+                    disabled={!hasPrevious || isLoading}
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    Më parë
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setPage(page + 1); setCurrentPage(1); }}
+                    disabled={!hasMore || isLoading}
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                  >
+                    Më shumë
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

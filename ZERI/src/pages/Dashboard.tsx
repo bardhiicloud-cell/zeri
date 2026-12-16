@@ -184,8 +184,8 @@ export default function Dashboard() {
   // Combined reports (store first so latest reports update live)
   const combinedRecentReports = storeTableRows.slice(0, 6);
 
-  // Filter municipalities for the quick badge grid
-  const keyMunicipalities = [
+  // Filter municipalities for the quick badge grid (searches all 38 when typing)
+  const DEFAULT_KEY_MUNICIPALITIES = [
     { name: 'Prishtinë', code: 'PR' },
     { name: 'Pejë', code: 'PE' },
     { name: 'Prizren', code: 'PZ' },
@@ -194,7 +194,16 @@ export default function Dashboard() {
     { name: 'Mitrovicë', code: 'MI' },
     { name: 'Gjakovë', code: 'GJA' },
     { name: 'Vushtrri', code: 'VU' }
-  ].filter(m => !muniSearchQuery || m.name.toLowerCase().includes(muniSearchQuery.toLowerCase()));
+  ];
+  const keyMunicipalities = muniSearchQuery.trim()
+    ? KOSOVO_MUNICIPALITIES
+        .filter(name => name.toLocaleLowerCase('sq-AL').includes(muniSearchQuery.trim().toLocaleLowerCase('sq-AL')))
+        .slice(0, 12)
+        .map(name => ({
+          name,
+          code: DEFAULT_KEY_MUNICIPALITIES.find(m => m.name === name)?.code || name.slice(0, 2).toUpperCase(),
+        }))
+    : DEFAULT_KEY_MUNICIPALITIES;
 
   // One lookup through dt() for every supported language, instead of a table
   // that only knew six of them and showed Albanian to the other fourteen.
@@ -805,14 +814,14 @@ export default function Dashboard() {
                   </div>
                 </a>
 
-                {/* 5. Emergjenca Evropiane 112 */}
-                <a href="tel:112" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
-                  <div className="w-6 h-6 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 flex items-center justify-center shrink-0">
-                    <ShieldCheck className="w-3 h-3" />
+                {/* 5. Zjarrfikësit 193 */}
+                <a href="tel:193" className="p-2 bg-slate-50 dark:bg-slate-800/80 hover:bg-orange-50 dark:hover:bg-slate-700/80 rounded-xl border border-slate-100 dark:border-white/5 flex flex-col items-start gap-1 transition-colors group">
+                  <div className="w-6 h-6 rounded-lg bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-3 h-3" />
                   </div>
                   <div className="w-full min-w-0">
-                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">Emergjenca</div>
-                    <div className="font-mono font-black text-slate-700 dark:text-slate-300 text-xs truncate">112</div>
+                    <div className="font-bold truncate text-xs text-slate-800 dark:text-slate-200">Zjarrfikësit</div>
+                    <div className="font-mono font-black text-orange-600 dark:text-orange-400 text-xs truncate">193</div>
                   </div>
                 </a>
 

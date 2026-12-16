@@ -56,7 +56,7 @@ const STEPS = [
   { id: 'review', label: 'Dërgimi' },
 ] as const;
 
-const field = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-rose-500 focus:bg-white focus:ring-2 focus:ring-rose-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:ring-rose-900/30';
+const field = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-rose-500 focus:bg-white focus:ring-2 focus:ring-rose-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:bg-zinc-900 dark:focus:ring-rose-900/30';
 const label = 'mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300';
 
 const parseNeeds = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 10);
@@ -309,7 +309,7 @@ export function HealthCaseWizard({
                 <input id="hc-need" className={field} value={needDraft} maxLength={120} onChange={(e) => setNeedDraft(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addNeed(needDraft); setNeedDraft(''); } }}
                   placeholder={dt('Shkruaj një nevojë dhe shtyp Enter')} />
-                <button type="button" onClick={() => { addNeed(needDraft); setNeedDraft(''); }} className="shrink-0 rounded-xl bg-slate-900 px-3 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900" aria-label={dt('Shto nevojën')}><Plus className="h-4 w-4" /></button>
+                <button type="button" onClick={() => { addNeed(needDraft); setNeedDraft(''); }} className="shrink-0 rounded-xl bg-slate-900 px-3 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200" aria-label={dt('Shto nevojën')}><Plus className="h-4 w-4" /></button>
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {NEED_SUGGESTIONS[form.category].filter((s) => !needs.includes(s)).map((suggestion) => (

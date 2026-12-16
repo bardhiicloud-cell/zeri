@@ -1,6 +1,6 @@
 import { dt } from '@/src/lib/dt';
 import { BrandLogo } from '@/src/components/BrandLogo';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { auth } from '../../lib/firebase';
 import { signOut } from 'firebase/auth';
 import {
@@ -35,6 +35,7 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
 
   const { isDark, toggleTheme } = useThemePreference();
   const [openDropdown, setOpenDropdown] = useState<'none' | 'language' | 'profile'>('none');
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   // Any route change closes whatever was open, otherwise the dropdown survives
   // a navigation and appears to be attached to the wrong page.
@@ -47,8 +48,17 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setOpenDropdown('none');
     };
+    const onPointerDown = (event: MouseEvent) => {
+      if (actionsRef.current && !actionsRef.current.contains(event.target as Node)) {
+        setOpenDropdown('none');
+      }
+    };
     document.addEventListener('keydown', onKeyDown);
-    return () => document.removeEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
   }, [openDropdown]);
 
   const toggleDropdown = (name: typeof openDropdown) =>
@@ -124,7 +134,7 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
       */}
 
       {/* Actions */}
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div ref={actionsRef} className="flex shrink-0 items-center gap-1.5">
         {/* THE single notification bell — municipal responses to my reports */}
         <ResponseNotificationsBell />
         <button
@@ -219,7 +229,7 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
               className="flex h-9 items-center gap-2 rounded-xl border border-slate-200 px-2 transition-colors hover:bg-slate-50 dark:border-white/10 dark:hover:bg-slate-800"
             >
               <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600 text-xs font-black text-white">
-                {currentUser.name.charAt(0)}
+                {(currentUser.name || '?').charAt(0)}
               </span>
               <span className="hidden max-w-[7rem] truncate text-xs font-bold text-slate-700 lg:inline dark:text-slate-200">
                 {currentUser.name}

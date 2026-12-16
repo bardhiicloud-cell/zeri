@@ -260,7 +260,7 @@ export function KosovoDashboardMap({
         lng = fallback[1] + (((idx * 17) % 7) - 3.5) * 0.005;
       }
 
-      let statusType: 'Të raportuar' | 'Në trajtim' | 'Të zgjidhur' | 'Urgjent' = 'Në trajtim';
+      let statusType: 'Të raportuar' | 'Në trajtim' | 'Të zgjidhur' | 'Urgjent';
       if (rep.urgency === 'Kritike') statusType = 'Urgjent';
       else if (rep.status === 'Resolved') statusType = 'Të zgjidhur';
       else if (rep.status === 'Approved' || rep.status === 'In Progress') statusType = 'Në trajtim';

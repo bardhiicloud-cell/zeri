@@ -457,6 +457,17 @@ ${SECTOR_CATEGORIES.join('\n')}`,
   }
 }
 
+/**
+ * Scrubs direct personal identifiers (10-digit Kosovo personal IDs, emails,
+ * phone numbers) from untrusted citizen free-text before sending prompts to Gemini.
+ */
+export function redactPiiForGemini(raw: string): string {
+  return raw
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[EMAIL]')
+    .replace(/(?:\+?383|0)\s*4[3-9][\s.-]*\d{3}[\s.-]*\d{3}/g, '[TEL]')
+    .replace(/\b\d{10}\b/g, '[NR_PERSONAL]');
+}
+
 const MAX_BASE64_CHARS = 6_500_000;
 const MAX_TOTAL_BASE64_CHARS = 10_000_000;
 
@@ -551,8 +562,8 @@ export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps):
       }
 
       const municipality = String(context.municipality ?? '').slice(0, 80);
-      const userTitle = String(context.title ?? '').slice(0, 200);
-      const userDesc = String(context.description ?? '').slice(0, 1000);
+      const userTitle = redactPiiForGemini(String(context.title ?? '').slice(0, 200));
+      const userDesc = redactPiiForGemini(String(context.description ?? '').slice(0, 1000));
       const coordsText = Number.isFinite(Number(context.lat)) && Number.isFinite(Number(context.lng))
         ? `${Number(context.lat).toFixed(5)}, ${Number(context.lng).toFixed(5)}`
         : 'Pa koordinata';

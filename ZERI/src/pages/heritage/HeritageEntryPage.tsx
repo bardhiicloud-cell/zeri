@@ -113,7 +113,7 @@ export default function HeritageEntryPage() {
   );
 
   return (
-    <div data-no-translate className={`hx hx-page ${area === 'uck' ? 'hx-uck' : 'hx-state'} -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8`}>
+    <div data-no-translate className={`hx hx-page ${area === 'uck' ? 'hx-uck' : 'hx-state'} rounded-3xl overflow-x-clip`}>
       <article className="mx-auto max-w-[820px] space-y-8 px-4 pb-20 pt-4 sm:px-6 lg:pt-6">
         <Crumbs items={[
           { to: '/', label: t('home') },

@@ -1,14 +1,16 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'path';
 import {execSync} from 'node:child_process';
-import {defineConfig, loadEnv, type Plugin} from 'vite';
+import {defineConfig, type Plugin} from 'vite';
 
 /**
- * Writes /version.json into the build AND stamps dist/sw.js with the exact build
- * identifier so every deploy automatically purges stale CacheStorage buckets on
- * returning browsers instead of accumulating old bundles under a static key.
+ * Writes /version.json into the build, stamps dist/sw.js with the exact build
+ * identifier so every deploy purges stale CacheStorage buckets, and verifies
+ * that any inline boot script in index.html matches the SHA-256 hash declared
+ * in firebase.json Content-Security-Policy.
  */
 function buildVersion(): Plugin {
   const git = (cmd: string) => {
@@ -22,6 +24,22 @@ function buildVersion(): Plugin {
   return {
     name: 'zeri-build-version',
     apply: 'build',
+    buildStart() {
+      const htmlPath = path.resolve(__dirname, 'index.html');
+      const fbPath = path.resolve(__dirname, 'firebase.json');
+      if (fs.existsSync(htmlPath) && fs.existsSync(fbPath)) {
+        const html = fs.readFileSync(htmlPath, 'utf8');
+        const fb = fs.readFileSync(fbPath, 'utf8');
+        const hashes = [
+          ...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g),
+        ].map((m) => `'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`);
+        for (const h of hashes) {
+          if (!fb.includes(h)) {
+            throw new Error(`CSP SHA-256 mismatch: index.html inline script hash ${h} is missing from firebase.json!`);
+          }
+        }
+      }
+    },
     generateBundle() {
       const commit = git('git rev-parse --short HEAD');
       const builtAt = new Date().toISOString();
@@ -48,8 +66,7 @@ function buildVersion(): Plugin {
 }
 
 
-export default defineConfig(({mode}) => {
-  const env = loadEnv(mode, '.', '');
+export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss(), buildVersion()],
     resolve: {

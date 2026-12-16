@@ -14,6 +14,22 @@ import { parseLocalePath } from './lib/seo.ts';
 installApiFetch();
 initializeTheme();
 
+// Recover gracefully when an open tab tries to lazy-load a hashed chunk that was
+// replaced by a new deployment (at most one automatic reload every 30 seconds).
+window.addEventListener('vite:preloadError', (event) => {
+  try {
+    const key = 'zeri_chunk_reload_at';
+    const last = Number(sessionStorage.getItem(key) || '0');
+    if (Date.now() - last > 30_000) {
+      event.preventDefault();
+      sessionStorage.setItem(key, String(Date.now()));
+      window.location.reload();
+    }
+  } catch {
+    // sessionStorage unavailable; let ErrorBoundary present the reload button
+  }
+});
+
 const legacyHashRoute = window.location.hash.slice(1);
 if (legacyHashRoute.startsWith('/')) {
   window.history.replaceState(window.history.state, '', legacyHashRoute);

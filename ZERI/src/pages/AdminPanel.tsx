@@ -414,7 +414,7 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
             <span className="text-[11px] font-bold uppercase tracking-wider text-rose-500">{roleLabel(currentUser, language)}</span>
           </div>
           <div className="hidden h-9 w-9 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-xs font-bold text-rose-400 shadow-xs sm:flex dark:bg-slate-800">
-            {currentUser.name.charAt(0)}
+            {(currentUser.name || '?').charAt(0)}
           </div>
         </header>
 
@@ -483,7 +483,7 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
               {activeTab === 'videos' && <AdminVideos />}
               {activeTab === 'notifications' && (
                 <AdminNotifications
-                  onOpenPublicNews={canAccessSection(currentUser, 'news') ? () => selectSection('news') : undefined}
+                  onOpenPublicNews={canAccessSection(viewer, 'news') ? () => selectSection('news') : undefined}
                 />
               )}
               {activeTab === 'forum' && <AdminForum />}

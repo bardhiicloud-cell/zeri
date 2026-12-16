@@ -47,6 +47,7 @@ import {
   type DepartmentInput,
 } from '../lib/departmentVision';
 import { ALL_SCOPE, isSpecificScope, scopeKey } from '../lib/municipalityScope';
+import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import {
   Activity, Users, Building2, AlertTriangle, Radio, Search, ShieldCheck,
   Clock, Eye, ChevronRight, MapPin, TrendingUp, UserSearch, LayoutGrid,
@@ -185,19 +186,21 @@ export default function MonitoringPage() {
   const pulse = useMemo(() => {
     const now = Date.now();
     const dayAgo = now - 24 * 36e5;
+    const scopedLogs = scoped ? auditLogs.filter((l) => (l.municipality ?? '') === wanted) : auditLogs;
+    const scopedReports = scoped ? reports.filter((r) => (r.location?.municipality ?? '') === wanted) : reports;
     const inDay = (l: AuditLog) => {
       const t = Date.parse(l.createdAt);
       return Number.isFinite(t) && t >= dayAgo;
     };
     return {
-      actions24h: auditLogs.filter(inDay).length,
-      flagged24h: auditLogs.filter((l) => inDay(l) && l.status !== 'success').length,
+      actions24h: scopedLogs.filter(inDay).length,
+      flagged24h: scopedLogs.filter((l) => inDay(l) && l.status !== 'success').length,
       activeAgents: agentActivity.filter((a) => a.last24h > 0).length,
       dormantAgents: agentActivity.filter((a) => a.total > 0 && a.last24h === 0 && isDormant(a.lastAction?.at)).length,
-      openReports: reports.filter((r) => ['Pending Review', 'Approved', 'Assigned', 'In Progress', 'Overdue'].includes(r.status)).length,
-      overdueReports: reports.filter((r) => r.status === 'Overdue').length,
+      openReports: scopedReports.filter((r) => ['Pending Review', 'Approved', 'Assigned', 'In Progress', 'Overdue'].includes(r.status)).length,
+      overdueReports: scopedReports.filter((r) => r.status === 'Overdue').length,
     };
-  }, [auditLogs, agentActivity, reports]);
+  }, [auditLogs, agentActivity, reports, scoped, wanted]);
 
   /* --- Anomalitë --- */
   /**
@@ -280,6 +283,7 @@ export default function MonitoringPage() {
     // Agents who acted inside the window, from the indexed activity rows.
     const active = agentActivity.filter((a) => a.last7d > 0).length;
 
+    const scopedLogs = scoped ? auditLogs.filter((l) => (l.municipality ?? '') === wanted) : auditLogs;
     const inputs: DepartmentInput[] = [
       {
         id: 'reports',
@@ -289,17 +293,17 @@ export default function MonitoringPage() {
         breach: reportBreach,
         staff: agents.length,
         activeStaff: active,
-        note: `${reports.length} të ngarkuara`,
+        note: `${scoped ? reports.filter((r) => inScopeReport(r.location?.municipality)).length : reports.length} të ngarkuara`,
       },
       {
         id: 'moderation',
         label: 'Moderimi i përmbajtjes',
         backlog: anomalies.filter((a) => a.severity === 'high').length,
-        flow: auditLogs.filter((l) => inPeriod(l.createdAt) && l.status === 'success').length,
-        breach: auditLogs.filter((l) => inPeriod(l.createdAt) && l.status === 'danger').length,
+        flow: scopedLogs.filter((l) => inPeriod(l.createdAt) && l.status === 'success').length,
+        breach: scopedLogs.filter((l) => inPeriod(l.createdAt) && l.status === 'danger').length,
         staff: agents.length,
         activeStaff: active,
-        note: `${auditLogs.length} veprime të regjistruara`,
+        note: `${scopedLogs.length} veprime të regjistruara`,
       },
       {
         id: 'reports-overdue',
@@ -324,11 +328,10 @@ export default function MonitoringPage() {
    * name they have to scroll to is a name they will not check. Counts come from
    * the already-indexed activity rows, so this adds no extra pass.
    */
-  const actorList = useMemo(() => {
-    const needle = actorQuery.trim().toLowerCase();
+  const allActors = useMemo(() => {
     const activityById = new Map(agentActivity.map((a) => [a.agent.id, a]));
 
-    const rows = [
+    return [
       ...agents.map((a) => {
         const act = activityById.get(a.id);
         return {
@@ -359,18 +362,19 @@ export default function MonitoringPage() {
           flagged: load?.flagged ?? 0,
         };
       }),
-    ];
+    ].sort((a, b) => b.last7d - a.last7d || b.total - a.total || a.name.localeCompare(b.name));
+  }, [agents, municipalities, agentActivity, municipalityLoad]);
 
-    return rows
-      .filter((r) => {
-        if (!needle) return true;
-        return r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle);
-      })
-      .sort((a, b) => b.last7d - a.last7d || b.total - a.total || a.name.localeCompare(b.name));
-  }, [agents, municipalities, agentActivity, municipalityLoad, actorQuery]);
+  const actorList = useMemo(() => {
+    const needle = actorQuery.trim().toLowerCase();
+    if (!needle) return allActors;
+    return allActors.filter((r) =>
+      r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle)
+    );
+  }, [allActors, actorQuery]);
 
   /* --- Inspektimi i një aktori --- */
-  const inspectActor = actorList.find((a) => a.id === inspectId) ?? null;
+  const inspectActor = allActors.find((a) => a.id === inspectId) ?? null;
   const inspection = useMemo(
     () => (inspectActor ? collectActorAudit(auditLogs, inspectActor, inspectWindow) : null),
     // accessRefresh is not read inside: it is the dependency that forces a
@@ -415,13 +419,13 @@ export default function MonitoringPage() {
         {/* Scope switcher: the owner can narrow to one municipality. */}
         <select
           value={scoped ? scope : ALL_SCOPE}
-          onChange={(e) => setUserMunicipality(e.target.value === ALL_SCOPE ? null : e.target.value)}
+          onChange={(e) => setUserMunicipality(e.target.value === ALL_SCOPE ? ALL_SCOPE : e.target.value)}
           className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold outline-none dark:border-white/10 dark:bg-slate-950 dark:text-white"
         >
           <option value={ALL_SCOPE}>{dt('Të gjitha komunat')}</option>
-          {municipalityLoad
-            .filter((m) => m.municipality !== ALL_SCOPE)
-            .map((m) => <option key={m.municipality} value={m.municipality}>{m.municipality}</option>)}
+          {KOSOVO_MUNICIPALITIES.map((m) => (
+            <option key={m} value={m}>{m}</option>
+          ))}
         </select>
       </header>
 
@@ -560,6 +564,7 @@ export default function MonitoringPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   {/* Access control — grant, revoke, suspend, password. */}
                   <ActorAccessControl
+                    key={inspectActor.id}
                     account={{
                       id: inspectActor.id,
                       name: inspectActor.name,

@@ -54,12 +54,17 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
     const previousDocumentOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
     document.documentElement.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
 
     return () => {
+      window.removeEventListener('keydown', onKeyDown);
       document.body.style.overflow = previousBodyOverflow;
       document.documentElement.style.overflow = previousDocumentOverflow;
     };
-  }, []);
+  }, [onClose]);
 
   // Calculate Community Impact & Urgency Score
   const getImpactScore = () => {
@@ -124,7 +129,7 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
         await updateReportStatus(report.id, status as any, adminResponse || adminReason);
       }
     } catch (error) {
-      alert((error as Error)?.message || 'Statusi nuk u ndryshua.');
+      toast.error((error as Error)?.message || 'Statusi nuk u ndryshua.');
     }
   };
   const [editForm, setEditForm] = useState({
@@ -145,20 +150,20 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
 
   /** Confirm or send back a municipality's claim that the work is done (server: staff_verify / staff_return). */
   const decideClaim = async (transition: 'staff_verify' | 'staff_return') => {
-    if (transition === 'staff_return' && returnNote.trim().length < 5) { alert(dt('Shkruani çka mungon ose çka nuk u konfirmua (të paktën 5 shenja).')); return; }
+    if (transition === 'staff_return' && returnNote.trim().length < 5) { toast.error(dt('Shkruani çka mungon ose çka nuk u konfirmua (të paktën 5 shenja).')); return; }
     setVerifying(true);
     try {
       await applyTransition({ reportId: report.id, transition, note: transition === 'staff_return' ? returnNote.trim() : dt('Zgjidhja u verifikua nga platforma.') });
-      alert(transition === 'staff_verify' ? dt('Zgjidhja u verifikua; raportimi u mbyll si i zgjidhur.') : dt('Raportimi u kthye te komuna me arsyen tuaj.'));
+      toast.success(transition === 'staff_verify' ? dt('Zgjidhja u verifikua; raportimi u mbyll si i zgjidhur.') : dt('Raportimi u kthye te komuna me arsyen tuaj.'));
       setReturnNote('');
     } catch (error) {
-      alert((error as Error)?.message || dt('Veprimi dështoi.'));
+      toast.error((error as Error)?.message || dt('Veprimi dështoi.'));
     } finally { setVerifying(false); }
   };
 
   const generateAIResponse = async () => {
      if (!adminReason) {
-       alert("Ju lutem shënoni një arsye të shkurtër (psh. nuk është pronë komunale).");
+       toast.error('Ju lutem shënoni një arsye të shkurtër (psh. nuk është pronë komunale).');
        return;
      }
      setAiResponseGenerating(true);

@@ -29,16 +29,16 @@ export default function MyModerationPage() {
 
   if (!user || user.role === 'guest') {
     return (
-      <main className="mx-auto max-w-2xl px-4 py-16 text-center">
+      <div className="mx-auto max-w-2xl px-4 py-16 text-center">
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{dt('Moderimi i llogarisë sime')}</h1>
         <p className="mt-3 text-slate-600 dark:text-slate-300">{dt('Kyçuni për të parë vendimet e moderimit për llogarinë tuaj.')}</p>
         <Link to="/login" className="mt-6 inline-flex min-h-11 items-center rounded-xl bg-slate-900 px-5 text-sm font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100">{dt('Kyçu')}</Link>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-4 py-10">
+    <div className="mx-auto max-w-3xl space-y-5 px-4 py-10">
       <header>
         <h1 className="text-2xl font-black text-slate-900 dark:text-white">{dt('Moderimi i llogarisë sime')}</h1>
         <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{dt('Vendimet e moderatorëve të debatit për përmbajtjen ose llogarinë tuaj, arsyeja e secilit dhe mundësia për apelim.')}</p>
@@ -68,7 +68,7 @@ export default function MyModerationPage() {
             : <ul className="space-y-3">{data.cases.map(item => <CaseCard key={item.id} item={item} onAppealed={() => void load()} />)}</ul>}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

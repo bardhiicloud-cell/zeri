@@ -17,8 +17,7 @@ import { useLanguage } from './lib/LanguageContext';
 import { Toaster } from 'react-hot-toast';
 import DialogHost from './components/DialogHost';
 import { AppLayout } from './components/layout/AppLayout.tsx';
-import { AppFooter } from './components/AppFooter';
-import CookieConsentBanner, { CookiePreferencesButton } from './components/CookieConsentBanner.tsx';
+import CookieConsentBanner from './components/CookieConsentBanner.tsx';
 const FloatingSupportBot = React.lazy(() => import('./components/FloatingSupportBot'));
 import Dashboard from './pages/Dashboard.tsx';
 const DetailedRegistryPage = React.lazy(() => import('./pages/DetailedRegistryPage.tsx'));
@@ -57,8 +56,8 @@ const ModerationCenterPage = React.lazy(() => import('./pages/ModerationCenterPa
 const MunicipalityPanelPage = React.lazy(() => import('./pages/MunicipalityPanelPage.tsx'));
 const MonitoringPage = React.lazy(() => import('./pages/MonitoringPage.tsx'));
 const TransparencyPage = React.lazy(() => import('./pages/TransparencyPage.tsx'));
-import LoginPage from './pages/LoginPage.tsx';
-import RegisterPage from './pages/RegisterPage.tsx';
+const LoginPage = React.lazy(() => import('./pages/LoginPage.tsx'));
+const RegisterPage = React.lazy(() => import('./pages/RegisterPage.tsx'));
 import { useStore, DEMO_REPORTS } from './lib/store';
 import { isLive as isBroadcastLive } from './lib/notificationPlacements';
 import { realContactOrEmpty } from './lib/placeholderContacts';
@@ -66,8 +65,6 @@ import { PUBLIC_LIMITS, STAFF_LIMITS } from './lib/loadLimits';
 import { canAccessAdmin } from './lib/adminPermissions';
 import { LanguageProvider } from './lib/LanguageContext';
 import { LanguageUrlSync } from './lib/LanguageUrlSync';
-import { SeoHead } from './lib/SeoHead';
-import { ErrorBoundary } from './components/ErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
 import { GlobalAlert } from './components/GlobalAlert';
 import { SeriousAnnouncementPopup } from './components/SeriousAnnouncementPopup';
@@ -78,7 +75,7 @@ import { isGuestFirebaseUser, signInAsGuest } from './lib/guestSession';
 import { canReadAllReports, startPublicReports } from './lib/publicReportsApi';
 import { registerGuest, keepRegisteringGuest } from './lib/guestApi';
 import { doc, getDoc, collection, onSnapshot, query, orderBy, setDoc, limit, where } from 'firebase/firestore';
-import { createGuestUser, getOrCreateGuestUser } from './lib/session';
+import { getOrCreateGuestUser } from './lib/session';
 import { GA_CONFIG, hasAnalyticsConsent, onConsentChange } from './lib/consent';
 
 /**
@@ -263,6 +260,10 @@ export default function App() {
           allow_ad_personalization_signals: GA_CONFIG.allow_ad_personalization_signals,
         },
       });
+    } else {
+      ReactGA.gtag('consent', 'update', {
+        analytics_storage: 'granted',
+      });
     }
   }, [analyticsConsented]);
 
@@ -322,6 +323,37 @@ export default function App() {
    * tearing down all public Firestore listeners on login/logout.
    */
   useEffect(() => {
+    const user = useStore.getState().currentUser;
+    if (!canAccessAdmin(user)) return;
+    const qAllDonations = query(
+      collection(db, 'donationCauses'),
+      orderBy('createdAt', 'desc'),
+      limit(PUBLIC_LIMITS.donationCauses),
+    );
+    return onSnapshot(
+      qAllDonations,
+      (snapshot) => {
+        if (snapshot.empty) {
+          setDonationCauses([]);
+          return;
+        }
+        const liveCauses = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          let createdAt = data.createdAt;
+          if (createdAt && typeof createdAt.toDate === 'function') {
+            createdAt = createdAt.toDate().toISOString();
+          } else if (createdAt && typeof createdAt === 'object' && createdAt.seconds) {
+            createdAt = new Date(createdAt.seconds * 1000).toISOString();
+          }
+          return { ...data, id: docSnap.id, createdAt: createdAt || new Date().toISOString() };
+        }) as any;
+        setDonationCauses(liveCauses);
+      },
+      () => undefined,
+    );
+  }, [currentUserId, currentUserRole, setDonationCauses]);
+
+  useEffect(() => {
     if (currentUserRole !== 'superadmin') return;
     const unsubscribePrivateSettings = onSnapshot(doc(db, 'settings', 'ads-private'), (docSnap) => {
       if (!docSnap.exists()) return;
@@ -344,7 +376,9 @@ export default function App() {
 
   useEffect(() => {
     initialize();
-    checkSLAs();
+    if (canAccessAdmin(useStore.getState().currentUser)) {
+      checkSLAs();
+    }
 
     // Every Firestore write (report creation, votes, comments) requires an
     // authenticated uid, so visitors are upgraded to an anonymous session.
@@ -380,6 +414,7 @@ export default function App() {
             if (guest.ok === false) throw new Error(guest.reason);
           }
         } catch (error) {
+          guestSessionPromise = null;
           const code: string = error?.code || '';
           // A signed-in user must never be downgraded to guest: this catch can
           // fire after onAuthStateChanged has already restored a real account
@@ -675,12 +710,15 @@ export default function App() {
     // Bounded: an appeal page renders a handful of active causes, so reading the
     // entire historical collection on every visitor's page load buys nothing and
     // costs a read per document per session.
+    // Public visitors subscribe ONLY to approved causes (matching firestore.rules);
+    // staff accounts subscribe to the full queue inside a role-reactive effect below.
     const qDonations = query(
       collection(db, "donationCauses"),
-      orderBy("createdAt", "desc"),
+      where("status", "==", "approved"),
       limit(PUBLIC_LIMITS.donationCauses)
     );
     const unsubscribeDonations = onSnapshot(qDonations, (snapshot) => {
+      if (canAccessAdmin(useStore.getState().currentUser)) return;
       if (snapshot.empty) {
         setDonationCauses([]);
         return;
@@ -698,7 +736,7 @@ export default function App() {
           id: doc.id,
           createdAt: createdAt || new Date().toISOString()
         };
-      }) as any;
+      }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)) as any;
       setDonationCauses(liveCauses);
     }, (error) => {
       console.error("Gabim me rikthimin e donacioneve", error);
@@ -824,9 +862,11 @@ export default function App() {
       }
     }, (error) => console.error("Gabim me rikthimin e categories", error));
 
-    // Re-check SLAs every 5 minutes
+    // Re-check SLAs every 5 minutes for signed-in staff only
     const interval = setInterval(() => {
-      checkSLAs();
+      if (canAccessAdmin(useStore.getState().currentUser)) {
+        checkSLAs();
+      }
     }, 5 * 60 * 1000);
 
     return () => {
@@ -844,21 +884,20 @@ export default function App() {
       unsubscribePolls();
       unsubscribeCategories();
     };
-  }, [initialize, checkSLAs, setCurrentUser, setReports, setReportsStatus, setDonationCauses, setPolls, setAds, setNotifications]);
+  }, [initialize, checkSLAs, setCurrentUser, setReports, setReportsStatus, setDonationCauses, setPolls, setAds, setNotifications, setAuditLogs]);
 
   return (
     <LanguageProvider>
       <GlobalAlert />
       <SeriousAnnouncementPopup />
-      <ErrorBoundary>
-        <Toaster position="top-right" />
-        <BrowserRouter>
-            <LanguageUrlSync />
-            <AnalyticsTracker enabled={analyticsConsented} />
-            <RouteTitle />
-            <RuntimeTranslation />
-          <ScrollToTop />
-          <Suspense fallback={<div className="h-screen w-full flex items-center justify-center bg-(--color-page)"><div className="animate-spin rounded-full h-10 w-10 border-2 border-slate-300 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400"></div></div>}>
+      <Toaster position="top-right" />
+      <BrowserRouter>
+        <LanguageUrlSync />
+        <AnalyticsTracker enabled={analyticsConsented} />
+        <RouteTitle />
+        <RuntimeTranslation />
+        <ScrollToTop />
+        <Suspense fallback={<div role="status" aria-label="Duke u ngarkuar" className="h-screen w-full flex items-center justify-center bg-(--color-page)"><div className="animate-spin rounded-full h-10 w-10 border-2 border-slate-300 border-t-blue-600 dark:border-slate-700 dark:border-t-blue-400"></div></div>}>
               <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
@@ -996,7 +1035,6 @@ export default function App() {
         </BrowserRouter>
         <CookieConsentBanner />
         <DialogHost />
-      </ErrorBoundary>
     </LanguageProvider>
   );
 }

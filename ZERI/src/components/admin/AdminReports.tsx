@@ -571,7 +571,7 @@ export default function AdminReports({ department, openReportId }: { department?
         csvRows.push(row.join(','));
       });
       
-      const csvContent = csvRows.join('\n');
+      const csvContent = '\uFEFF' + csvRows.join('\r\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -580,6 +580,7 @@ export default function AdminReports({ department, openReportId }: { department?
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       return;
     }
 
@@ -1006,11 +1007,12 @@ export default function AdminReports({ department, openReportId }: { department?
                            </div>
                            
                            {/* Quick Action Status Change in Board */}
+                           {canChange && (
                            <select
                               onClick={(e) => e.stopPropagation()}
                               value={report.status}
                               onChange={(e) => handleStatusChange(report.id, e.target.value)}
-                              className="px-2 py-1 text-[11px] uppercase font-bold tracking-widest rounded outline-none border border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/50 dark:bg-slate-800/50 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer text-slate-500 dark:text-slate-400 appearance-none transition-colors"
+                              className="px-2 py-1 text-[11px] uppercase font-bold tracking-widest rounded outline-none border border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 focus:ring-2 focus:ring-indigo-500/20 cursor-pointer text-slate-600 dark:text-slate-300 appearance-none transition-colors"
                             >
                               <option value="Pending Review">{dt(`Dërgo në Pritje`)}</option>
                               <option value="Approved">{dt(`Aprovo / Hapur`)}</option>
@@ -1019,6 +1021,7 @@ export default function AdminReports({ department, openReportId }: { department?
                               <option value="Resolved">{dt(`Përfundo`)}</option>
                               <option value="Overdue">{dt(`Shëno mbi afat`)}</option>
                             </select>
+                           )}
                          </div>
                        </motion.div>
                      ))}
@@ -1184,8 +1187,8 @@ export default function AdminReports({ department, openReportId }: { department?
                   <div className="flex gap-3 w-full sm:w-auto">
                     <button
                       onClick={() => {
-                        navigator.clipboard.writeText(aiSummary);
-                        alert("Përmbledhja u kopjua në clipboard!");
+                        void navigator.clipboard.writeText(aiSummary);
+                        toast.success('Përmbledhja u kopjua në clipboard!');
                       }}
                       className="flex-1 sm:flex-none px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl tracking-wide uppercase transition-colors"
                     >{dt(`Kopjo Raportin`)}

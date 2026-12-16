@@ -882,27 +882,38 @@ export default function AdminAgents() {
 
               {/* Advanced KPIS Gauge Panel */}
               <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-4 border border-slate-200/60 dark:border-white/10/60 grid grid-cols-2 gap-4">
-                <div>
-                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Saktësia e Vendimeve`)}</span>
-                  <div className="flex items-center gap-2 mt-1">
-                    <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                      <div className="bg-emerald-500 h-full rounded-full" style={{ width: '98%' }} />
-                    </div>
-                    <span className="text-xs font-black text-slate-700 dark:text-slate-300">98%</span>
-                  </div>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Koha e Reagimit (Mes.)`)}</span>
-                  <span className="text-xs font-black text-slate-800 dark:text-slate-200 dark:text-slate-200 mt-1 block">{dt(`11 Minuta`)}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Vlerësimi i Punës`)}</span>
-                  <span className="text-xs font-black text-indigo-600 mt-1 block">{dt(`Klasa A+ (Shkëlqyeshëm)`)}</span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Numri i Telefonit`)}</span>
-                  <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1 block">{selectedAgent.phone || 'I pa specifikuar'}</span>
-                </div>
+                {(() => {
+                  const act = activityByAgent.get(selectedAgent.id);
+                  const rate = act && act.inScope > 0 ? act.approvalRate : null;
+                  const totalActions = act?.total ?? 0;
+                  return (
+                    <>
+                      <div>
+                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Saktësia e Vendimeve`)}</span>
+                        <div className="flex items-center gap-2 mt-1">
+                          <div className="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden">
+                            <div className="bg-emerald-500 h-full rounded-full" style={{ width: `${rate ?? 0}%` }} />
+                          </div>
+                          <span className="text-xs font-black text-slate-700 dark:text-slate-300">{rate !== null ? `${rate}%` : '—'}</span>
+                        </div>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">Veprime (24h / 7D)</span>
+                        <span className="text-xs font-black text-slate-800 dark:text-slate-200 mt-1 block">{act ? `${act.last24h} / ${act.inScope}` : '0 / 0'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Vlerësimi i Punës`)}</span>
+                        <span className="text-xs font-black text-indigo-600 dark:text-indigo-400 mt-1 block">
+                          {totalActions === 0 ? 'Pa aktivitet ende' : `${totalActions} veprime totale`}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block">{dt(`Numri i Telefonit`)}</span>
+                        <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1 block">{selectedAgent.phone || 'I pa specifikuar'}</span>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Authentication status: passwords are never stored or displayed here. */}
@@ -1302,59 +1313,63 @@ export default function AdminAgents() {
         /* 7-DAY PROFESSIONAL MONITORING VIEW */
         <div className="space-y-6">
           {/* Top 4 KPI Metrics */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
-                <Activity className="w-6 h-6 stroke-[2]" />
-              </div>
-              <div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">
-                  {sevenDaysData.reduce((acc, d) => acc + d.actions, 0)}
-                </p>
-                <p className="text-xs text-slate-500 font-medium mt-1">{dt("Veprime Totale (7 Ditë)")}</p>
-                <span className="text-[11px] font-bold text-emerald-600">↑ 18% nga java e kaluar</span>
-              </div>
-            </div>
+          {(() => {
+            const total7dActions = sevenDaysData.reduce((acc, d) => acc + d.actions, 0);
+            const total7dApprovals = sevenDaysData.reduce((acc, d) => acc + d.approvals, 0);
+            const approvalPct = total7dActions > 0 ? Math.round((total7dApprovals / total7dActions) * 100) : null;
+            const activeCount = agents.filter((a) => (activityByAgent.get(a.id)?.last24h ?? 0) > 0).length;
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center shrink-0">
+                    <Activity className="w-6 h-6 stroke-[2]" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">{total7dActions}</p>
+                    <p className="text-xs text-slate-500 font-medium mt-1">{dt("Veprime Totale (7 Ditë)")}</p>
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Nga regjistri i auditimit</span>
+                  </div>
+                </div>
 
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 className="w-6 h-6 stroke-[2]" />
-              </div>
-              <div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">
-                  {sevenDaysData.reduce((acc, d) => acc + d.approvals, 0)}
-                </p>
-                <p className="text-xs text-slate-500 font-medium mt-1">{dt("Aprovime të Suksesshme")}</p>
-                <span className="text-[11px] font-bold text-emerald-600">88.4% shkallë suksesi</span>
-              </div>
-            </div>
+                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 flex items-center justify-center shrink-0">
+                    <CheckCircle2 className="w-6 h-6 stroke-[2]" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">{total7dApprovals}</p>
+                    <p className="text-xs text-slate-500 font-medium mt-1">{dt("Aprovime të Suksesshme")}</p>
+                    <span className="text-[11px] font-bold text-emerald-600">
+                      {approvalPct !== null ? `${approvalPct}% e veprimeve` : 'Pa veprime në 7 ditë'}
+                    </span>
+                  </div>
+                </div>
 
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center shrink-0">
-                <Users className="w-6 h-6 stroke-[2]" />
-              </div>
-              <div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">
-                  {agents.length}
-                </p>
-                <p className="text-xs text-slate-500 font-medium mt-1">{dt("Agentë në Detyrë")}</p>
-                <span className="text-[11px] font-bold text-purple-600">100% të caktuar</span>
-              </div>
-            </div>
+                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-purple-50 dark:bg-purple-950/60 text-purple-600 flex items-center justify-center shrink-0">
+                    <Users className="w-6 h-6 stroke-[2]" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">{agents.length}</p>
+                    <p className="text-xs text-slate-500 font-medium mt-1">{dt("Agentë në Detyrë")}</p>
+                    <span className="text-[11px] font-bold text-purple-600">{activeCount} aktivë në 24h</span>
+                  </div>
+                </div>
 
-            <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0">
-                <Clock className="w-6 h-6 stroke-[2]" />
+                <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 flex items-center justify-center shrink-0">
+                    <Clock className="w-6 h-6 stroke-[2]" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">
+                      {auditLogs.length}
+                    </p>
+                    <p className="text-xs text-slate-500 font-medium mt-1">Regjistrime Auditimi</p>
+                    <span className="text-[11px] font-bold text-amber-600">Të dhëna reale</span>
+                  </div>
+                </div>
               </div>
-              <div>
-                <p className="text-2xl font-black text-slate-900 dark:text-white leading-none">
-                  18 min
-                </p>
-                <p className="text-xs text-slate-500 font-medium mt-1">{dt("Koha Mesatare e Trajtimit")}</p>
-                <span className="text-[11px] font-bold text-emerald-600">Brenda SLA normës</span>
-              </div>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* 7-Day Day-by-Day Performance Matrix */}
           <div className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm space-y-4">
@@ -1581,7 +1596,7 @@ export default function AdminAgents() {
                     placeholder={dt(`p.sh. Agim Selimi`)}
                     value={formData.name}
                     onChange={(e) => setFormData({...formData, name: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:bg-slate-900 transition text-slate-800 dark:text-slate-200 dark:text-slate-200"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:focus:bg-slate-900 transition text-slate-800 dark:text-slate-200"
                   />
                 </div>
 
@@ -1594,7 +1609,7 @@ export default function AdminAgents() {
                     placeholder={dt(`p.sh. approval@ks.com`)}
                     value={formData.email}
                     onChange={(e) => setFormData({...formData, email: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:bg-slate-900 transition text-slate-800 dark:text-slate-200 dark:text-slate-200"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:focus:bg-slate-900 transition text-slate-800 dark:text-slate-200"
                   />
                 </div>
 
@@ -1622,7 +1637,7 @@ export default function AdminAgents() {
                       placeholder={dt(`min. 8 shenja, shkronja + numra`)}
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-4 py-2.5 pr-11 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:bg-slate-900 transition text-slate-800 dark:text-slate-200"
+                      className="w-full px-4 py-2.5 pr-11 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:focus:bg-slate-900 transition text-slate-800 dark:text-slate-200"
                     />
                     {/*
                       Masked by default, with an explicit reveal.
@@ -1659,7 +1674,7 @@ export default function AdminAgents() {
                     placeholder={dt(`p.sh. +383 44 111 222`)}
                     value={formData.phone}
                     onChange={(e) => setFormData({...formData, phone: e.target.value})}
-                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:bg-slate-900 transition text-slate-800 dark:text-slate-200 dark:text-slate-200"
+                    className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 focus:bg-white dark:focus:bg-slate-900 transition text-slate-800 dark:text-slate-200"
                   />
                 </div>
 

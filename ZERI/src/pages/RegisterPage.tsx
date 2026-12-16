@@ -114,7 +114,8 @@ export default function RegisterPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Backend sync failed');
+        const body = await response.json().catch(() => null) as { error?: string } | null;
+        throw new Error(body?.error || 'Sinkronizimi i profilit me serverin dështoi. Ju lutemi provoni përsëri.');
       }
 
       try {

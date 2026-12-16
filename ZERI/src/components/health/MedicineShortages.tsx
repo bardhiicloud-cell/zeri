@@ -14,6 +14,7 @@ import { KOSOVO_MUNICIPALITIES, ALL_MUNICIPALITIES_OPTION } from '../../lib/cons
 import { verifySubmissionWithAI } from '../../lib/aiMediaScanner';
 import { submitMedicineShortageViaApi } from '../../lib/directSubmissions';
 import type { MedicineShortage } from '../../types';
+import { useStore } from '../../lib/store';
 
 /**
  * "Mungesat e Barnave" — the public medicine-shortage board.
@@ -51,7 +52,8 @@ const tooltipStyle = {
 };
 
 export function MedicineShortages() {
-  const uid = auth.currentUser?.uid || null;
+  const storeUid = useStore((state) => state.currentUser?.id || null);
+  const uid = storeUid || auth.currentUser?.uid || null;
   // A guest signs in for real (anonymous or server-minted), so they may report too; staff still verify every report.
   const canReport = Boolean(uid);
 

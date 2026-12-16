@@ -180,6 +180,7 @@ export function registerPublicReportRoutes(app: Express, deps: PublicReportsDeps
   // Everyone gets the same answer for the same page, so one read serves many visitors.
   // The serialized text is what is kept: a page is ~200 KB and stringifying it per request was the cost.
   const cache = new Map<string, { at: number; json: string }>();
+  const inflight = new Map<string, Promise<string>>();
   const sendJson = (res: Response, json: string) => res.type('application/json').send(json);
 
   app.get('/api/v1/public/reports', limiter, async (req: Request, res: Response) => {
@@ -189,26 +190,46 @@ export function registerPublicReportRoutes(app: Express, deps: PublicReportsDeps
     const key = `${query.limit}|${query.cursor?.toISOString() ?? ''}|${query.municipality}`;
     const hit = cache.get(key);
     res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=30');
-    if (hit && now() - hit.at < CACHE_TTL_MS) return sendJson(res, hit.json);
+    if (hit && now() - hit.at < CACHE_TTL_MS) {
+      // Refresh LRU position on hit
+      cache.delete(key);
+      cache.set(key, hit);
+      return sendJson(res, hit.json);
+    }
 
     try {
-      let ref = deps.db().collection('reports').where('status', 'in', [...FEED_STATUSES]);
-      if (query.municipality) ref = ref.where('location.municipality', '==', query.municipality);
-      let ordered = ref.orderBy('createdAt', 'desc');
-      if (query.cursor) ordered = ordered.startAfter(Timestamp.fromDate(query.cursor));
-      const snap = await ordered.limit(query.limit).get();
+      let work = inflight.get(key);
+      if (!work) {
+        work = (async () => {
+          let ref = deps.db().collection('reports').where('status', 'in', [...FEED_STATUSES]);
+          if (query.municipality) ref = ref.where('location.municipality', '==', query.municipality);
+          let ordered = ref.orderBy('createdAt', 'desc');
+          if (query.cursor) ordered = ordered.startAfter(Timestamp.fromDate(query.cursor));
+          const snap = await ordered.limit(query.limit).get();
 
-      const items = snap.docs
-        .map(doc => buildFeedReport(doc.id, doc.data()))
-        .filter((item): item is PublicFeedReport => item !== null);
-      const last = snap.docs[snap.docs.length - 1];
-      const lastCreated = last ? (last.data().createdAt as { toDate?: () => Date } | undefined) : undefined;
-      const nextCursor = snap.docs.length === query.limit && typeof lastCreated?.toDate === 'function'
-        ? lastCreated.toDate().toISOString()
-        : null;
-      const json = JSON.stringify({ items, nextCursor });
-      if (cache.size >= CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value as string);
+          const items = snap.docs
+            .map(doc => buildFeedReport(doc.id, doc.data()))
+            .filter((item): item is PublicFeedReport => item !== null);
+          const last = snap.docs[snap.docs.length - 1];
+          const lastCreated = last ? (last.data().createdAt as { toDate?: () => Date } | undefined) : undefined;
+          const nextCursor = snap.docs.length === query.limit && typeof lastCreated?.toDate === 'function'
+            ? lastCreated.toDate().toISOString()
+            : null;
+          return JSON.stringify({ items, nextCursor });
+        })().finally(() => {
+          inflight.delete(key);
+        });
+        inflight.set(key, work);
+      }
+
+      const json = await work;
+      if (cache.has(key)) cache.delete(key);
       cache.set(key, { at: now(), json });
+      while (cache.size > CACHE_MAX_ENTRIES) {
+        const oldest = cache.keys().next().value;
+        if (oldest === undefined) break;
+        cache.delete(oldest);
+      }
       return sendJson(res, json);
     } catch (error) {
       console.error('[PUBLIC REPORTS] feed failed:', error instanceof Error ? error.message : error);

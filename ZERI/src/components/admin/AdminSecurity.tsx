@@ -34,7 +34,7 @@ export default function AdminSecurity() {
   const [hasNext, setHasNext] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const loadPage = useCallback(async (cursor: DocumentSnapshot | null) => {
+  const loadPage = useCallback(async (cursor: DocumentSnapshot | null, isBack = false) => {
     setLoading(true);
     try {
       const base = query(collection(db, 'auditLogs'), orderBy('createdAt', 'desc'), limit(PAGE_SIZE));
@@ -43,21 +43,21 @@ export default function AdminSecurity() {
       const docs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       setRows(docs);
       setHasNext(snap.size === PAGE_SIZE);
-      if (snap.docs.length > 0) {
+      if (snap.docs.length > 0 && !isBack) {
         setCursorStack(stack => (cursor ? [...stack, snap.docs[snap.docs.length - 1]] : [snap.docs[snap.docs.length - 1]]));
       }
     } catch {
       // Offline / rules refusal: keep the in-memory slice so the panel stays
       // usable, and say so instead of failing silently.
-      if (!cursor) setRows(auditLogs.slice(0, PAGE_SIZE));
+      if (!cursor) setRows(useStore.getState().auditLogs.slice(0, PAGE_SIZE));
       setHasNext(false);
       toast.error(dt('Log-et e auditimit nuk u ngarkuan nga serveri — shfaqen të fundit lokalë.'));
     } finally {
       setLoading(false);
     }
-  }, [auditLogs]);
+  }, []);
 
-  useEffect(() => { loadPage(null); }, [loadPage]);
+  useEffect(() => { void loadPage(null); }, [loadPage]);
 
   const exportJson = async () => {
     setExporting(true);
@@ -162,7 +162,7 @@ export default function AdminSecurity() {
                 </tr>
               )}
               {rows.map((log: any) => (
-                <tr key={log.id} className="hover:bg-slate-50 dark:bg-slate-800/80 transition-colors group">
+                <tr key={log.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/80 transition-colors group">
                   <td className="p-4">
                     <span className={`inline-flex items-center px-2.5 py-1 rounded text-[11px] font-bold tracking-widest uppercase border ${
                       log.status === 'success' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' :
@@ -188,10 +188,23 @@ export default function AdminSecurity() {
           </table>
         </div>
 
-        <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800 flex justify-center">
+        <div className="p-4 border-t border-slate-100 dark:border-white/5 bg-slate-50 dark:bg-slate-800 flex items-center justify-center gap-3">
            <button
              type="button"
-             onClick={() => loadPage(cursorStack[cursorStack.length - 1] ?? null)}
+             onClick={() => {
+               const nextStack = cursorStack.slice(0, -1);
+               setCursorStack(nextStack);
+               const prevCursor = nextStack.length >= 2 ? nextStack[nextStack.length - 2] : null;
+               void loadPage(prevCursor, true);
+             }}
+             disabled={loading || cursorStack.length <= 1}
+             className="text-sm font-bold text-slate-600 dark:text-slate-300 hover:text-indigo-600 transition-colors px-4 py-2 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-2xl disabled:opacity-40 disabled:cursor-not-allowed"
+           >
+             {dt('Faqja e mëparshme')}
+           </button>
+           <button
+             type="button"
+             onClick={() => void loadPage(cursorStack[cursorStack.length - 1] ?? null)}
              disabled={loading || !hasNext}
              className="text-sm font-bold text-indigo-600 hover:text-indigo-500 transition-colors px-4 py-2 hover:bg-indigo-50 dark:bg-slate-900 dark:hover:bg-slate-800 rounded-2xl disabled:opacity-50 disabled:cursor-not-allowed"
            >

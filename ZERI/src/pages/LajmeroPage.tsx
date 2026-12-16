@@ -40,6 +40,7 @@ export default function LajmeroPage() {
   const [form, setForm] = useState({ title: '', body: '', category: '', municipality: '', place: '', anonymous: true, contactName: '', contactEmail: '', contactPhone: '', website: '' });
   const [media, setMedia] = useState<Array<{ name: string; url: string }>>([]);
   const [busy, setBusy] = useState(false);
+  const [scanningMedia, setScanningMedia] = useState(false);
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
   const [reference, setReference] = useState('');
@@ -53,6 +54,7 @@ export default function LajmeroPage() {
   const addFiles = async (list: FileList | null) => {
     if (!list) return;
     setError('');
+    setScanningMedia(true);
     try {
       const next = [...media];
       for (const file of Array.from(list)) {
@@ -79,6 +81,7 @@ export default function LajmeroPage() {
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setScanningMedia(false);
       if (fileRef.current) fileRef.current.value = '';
     }
   };
@@ -212,9 +215,18 @@ export default function LajmeroPage() {
               </div>
             ))}
             {media.length < MAX_MEDIA && (
-              <button type="button" data-tour="tip-media" onClick={() => fileRef.current?.click()} className="flex h-24 w-32 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-xs font-bold text-slate-600 dark:text-slate-400 hover:border-blue-500 dark:border-white/20"><ImagePlus className="h-5 w-5" aria-hidden="true" />{dt('Shto')}</button>
+              <button type="button" data-tour="tip-media" disabled={scanningMedia} onClick={() => fileRef.current?.click()} className="flex h-24 w-32 flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-xs font-bold text-slate-600 dark:text-slate-400 hover:border-blue-500 disabled:opacity-60 dark:border-white/20">
+                {scanningMedia ? <Loader2 className="h-5 w-5 animate-spin text-blue-600" aria-hidden="true" /> : <ImagePlus className="h-5 w-5" aria-hidden="true" />}
+                {scanningMedia ? 'Duke analizuar…' : dt('Shto')}
+              </button>
             )}
           </div>
+          {scanningMedia && (
+            <p role="status" className="mt-1.5 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              Duke analizuar dëshminë me AI…
+            </p>
+          )}
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple className="hidden" onChange={e => void addFiles(e.target.files)} />
           <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{Math.round(total / 1024)} KB · {dt('fotot zvogëlohen automatikisht')}</p>
           {err('media')}
@@ -236,7 +248,7 @@ export default function LajmeroPage() {
         </fieldset>
 
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
-        <button type="submit" data-tour="tip-submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 px-6 text-base font-black text-white hover:bg-blue-800 disabled:opacity-50">
+        <button type="submit" data-tour="tip-submit" disabled={busy || scanningMedia} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-blue-700 px-6 text-base font-black text-white hover:bg-blue-800 disabled:opacity-50">
           {busy && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}{dt('Dërgo lajmin')}
         </button>
       </form>

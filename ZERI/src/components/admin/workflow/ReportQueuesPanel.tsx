@@ -103,6 +103,8 @@ export interface ReportQueuesPanelProps {
   initialQueue?: ReportQueue;
   /** Report to open on mount (deep link). */
   openReportId?: string;
+  /** Optional municipality filter (e.g., when inspecting a specific municipality). */
+  municipalityScope?: string;
 }
 
 /**
@@ -111,7 +113,7 @@ export interface ReportQueuesPanelProps {
  * apart from them, Të refuzuara. Opening a report shows its history, assignments,
  * tasks and only the actions this account may take.
  */
-export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pending', openReportId }: ReportQueuesPanelProps) {
+export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pending', openReportId, municipalityScope }: ReportQueuesPanelProps) {
   const [queue, setQueue] = useState<ReportQueue>(initialQueue);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [overdue, setOverdue] = useState(0);
@@ -173,6 +175,7 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
       setCursor(result?.nextCursor ?? null);
     } catch (e) {
       if (mine !== generation.current) return;
+      let err: unknown = e;
       if (!directRef.current && isApiUnavailableError(e)) {
         goDirect();
         try {
@@ -182,12 +185,12 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
           setCursor(null);
           return;
         } catch (inner) {
-          e = inner;
+          err = inner;
         }
       }
       setRows([]);
       setCursor(null);
-      setError((e as Error).message);
+      setError((err as Error).message);
     } finally {
       if (mine === generation.current) setLoading(false);
     }
@@ -216,7 +219,12 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
 
   /* ---- The desk: filter what is loaded, step through it, move on after each decision ---- */
   const desk = useMediaQuery('(min-width: 1024px)');
-  const [filters, setFilters] = useState({ q: '', sector: '', municipality: '', sort: 'priority' });
+  const [filters, setFilters] = useState({ q: '', sector: '', municipality: municipalityScope || '', sort: 'priority' });
+  useEffect(() => {
+    if (municipalityScope !== undefined) {
+      setFilters((prev) => ({ ...prev, municipality: municipalityScope }));
+    }
+  }, [municipalityScope]);
   const filtersActive = Boolean(filters.q || filters.sector || filters.municipality);
   const sectors = useMemo(() => [...new Set(rows.map(r => r.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [rows]);
   const municipalities = useMemo(() => [...new Set(rows.map(r => r.municipality).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [rows]);

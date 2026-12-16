@@ -195,8 +195,9 @@ export default function FloatingSupportBot() {
   useEffect(() => {
     if (!botInitialQuery || !chatId || !isBotOpen || initialQueryHandled.current === botInitialQuery) return;
     initialQueryHandled.current = botInitialQuery;
-    handleSend(botInitialQuery);
+    void handleSend(botInitialQuery);
     useStore.setState({ botInitialQuery: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [botInitialQuery, chatId, isBotOpen]);
 
   const copyValue = async (value: string, type: 'conversation' | 'tracking') => {
@@ -339,7 +340,7 @@ export default function FloatingSupportBot() {
 
             {error && <div role="alert" className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">{error}</div>}
 
-            <main ref={scrollContainerRef} className="flex-1 space-y-4 overflow-y-auto bg-(--color-surface-subtle) p-4">
+            <div ref={scrollContainerRef} className="flex-1 space-y-4 overflow-y-auto bg-(--color-surface-subtle) p-4">
               {messages.map((message) => (
                 <div key={message.id} className={cn('flex', message.role === 'user' || message.role === 'agent' ? 'justify-end' : 'justify-start')}>
                   <div className={cn('max-w-[86%] rounded-[10px] px-3.5 py-3 text-sm leading-relaxed', message.role === 'user' ? 'bg-(--color-brand-primary) text-white' : message.role === 'agent' ? 'bg-emerald-600 text-white' : 'border border-(--color-border-soft) bg-(--color-surface) text-slate-700 shadow-(--shadow-control) dark:border-white/10 dark:bg-slate-900 dark:text-slate-200')}>
@@ -356,7 +357,7 @@ export default function FloatingSupportBot() {
               ))}
               {isTyping && <div className="flex justify-start"><div className="flex items-center gap-1 rounded-[10px] border border-(--color-border-soft) bg-(--color-surface) px-4 py-3 dark:border-white/10 dark:bg-slate-900"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400 [animation-delay:150ms]" /><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-slate-400 [animation-delay:300ms]" /></div></div>}
               <div />
-            </main>
+            </div>
 
             {status === 'resolved' ? (
               <div className="shrink-0 border-t border-(--color-border-soft) bg-(--color-surface) p-4 text-center text-sm font-semibold text-slate-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-400"><CheckCircle2 className="mx-auto mb-2 h-5 w-5 text-emerald-500" aria-hidden="true" />{dt('Kjo bisedë është shënuar si e zgjidhur.')}</div>

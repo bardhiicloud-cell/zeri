@@ -58,27 +58,33 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
     }
   };
 
+  const csvSafeCell = (value: unknown) => {
+    const raw = String(value ?? '').replace(/\r?\n/g, ' ').trim();
+    const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    return `"${safe.replace(/"/g, '""')}"`;
+  };
+
   const handleDownloadCSV = () => {
     const headers = ['ID', 'Titulli', 'Përshkrimi', 'Statusi', 'Kategoria', 'Komuna', 'Urgjenca', 'Shuma EUR', 'URL Donacionit', 'Data e Krijimit'];
-    const csvRows = [headers.join(',')];
+    const csvRows = [headers.map(csvSafeCell).join(',')];
 
     donationCauses.forEach(c => {
       const row = [
         c.id,
-        `"${c.title.replace(/"/g, '""')}"`,
-        `"${c.description.replace(/"/g, '""')}"`,
+        c.title,
+        c.description,
         c.status,
         c.category,
-        `"${(c.municipality || 'Nacionale').replace(/"/g, '""')}"`,
+        c.municipality || 'Nacionale',
         c.urgency || 'normale',
         c.targetAmountEur ?? 0,
         c.donationUrl,
         c.createdAt
-      ];
+      ].map(csvSafeCell);
       csvRows.push(row.join(','));
     });
 
-    const csvContent = csvRows.join('\n');
+    const csvContent = '\uFEFF' + csvRows.join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -87,6 +93,7 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleAdd = () => {
@@ -175,7 +182,7 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
             placeholder={dt(`Kërko Titull ose ID...`)}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full md:w-64 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-2xl text-sm font-medium focus:bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
+            className="w-full md:w-64 px-4 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-2xl text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition"
           />
           <div className="flex gap-2">
             {!isAdding && (

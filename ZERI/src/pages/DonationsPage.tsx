@@ -981,12 +981,6 @@ export default function DonationsPage() {
               <Reveal key={cause.id} delay={(index % 3) * 50} className="h-full">
                 <article
                   onClick={() => setSelectedCause(cause)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setSelectedCause(cause);
-                  }}
-                  tabIndex={0}
-                  role="button"
-                  aria-label={cause.title}
                   className="au-tile au-tile-link flex h-full cursor-pointer flex-col overflow-hidden"
                 >
                   <div className="au-photo" style={{ aspectRatio: '16/10' }}>
@@ -1030,7 +1024,16 @@ export default function DonationsPage() {
                       )}
                     </div>
                     <h3 className="line-clamp-2 break-words text-[15px] font-semibold leading-snug">
-                      {cause.title}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedCause(cause);
+                        }}
+                        className="text-left hover:underline focus:outline-none focus-visible:underline"
+                      >
+                        {cause.title}
+                      </button>
                     </h3>
                     <p className="au-sub line-clamp-2 break-words text-[13px] leading-relaxed">
                       {cause.description}

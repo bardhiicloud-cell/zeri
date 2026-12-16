@@ -190,7 +190,7 @@ export default function ContactNumbersPage() {
               <button
                 type="button"
                 onClick={() => { setSearchTerm(''); setActiveTab('all'); }}
-                className="mt-4 inline-flex items-center rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+                className="mt-4 inline-flex items-center rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
               >
                 {dt('Pastro filtrat')}
               </button>

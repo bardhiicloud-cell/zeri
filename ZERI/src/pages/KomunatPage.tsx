@@ -498,6 +498,13 @@ export default function KomunatPage() {
                       </div>
                     )}
                     <p className="leading-relaxed text-slate-600 dark:text-slate-300">{muni.description}</p>
+                    <Link
+                      to={`/kontakt-numrat?komuna=${encodeURIComponent(muni.name)}`}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-300"
+                    >
+                      <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      Kontaktet institucionale për {muni.name}
+                    </Link>
                   </div>
                 )}
 

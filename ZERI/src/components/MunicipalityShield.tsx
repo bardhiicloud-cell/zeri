@@ -285,7 +285,7 @@ export function MunicipalityShield({
         </svg>
       );
 
-    default:
+    default: {
       // Generic Authentic Municipal Heraldic Crest for all other 29+ municipalities of Kosovo
       const getRegionColor = (str: string) => {
         const hash = str.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
@@ -333,5 +333,6 @@ export function MunicipalityShield({
           <path d="M 28,94 Q 50,102 72,94" stroke={pal.border} strokeWidth="2.5" strokeDasharray="3 2" fill="none" />
         </svg>
       );
+    }
   }
 }

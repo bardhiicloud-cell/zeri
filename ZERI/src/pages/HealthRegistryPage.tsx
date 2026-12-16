@@ -46,7 +46,7 @@ const GROUP_OPTIONS: { id: GroupBy; label: string }[] = [
 ];
 
 export default function HealthRegistryPage() {
-  const { currentUser } = useStore();
+  const currentUser = useStore((state) => state.currentUser);
   const [cases, setCases] = useState<HealthCase[]>([]);
   const [selectedMunicipality, setSelectedMunicipality] = useState<string>('Të Gjitha');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');

@@ -13,8 +13,26 @@ const isProduction = process.env.NODE_ENV === 'production';
  * that is the part the caller writes, so sending `X-Forwarded-For: <random>` gave
  * every request a fresh rate-limit bucket and the limiter never limited anything.
  */
+/**
+ * Normalizes client IPs so:
+ *  - IPv4-mapped IPv6 (`::ffff:1.2.3.4`) collapses to `1.2.3.4`;
+ *  - global IPv6 addresses collapse to their `/64` prefix (first 4 hextets) so an
+ *    attacker cannot bypass per-IP rate limits by rotating through 2^64 host IDs.
+ */
+export function normalizeIpForRateLimit(rawIp: string): string {
+  const ip = (rawIp || '127.0.0.1').trim().toLowerCase();
+  if (ip.startsWith('::ffff:')) return ip.slice(7);
+  if (!ip.includes(':') || ip === '::1') return ip;
+  const [left, right = ''] = ip.split('::');
+  const leftParts = left ? left.split(':').filter(Boolean) : [];
+  const rightParts = right ? right.split(':').filter(Boolean) : [];
+  const missing = Math.max(0, 8 - (leftParts.length + rightParts.length));
+  const full = [...leftParts, ...Array(missing).fill('0'), ...rightParts].slice(0, 8);
+  return `${full.slice(0, 4).map((h) => h.padStart(4, '0')).join(':')}::/64`;
+}
+
 export function getClientIp(req: Request): string {
-  return req.ip || req.socket.remoteAddress || '127.0.0.1';
+  return normalizeIpForRateLimit(req.ip || req.socket?.remoteAddress || '127.0.0.1');
 }
 
 /** A windowed counter keyed by IP, with an escalating temporary ban on abuse. */
@@ -63,6 +81,10 @@ export function createIpRateLimiter({
 
     let record = buckets.get(ip);
     if (!record || (record.resetAt <= now && record.bannedUntil <= now)) {
+      if (buckets.size >= 10_000 && !buckets.has(ip)) {
+        const oldestIp = buckets.keys().next().value;
+        if (oldestIp !== undefined) buckets.delete(oldestIp);
+      }
       record = { count: 0, resetAt: now + windowMs, bannedUntil: 0 };
       buckets.set(ip, record);
     }

@@ -311,13 +311,24 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
 
       match /comments/{commentId} {
-        // Only show comments on reports visible to the reader
-        allow read: if true;
+        // Only show comments on published/approved reports (or to the report/comment owner or staff).
+        allow read: if isStaff()
+                    || (isAuthenticated() && resource.data.authorId == request.auth.uid)
+                    || (get(/databases/$(database)/documents/reports/$(reportId)).data.status in [
+                         'Approved', 'Assigned', 'In Progress', 'Overdue', 'Resolved', 'Closed'
+                       ])
+                    || (isAuthenticated()
+                        && get(/databases/$(database)/documents/reports/$(reportId)).data.authorId == request.auth.uid);
         allow create: if canAct() &&
                       request.resource.data.authorId == request.auth.uid &&
                       request.resource.data.content is string &&
+                      request.resource.data.content.size() > 0 &&
+                      request.resource.data.content.size() <= 2000 &&
                       request.resource.data.createdAt == request.time;
-        allow update, delete: if isCommentOwnerOrStaff();
+        allow update: if isCommentOwnerOrStaff() &&
+                      request.resource.data.authorId == resource.data.authorId &&
+                      request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isCommentOwnerOrStaff();
       }
     }
 
@@ -553,11 +564,15 @@ service cloud.firestore {
     // Donation Causes — public read, admin write
     // ──────────────────────────────────────────────
     match /donationCauses/{causeId} {
-      allow read: if true;
-      allow update, delete: if isSuperAdmin();
+      // Approved causes are public; pending/rejected causes are visible only to
+      // staff or the submitting citizen (never enumerated by anonymous scrapers).
+      allow read: if resource.data.status == 'approved'
+                  || isStaff()
+                  || (isAuthenticated() && resource.data.authorId == request.auth.uid);
+      allow update, delete: if isSuperAdmin() || isApprover();
       // A citizen's application, from the browser when the /api server is not there
       // (src/lib/directSubmissions.ts). It is born 'pending' and the public pages show
-      // only approved causes; only an administrator can change it after that.
+      // only approved causes; `aiVerification` is strictly server-stamped, never client-forged.
       allow create: if isSuperAdmin() || (
         canAct() &&
         request.resource.data.authorId == request.auth.uid &&
@@ -569,7 +584,7 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly([
           'title', 'description', 'category', 'mediaType', 'mediaUrl', 'donationUrl',
           'reference', 'status', 'authorId', 'createdAt',
-          'municipality', 'urgency', 'targetAmountEur', 'aiVerification'
+          'municipality', 'urgency', 'targetAmountEur'
         ])
       );
     }
@@ -941,8 +956,9 @@ service cloud.firestore {
     // figures that are not public-interest disclosures, so they are read
     // through the server (which is authenticated) or by staff.
     match /budgetAllocations/{allocationId} {
-      allow read: if isAuthenticated();
-      allow create: if canAct();
+      allow read: if isAuthenticated() && !isGuest();
+      allow create: if canAct() && !isGuest() &&
+                    (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid);
       allow update, delete: if isAdmin();
     }
 
@@ -956,15 +972,22 @@ service cloud.firestore {
       allow delete: if isChatParticipant() || isAdmin();
 
       match /messages/{messageId} {
-        allow read, create: if isChatParticipant() || isAdmin();
-        allow update, delete: if isChatParticipant() || isAdmin();
+        allow read, create, update, delete: if isParentChatParticipant(chatId) || isAdmin();
       }
     }
 
     function isChatParticipant() {
       return isAuthenticated() && (
         resource.data.userId == request.auth.uid ||
-        resource.data.participants.hasAny([request.auth.uid])
+        ('participants' in resource.data && resource.data.participants.hasAny([request.auth.uid]))
+      );
+    }
+
+    function isParentChatParticipant(chatId) {
+      let chat = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return isAuthenticated() && (
+        chat.userId == request.auth.uid ||
+        ('participants' in chat && chat.participants.hasAny([request.auth.uid]))
       );
     }
 

@@ -1,8 +1,8 @@
 import { dt } from '@/src/lib/dt';
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Camera, Save, User as UserIcon, Loader2, MapPin, Check, Phone, Mail } from 'lucide-react';
-import { useRef } from 'react';
+import toast from 'react-hot-toast';
 
 import { updateDoc, doc } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
@@ -39,15 +39,31 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
   const [muniQuery, setMuniQuery] = useState('');
   const municipalityResults = useMemo(() => searchMunicipalities(muniQuery), [muniQuery]);
 
+  useEffect(() => {
+    if (isOpen && currentUser) {
+      setName(currentUser.name || '');
+      setPhotoUrl(currentUser.avatar || '');
+    }
+  }, [isOpen, currentUser]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      alert('Ju lutem zgjidhni një fotografi.');
+      toast.error('Ju lutem zgjidhni një fotografi.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      alert('Fotografia është shumë e madhe. Maksimumi është 5MB.');
+      toast.error('Fotografia është shumë e madhe. Maksimumi është 5MB.');
       return;
     }
     setIsUploading(true);
@@ -56,7 +72,7 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
       setPhotoUrl(url);
     } catch (err) {
       console.error("Gabim gjatë ngarkimit të fotografisë:", err);
-      alert("Nuk arritëm të ngarkojmë fotografinë. Ju lutem provoni përsëri.");
+      toast.error('Nuk arritëm të ngarkojmë fotografinë. Ju lutem provoni përsëri.');
     } finally {
       setIsUploading(false);
     }
@@ -73,10 +89,11 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
       }
       setCurrentUser({ ...currentUser, ...updates });
       addAuditLog('Përditësim Profili', 'success', `Përdoruesi ${currentUser.email} përditësoi profilin.`);
+      toast.success('Profili u përditësua me sukses.');
       onClose();
     } catch (e) {
       console.error(e);
-      alert('Gabim gjatë ruajtjes së profilit.');
+      toast.error('Gabim gjatë ruajtjes së profilit.');
     } finally {
       setIsSaving(false);
     }
@@ -84,16 +101,16 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
   const handlePasswordReset = async () => {
     if (!currentUser.email || currentUser.role === 'guest') {
-      alert('Kyçuni me një llogari të regjistruar për të ndryshuar fjalëkalimin.');
+      toast.error('Kyçuni me një llogari të regjistruar për të ndryshuar fjalëkalimin.');
       return;
     }
     setIsSendingReset(true);
     try {
       await sendPasswordResetEmail(auth, currentUser.email);
-      alert(`U dërgua linku për ndryshimin e fjalëkalimit te ${currentUser.email}.`);
+      toast.success(`U dërgua linku për ndryshimin e fjalëkalimit te ${currentUser.email}.`);
     } catch (error) {
       console.error('Gabim gjatë dërgimit të linkut të fjalëkalimit:', error);
-      alert('Linku nuk u dërgua. Kontrolloni emailin ose provoni përsëri.');
+      toast.error('Linku nuk u dërgua. Kontrolloni emailin ose provoni përsëri.');
     } finally {
       setIsSendingReset(false);
     }
@@ -102,16 +119,23 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-slate-900/60 dark:bg-black/60 md:backdrop-blur-md">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-slate-900/60 dark:bg-black/60 md:backdrop-blur-md"
+          onClick={onClose}
+        >
           <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="user-profile-modal-title"
+            onClick={(e) => e.stopPropagation()}
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
             className="w-full max-w-md max-h-[92dvh] overflow-y-auto overscroll-contain rounded-[1.25rem] border border-slate-200/60 bg-white/95 shadow-[0_8px_30px_rgb(0,0,0,0.12)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-900/95 dark:shadow-[0_8px_30px_rgb(0,0,0,0.4)]"
           >
             <div className="flex items-center justify-between p-6 border-b border-slate-200/60 dark:border-white/10">
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">{dt(`Profili Im`)}</h2>
-              <button onClick={onClose} className="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 dark:bg-slate-800 rounded-full transition-colors">
+              <h2 id="user-profile-modal-title" className="text-xl font-bold text-slate-900 dark:text-white">{dt(`Profili Im`)}</h2>
+              <button onClick={onClose} aria-label="Mbyll" className="p-2 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/50 dark:bg-slate-800 rounded-full transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -287,7 +311,7 @@ export function UserProfileModal({ isOpen, onClose }: { isOpen: boolean; onClose
             </div>
 
             <div className="p-6 border-t border-slate-200/60 dark:border-white/10 bg-slate-50 dark:bg-slate-800/50 flex justify-end gap-3">
-              <button onClick={onClose} className="px-5 py-2.5 text-sm font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-200 bg-slate-100 dark:bg-slate-800 rounded-[1rem] transition-colors">{dt(`Anulo`)}
+              <button onClick={onClose} className="px-5 py-2.5 text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 bg-slate-100 dark:bg-slate-800 rounded-[1rem] transition-colors">{dt(`Anulo`)}
               </button>
               <button onClick={handleSave} disabled={isSaving || !name.trim()} className="flex items-center gap-2 px-6 py-2.5 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-[1rem] transition-colors disabled:opacity-50">
                 <Save className="w-4 h-4" />

@@ -228,6 +228,31 @@ export async function eraseUserData(
   await run('pollBallots', () => remove(firestore, firestore.collectionGroup('votes').where('uid', '==', uid)));
   await run('reportUpvotes', () => remove(firestore, firestore.collectionGroup('upvotes').where('uid', '==', uid)));
 
+  // Extended GDPR Art. 17 / Law 06/L-082 coverage across all citizen & submission collections
+  await run('reportPrivate', () => remove(firestore, col('reportPrivate').where('authorId', '==', uid)));
+  await run('reportPhotos', () => remove(firestore, col('reportPhotos').where('authorId', '==', uid)));
+  await run('newsTips', () => remove(firestore, col('newsTips').where('authorId', '==', uid)));
+  await run('pollProposals', () => remove(firestore, col('pollProposals').where('authorId', '==', uid)));
+  await run('platformFeedback', () => remove(firestore, col('platformFeedback').where('authorId', '==', uid)));
+  await run('platformIdeas', () => anonymise(firestore, col('platformIdeas').where('authorId', '==', uid), authorPatch));
+  await run('forumScheduled', () => remove(firestore, col('forumScheduled').where('authorId', '==', uid)));
+  await run('forumReports', () => remove(firestore, col('forumReports').where('reporterId', '==', uid)));
+  await run('contactMessages', () => remove(firestore, col('contactMessages').where('userId', '==', uid)));
+  await run('donationCausesAndPrivate', () =>
+    eachPage(col('donationCauses').where('authorId', '==', uid), async (docs) => {
+      const batch = firestore.batch();
+      for (const doc of docs) {
+        batch.delete(col('donationPrivate').doc(doc.id));
+        if (doc.data()?.status === 'approved') {
+          batch.update(doc.ref, { authorId: DELETED_AUTHOR_ID });
+        } else {
+          batch.delete(doc.ref);
+        }
+      }
+      await batch.commit();
+    })
+  );
+
   // Direct messages: remove what this person wrote, redact their profile in the
   // thread, and delete a conversation outright once nobody else is in it.
   await run('directMessages', () =>

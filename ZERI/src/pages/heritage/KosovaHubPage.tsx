@@ -46,7 +46,7 @@ export default function KosovaHubPage() {
   ];
 
   return (
-    <div data-no-translate className="hx hx-page hx-state -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8">
+    <div data-no-translate className="hx hx-page hx-state rounded-3xl overflow-x-clip">
       <div className="mx-auto max-w-[1280px] space-y-14 px-4 pb-20 pt-4 sm:px-6 lg:px-8 lg:pt-6">
         <Crumbs items={[{ to: '/', label: t('home') }, { label: t('kosovo') }]} />
 

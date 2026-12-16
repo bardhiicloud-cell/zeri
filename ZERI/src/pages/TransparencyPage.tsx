@@ -150,7 +150,7 @@ export default function TransparencyPage() {
   const filtered = Boolean(filters.from || filters.to || filters.municipality || filters.category);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 print:max-w-none print:px-0" id="transparency">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 print:max-w-none print:px-0" id="transparency">
       <AuraHero visual={<AuraOrbit core={ShieldCheck} />} tone="slate" eyebrow={dt('Transparenca')} icon={ShieldCheck} title={dt('Qendra e Transparencës')}
         subtitle={dt('Çfarë ka bërë platforma me raportimet e qytetarëve, në numra që mund t\'i kontrolloni. Çdo shifër numërohet nga baza e të dhënave për të gjitha raportimet, dhe tregon me çfarë pjesëtohet.')} />
 
@@ -191,7 +191,7 @@ export default function TransparencyPage() {
           {filtered && <button type="button" onClick={() => setFilters(EMPTY)} className="rounded-xl px-3 py-2 text-xs font-bold text-slate-600 underline-offset-2 hover:underline dark:text-slate-300">{dt('Pastro filtrat')}</button>}
           <div className="ml-auto flex gap-2">
             <button type="button" onClick={download} disabled={!data} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-slate-800"><Download className="h-4 w-4" aria-hidden="true" />{dt('Shkarko CSV')}</button>
-            <button type="button" onClick={() => window.print()} disabled={!data} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-white dark:text-slate-900"><Printer className="h-4 w-4" aria-hidden="true" />{dt('Shkarko PDF')}</button>
+            <button type="button" onClick={() => window.print()} disabled={!data} className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"><Printer className="h-4 w-4" aria-hidden="true" />{dt('Shkarko PDF')}</button>
           </div>
         </div>
       </section>
@@ -348,6 +348,6 @@ export default function TransparencyPage() {
         municipality={filters.municipality || undefined}
         className="mt-8 print:hidden"
       />
-    </main>
+    </div>
   );
 }

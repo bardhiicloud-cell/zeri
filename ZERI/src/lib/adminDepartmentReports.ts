@@ -655,7 +655,7 @@ export function buildMonthlyDossierHtml(reports: Report[], meta: MonthlyDossierM
 <body>
   <div class="sheet">
     <div class="toolbar">
-      <button class="btn-print" onclick="window.print()">Printo / Ruaj si PDF</button>
+      <button id="btn-print" type="button" class="btn-print">Printo / Ruaj si PDF</button>
     </div>
 
     <header class="doc-header">
@@ -710,11 +710,26 @@ export function buildMonthlyDossierHtml(reports: Report[], meta: MonthlyDossierM
 
 export function openMonthlyPdfPrintWindow(reports: Report[], meta: MonthlyDossierMeta): boolean {
   const html = buildMonthlyDossierHtml(reports, meta);
-  const win = window.open('', '_blank', 'noopener,noreferrer,width=1100,height=840');
+  // Do NOT pass noopener/noreferrer in windowFeatures: per HTML spec that forces
+  // window.open() to return null even when the tab opens, aborting document.write().
+  const win = window.open('', '_blank', 'width=1100,height=840');
   if (!win) return false;
   win.document.open();
   win.document.write(html);
   win.document.close();
+  try {
+    win.opener = null;
+  } catch {
+    // Ignore read-only opener in strict sandboxes
+  }
+  // Bind print button programmatically to satisfy CSP `script-src-attr 'none'`.
+  win.document.getElementById('btn-print')?.addEventListener('click', () => {
+    try {
+      win.print();
+    } catch {
+      // Ignore print dialog cancellation
+    }
+  });
   win.focus();
   window.setTimeout(() => {
     try {

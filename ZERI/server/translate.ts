@@ -12,6 +12,14 @@
  */
 
 import { createHash } from 'node:crypto';
+import { FirestoreCache } from './cache';
+
+/**
+ * Isolated bounded LRU cache (max 250 entries, 7-day TTL) exclusively for
+ * `/api/translate` so high-volume translation queries can never evict core
+ * platform data (stats, settings, polls) from the primary FirestoreCache.
+ */
+export const translationCache = new FirestoreCache(250, 7 * 24 * 60 * 60 * 1000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**

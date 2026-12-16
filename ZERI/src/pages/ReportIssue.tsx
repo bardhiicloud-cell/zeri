@@ -9,7 +9,7 @@ import 'leaflet/dist/leaflet.css';
 import { useStore } from '../lib/store';
 import { useLanguage } from '../lib/LanguageContext';
 import { Camera, MapPin, AlertCircle, CheckCircle2, ChevronRight, Loader2, Sparkles, ArrowLeft, ShieldAlert, FileText, Music, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { UrgentLevel } from '../types';
 import { cn } from '../lib/utils';
 import { getAccountabilityDueDate, getAccountabilityProfile } from '../lib/accountability';
@@ -277,6 +277,7 @@ export default function ReportIssue() {
   const addPoints = useStore(state => state.addPoints);
   const categories = useStore(state => state.categories);
   const navigate = useNavigate();
+  const routeLocation = useLocation();
 
   const [step, setStep] = useState(1);
   const [submittedReportId, setSubmittedReportId] = useState('');
@@ -366,15 +367,25 @@ export default function ReportIssue() {
    * what the rest of the platform is filtered to. Re-syncing on every scope
    * change overwrote a choice they had already made on the form.
    */
-  const [municipality, setMunicipality] = useState(
-    isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : ''
-  );
+  const [municipality, setMunicipality] = useState(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    const fromUrl = params.get('municipality') || params.get('komuna') || '';
+    if (fromUrl && isSpecificScope(fromUrl)) return scopeKey(fromUrl);
+    return isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '';
+  });
   const preventSearch = React.useRef(false);
   const [address, setAddress] = useState('');
   const [addressSuggestions, setAddressSuggestions] = useState<any[]>([]);
   const [isSearchingAddress, setIsSearchingAddress] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [coordinates, setCoordinates] = useState<[number, number]>([42.6629, 21.1655]);
+  const [coordinates, setCoordinates] = useState<[number, number]>(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    const fromUrl = params.get('municipality') || params.get('komuna') || '';
+    const initialMuni = fromUrl && isSpecificScope(fromUrl)
+      ? scopeKey(fromUrl)
+      : (isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '');
+    return (initialMuni && MUNICIPALITY_COORDINATES[initialMuni]) || [42.6629, 21.1655];
+  });
 
   /** Bodies that answer the chosen topic, named after the chosen municipality. */
   const sectorSuggestions = React.useMemo(
@@ -1402,7 +1413,7 @@ export default function ReportIssue() {
               </button>
               <h1 className="text-[26px] sm:text-[34px] font-bold text-[var(--color-text)] dark:text-white tracking-tight mb-2  uppercase leading-none">{dt(`Specifikat e`)}<br className="hidden md:block" />{dt(`Rastit`)}<span className="text-indigo-600">.</span></h1>
             </div>
-            <button type="button" data-tour="report-ai" onClick={analyzeWithAI} className="flex items-center justify-center gap-2 text-xs md:text-xs uppercase font-bold tracking-widest bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 hover:bg-neutral-200 text-[var(--color-text)] dark:text-white px-4 md:px-5 py-2.5 md:py-3 border border-slate-200/60 dark:border-white/10 rounded-xl transition-colors whitespace-nowrap group w-full md:w-auto">
+            <button type="button" data-tour="report-ai" onClick={analyzeWithAI} className="flex items-center justify-center gap-2 text-xs md:text-xs uppercase font-bold tracking-widest bg-[var(--color-surface)] dark:bg-slate-900 hover:bg-neutral-200 dark:hover:bg-slate-800 text-[var(--color-text)] dark:text-white px-4 md:px-5 py-2.5 md:py-3 border border-slate-200/60 dark:border-white/10 rounded-xl transition-colors whitespace-nowrap group w-full md:w-auto">
                <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 group-hover:text-indigo-600" /> {isAnalyzing ? 'Po përpunohet...' : 'Krijim me AI'}
             </button>
           </div>
@@ -1865,7 +1876,7 @@ export default function ReportIssue() {
           <div className="flex flex-col sm:flex-row gap-4">
             <button onClick={() => navigate(`/trackid?id=${encodeURIComponent(submittedReportId)}`)} className="flex-1 px-6 md:px-8 py-4 md:py-5 bg-slate-900 hover:bg-[#003865] text-white font-bold tracking-wide text-xs md:text-xs transition-colors border border-slate-200/60 dark:border-white/10 rounded-xl">{dt(`Ndiq raportimin`)}
             </button>
-            <button onClick={() => { setStep(1); setTitle(''); setDescription(''); setMediaItems([]); }} className="flex-1 px-6 md:px-8 py-4 md:py-5 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[var(--color-text)] dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl font-bold tracking-wide text-xs md:text-xs transition-colors">{dt(`Rast i Ri`)}
+            <button onClick={() => { mediaItems.forEach((item) => { if (item.url?.startsWith('blob:')) URL.revokeObjectURL(item.url); }); pendingReportIdRef.current = null; setStep(1); setTitle(''); setDescription(''); setMediaItems([]); }} className="flex-1 px-6 md:px-8 py-4 md:py-5 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-[var(--color-text)] dark:text-white border border-slate-200/60 dark:border-white/10 rounded-xl font-bold tracking-wide text-xs md:text-xs transition-colors">{dt(`Rast i Ri`)}
             </button>
           </div>
         </div>

@@ -16,6 +16,7 @@
  * komunës së caktuar. Asnjë email qytetari, asnjë veprim i kolegëve.
  */
 import { useMemo, useState } from 'react';
+import toast from 'react-hot-toast';
 import { dt } from '../lib/dt';
 import { useStore } from '../lib/store';
 import type { Report } from '../types';
@@ -295,7 +296,7 @@ export default function AgentPanelPage() {
       setTab('mine');
     } catch (error) {
       // The server owns the gate; its refusal explains itself in Albanian.
-      alert((error as Error)?.message || dt('Puna nuk mund të merrej përsipër.'));
+      toast.error((error as Error)?.message || dt('Puna nuk mund të merrej përsipër.'));
     } finally {
       setBusyId(null);
     }
@@ -309,7 +310,7 @@ export default function AgentPanelPage() {
       await updateReportStatus(report.id, 'Resolved', dt('E përfunduar nga agjenti.'));
       addAuditLog('Punë e përfunduar', 'success', `${report.trackingId ?? report.id} — ${report.title}`);
     } catch (error) {
-      alert((error as Error)?.message || dt('Statusi nuk u ndryshua.'));
+      toast.error((error as Error)?.message || dt('Statusi nuk u ndryshua.'));
     } finally {
       setBusyId(null);
     }
@@ -326,7 +327,7 @@ export default function AgentPanelPage() {
     if (!currentUser || !reviewReport) return;
     if (transition === 'reject' && !note.trim()) {
       addAuditLog('Refuzim i bllokuar', 'warning', 'Refuzimi kërkon arsye të shkruar.');
-      alert(dt('Refuzimi kërkon arsye të shkruar.'));
+      toast.error(dt('Refuzimi kërkon arsye të shkruar.'));
       return;
     }
 
@@ -359,7 +360,7 @@ export default function AgentPanelPage() {
       // The pipeline is enforced server-side now, so a transition this account
       // does not own comes back as a refusal rather than a silent success.
       addAuditLog('Veprim i refuzuar nga rrjedha', 'danger', `${reviewReport.trackingId ?? reviewReport.id} — ${(error as Error)?.message ?? transition}`);
-      alert((error as Error)?.message || dt('Veprimi nuk u lejua nga rrjedha e aprovimit.'));
+      toast.error((error as Error)?.message || dt('Veprimi nuk u lejua nga rrjedha e aprovimit.'));
     } finally {
       setBusyId(null);
     }

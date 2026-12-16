@@ -102,7 +102,7 @@ export default function UckArchivePage() {
   })() : null;
 
   return (
-    <div data-no-translate className="hx hx-page hx-uck -mx-3 -my-3 sm:-mx-5 sm:-my-4 lg:-mx-8">
+    <div data-no-translate className="hx hx-page hx-uck rounded-3xl overflow-x-clip">
       <div className="mx-auto max-w-[1280px] space-y-6 px-4 pb-28 pt-4 sm:space-y-8 sm:px-6 lg:px-8 lg:pt-6">
         <Crumbs items={[
           { to: '/', label: t('home') }, { to: '/kosova', label: t('kosovo') },

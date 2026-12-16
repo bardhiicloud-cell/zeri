@@ -211,12 +211,12 @@ export default function LajmePage() {
 
   const openArticle = (item: NewsArticle) => {
     setActiveArticle(item);
-    navigate({ pathname: '/lajme', search: `?njoftim=${encodeURIComponent(item.id)}` });
+    navigate({ pathname: location.pathname, search: `?njoftim=${encodeURIComponent(item.id)}` });
   };
 
   const closeArticle = () => {
     setActiveArticle(null);
-    navigate('/lajme');
+    navigate(location.pathname);
   };
 
   // The same function the admin editor's placement preview uses.
@@ -345,7 +345,7 @@ export default function LajmePage() {
     window.open(url, '_blank', 'noopener,noreferrer');
   };
   const articleUrl = activeArticle
-    ? `${window.location.origin}/lajme?njoftim=${encodeURIComponent(activeArticle.id)}`
+    ? `${window.location.origin}${location.pathname}?njoftim=${encodeURIComponent(activeArticle.id)}`
     : '';
 
   const readerRef = useRef<HTMLDivElement | null>(null);
@@ -1174,15 +1174,32 @@ export default function LajmePage() {
                         {inlineUrl && (
                           <figure className="mt-8"><img src={inlineUrl} alt="" loading="lazy" className="w-full rounded-2xl bg-slate-200 object-cover dark:bg-slate-800" /></figure>
                         )}
-                        {videoUrl && (
-                          <div className="mt-8 overflow-hidden rounded-2xl bg-slate-900">
-                            {videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be') ? (
-                              <iframe src={videoUrl.replace('watch?v=', 'embed/').replace('youtu.be/', 'youtube.com/embed/')} title="Video e lajmit" className="aspect-video w-full" allowFullScreen />
-                            ) : (
-                              <video src={videoUrl} controls className="aspect-video w-full" />
-                            )}
-                          </div>
-                        )}
+                        {videoUrl && (() => {
+                          let youtubeEmbed: string | null = null;
+                          try {
+                            const parsed = new URL(videoUrl);
+                            const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+                            if (host === 'youtu.be') {
+                              const id = parsed.pathname.slice(1).split('/')[0];
+                              if (id) youtubeEmbed = `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
+                            } else if (host === 'youtube.com' || host === 'm.youtube.com') {
+                              const id = parsed.searchParams.get('v')
+                                || parsed.pathname.match(/^\/(?:embed|shorts|v)\/([^/?#]+)/)?.[1];
+                              if (id) youtubeEmbed = `https://www.youtube.com/embed/${encodeURIComponent(id)}`;
+                            }
+                          } catch {
+                            // Not an absolute URL; fall back to <video>.
+                          }
+                          return (
+                            <div className="mt-8 overflow-hidden rounded-2xl bg-slate-900">
+                              {youtubeEmbed ? (
+                                <iframe src={youtubeEmbed} title="Video e lajmit" className="aspect-video w-full" allowFullScreen />
+                              ) : (
+                                <video src={videoUrl} controls className="aspect-video w-full" />
+                              )}
+                            </div>
+                          );
+                        })()}
                       </>
                     );
                   })()}

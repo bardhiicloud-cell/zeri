@@ -98,7 +98,8 @@ export default function GuidedTour() {
     bump(n => n + 1);
   }, []);
 
-  // Which tour fits what is on the page right now (a form step, an open dialog).
+  // Which tour fits what is on the page right now — evaluated on route/menu open
+  // instead of a perpetual 700ms setInterval running forever on every page.
   useEffect(() => {
     const pick = () => {
       const candidates = toursForRoute(pathname).filter(t => !t.whenSelector || document.querySelector(t.whenSelector));
@@ -106,9 +107,10 @@ export default function GuidedTour() {
       setAvailable(prev => (prev?.id === next.id ? prev : next));
     };
     pick();
-    const timer = window.setInterval(pick, 700);
+    if (!menuOpen && !tour) return;
+    const timer = window.setInterval(pick, 1000);
     return () => window.clearInterval(timer);
-  }, [pathname]);
+  }, [pathname, menuOpen, tour]);
 
   // A route change ends the running tour and withdraws an unanswered question.
   useEffect(() => { setTour(null); setAsk(null); setMenuOpen(false); }, [pathname]);
