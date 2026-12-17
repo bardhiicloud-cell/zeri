@@ -6,6 +6,7 @@ import { useLanguage } from '../lib/LanguageContext';
 import { motion } from 'framer-motion';
 import { PageHero } from '../components/layout/PageHero';
 import AdBanner from '../components/AdBanner.tsx';
+import { MunicipalityShield } from '../components/MunicipalityShield';
 
 import { EMERGENCY_NUMBERS, MINISTRY_CONTACTS, UTILITY_CONTACTS, MUNICIPALITY_CONTACTS } from '../lib/data/contacts';
 
@@ -181,6 +182,8 @@ export default function ContactNumbersPage() {
         </div>
       </div>
 
+      <AdBanner position="top" slotIndex={0} slotLabel="Numrat · Krye" className="mb-8 max-w-none" />
+
       <div>
         {filteredContacts.length === 0 ? (
           <div className="text-center py-12 md:py-16 bg-slate-50 dark:bg-slate-900/60 border-2 border-slate-200/60 dark:border-white/10 rounded-2xl border-dashed">
@@ -198,14 +201,28 @@ export default function ContactNumbersPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {filteredContacts.map((contact) => {
+            {filteredContacts.map((contact, idx) => {
                const Icon = contact.icon;
+               const isMuni = contact.department === 'Komunale' || contact.name.startsWith('Komuna e ');
+               const muniClean = contact.name
+                 .replace(/^Komuna e\s+/i, '')
+                 .replace(/it$|ut$|ës$|së$|ajt$|isë$/i, '');
                return (
-                <div key={`${contact.department}-${contact.name}`} className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-5 hover:border-slate-300 dark:hover:border-white/20 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 relative shadow-sm flex flex-col justify-between">
+                <React.Fragment key={`${contact.department}-${contact.name}`}>
+                {idx === 8 && (
+                  <div className="md:col-span-2">
+                    <AdBanner position="inline" slotIndex={1} slotLabel="Numrat · Mes" className="max-w-none" />
+                  </div>
+                )}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-5 hover:border-slate-300 dark:hover:border-white/20 hover:shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 relative shadow-sm flex flex-col justify-between">
                   <div>
                     <div className="flex flex-row items-start gap-4 mb-4">
                       <div className="w-12 h-12 bg-slate-50 dark:bg-slate-800 border border-slate-200/60 dark:border-white/10 rounded-xl flex items-center justify-center text-slate-900 dark:text-white shrink-0 shadow-sm dark:shadow-none">
-                         <Icon className="w-6 h-6 shrink-0 text-slate-800 dark:text-slate-100" />
+                         {isMuni ? (
+                           <MunicipalityShield name={contact.name.replace(/^Komuna e\s+/i, '').replace('Hanit të Elezit', 'Hani i Elezit').replace('Mitrovicës së Veriut', 'Mitrovica e Veriut').replace('Fushë Kosovës', 'Fushë Kosovë').replace('Zubin Potokut', 'Zubin Potok') || muniClean} size="md" />
+                         ) : (
+                           <Icon className="w-6 h-6 shrink-0 text-slate-800 dark:text-slate-100" />
+                         )}
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="inline-flex items-center px-2 py-0.5 rounded bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 text-xs font-black tracking-wide mb-1 uppercase">
@@ -246,17 +263,14 @@ export default function ContactNumbersPage() {
                     </a>
                   </div>
                 </div>
+                </React.Fragment>
               );
             })}
           </div>
         )}
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-3">
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Numrat Zyrtarë" className="max-w-none" />
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Shërbime Lokale" className="max-w-none" />
-        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Partner Komunal" className="max-w-none" />
-      </div>
+      <AdBanner position="banner" slotIndex={2} slotLabel="Numrat · Fund" className="mt-8 max-w-none" />
     </motion.div>
   );
 }

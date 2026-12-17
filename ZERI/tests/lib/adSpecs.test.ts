@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AD_MAX_BYTES, AD_POSITION_SPECS, describeAdSpec } from '../../src/lib/adSpecs';
 
 // The placements the admin create form offers (AdminAds.tsx position select).
-const ADMIN_POSITIONS = ['top', 'article', 'inline', 'feed', 'sidebar', 'banner'];
+const ADMIN_POSITIONS = ['top', 'article', 'inline', 'feed', 'vertical', 'sidebar', 'corner', 'banner'];
 
 describe('ad creative specifications', () => {
   it('covers every placement the admin can choose', () => {

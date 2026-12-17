@@ -127,6 +127,8 @@ export default function KontaktPage() {
         actions={<a href="#forma" className="au-btn au-btn-light">{dt('Dërgo mesazh')} <ArrowDown className="h-4 w-4" aria-hidden="true" /></a>}
       />
 
+      <AdBanner position="top" slotIndex={0} slotLabel="Kontakti · Krye" className="max-w-none" />
+
       {/* Emergency numbers: compact, always first. */}
       <section aria-labelledby="emergency-title" className="au-tile p-4 sm:p-5">
         <h2 id="emergency-title" className="flex items-center gap-2 text-[13px] font-semibold text-rose-700 dark:text-rose-400">
@@ -166,6 +168,8 @@ export default function KontaktPage() {
           ))}
         </div>
       </AuraSection>
+
+      <AdBanner position="inline" slotIndex={1} slotLabel="Kontakti · Mes" className="max-w-none" />
 
       <section id="forma" aria-labelledby="form-title" className="scroll-mt-20 grid gap-4 lg:grid-cols-[18rem_1fr] lg:gap-6">
         <div className="space-y-4">
@@ -257,11 +261,7 @@ export default function KontaktPage() {
         {dt('Kërkoni udhëzime?')} <Link to="/ndihma" className="font-semibold text-[var(--au-accent)]">{dt('Hapni Qendrën e ndihmës')}</Link>
       </p>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Kontakti" className="max-w-none" />
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
-        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shërbime" className="max-w-none" />
-      </div>
+      <AdBanner position="banner" slotIndex={2} slotLabel="Kontakti · Fund" className="max-w-none" />
     </AuraPage>
     </>
   );

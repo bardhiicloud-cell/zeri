@@ -923,7 +923,9 @@ export default function AdminAds() {
                   <option value="article">{getAdPositionLabel('article')}</option>
                   <option value="inline">{getAdPositionLabel('inline')}</option>
                   <option value="feed">{getAdPositionLabel('feed')}</option>
+                  <option value="vertical">{getAdPositionLabel('vertical')}</option>
                   <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
+                  <option value="corner">{getAdPositionLabel('corner')}</option>
                   <option value="banner">{getAdPositionLabel('banner')}</option>
                 </select>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{dt(AD_POSITION_HELP[formData.position] || '')}</p>
@@ -1179,7 +1181,9 @@ export default function AdminAds() {
                   <option value="article">{getAdPositionLabel('article')}</option>
                   <option value="inline">{getAdPositionLabel('inline')}</option>
                   <option value="feed">{getAdPositionLabel('feed')}</option>
+                  <option value="vertical">{getAdPositionLabel('vertical')}</option>
                   <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
+                  <option value="corner">{getAdPositionLabel('corner')}</option>
                   <option value="banner">{getAdPositionLabel('banner')}</option>
                   {editingAd.position === 'bottom' && <option value="bottom">{dt('Pozicion i vjetër, shfaqet si kartë strategjike')}</option>}
                   {editingAd.position === 'floating' && <option value="floating">{dt('Fushatë e vjetër, shfaqet në kolonën anësore')}</option>}

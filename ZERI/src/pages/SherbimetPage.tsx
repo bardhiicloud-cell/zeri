@@ -394,6 +394,8 @@ export default function SherbimetPage() {
         )}
       </AuraSection>
 
+      <AdBanner position="inline" slotIndex={1} slotLabel="Shërbimet · Mes" className="my-4 max-w-none" />
+
       {/* Feedback */}
       <section id="platform-feedback" className="au-tile scroll-mt-20 grid gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_1.2fr]">
         <div>
@@ -440,10 +442,9 @@ export default function SherbimetPage() {
         {dt('Keni nevojë për ndihmë?')} <Link to="/ndihma" className="font-semibold text-[var(--au-accent)]">{dt('Qendra e ndihmës')}</Link> · <Link to="/kontakt" className="font-semibold text-[var(--au-accent)]">{dt('Na shkruani')}</Link>
       </p>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Shërbimet Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shërbimet Fund" className="max-w-none" />
-        </div>
+      <div className="mt-8">
+        <AdBanner position="banner" slotIndex={2} slotLabel="Shërbimet · Fund" className="max-w-none" />
+      </div>
     </AuraPage>
   );
 }

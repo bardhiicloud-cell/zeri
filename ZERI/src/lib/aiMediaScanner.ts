@@ -6,7 +6,7 @@ import {
   type MediaVerificationFlow,
   type MediaVerificationResult,
   type ScannedMediaType,
-} from '../../server/aiMediaScanner';
+} from '../../server/mediaHeuristics';
 import type {
   ContentVerificationResult,
   VerificationFlow,

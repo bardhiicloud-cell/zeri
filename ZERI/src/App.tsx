@@ -160,6 +160,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/transparenca': 'Qendra e Transparencës',
   '/sherbimet': 'Shërbimet',
   '/Idea': 'Idetë Qytetare',
+  '/idea': 'Idetë Qytetare',
   '/projektet': 'Projektet Qytetare',
   '/lajme': 'Lajmet',
   '/lajmet': 'Lajmet',
@@ -234,7 +235,8 @@ export function RouteTitle() {
   const key = pagePath.length > 1 ? pagePath.replace(/\/+$/, '') : pagePath;
   // Chapters and entries of the Kosovo archives set their own, more specific title; this is the fallback.
   const title = ROUTE_TITLES[key] ?? (key.startsWith('/kosova/') ? ROUTE_TITLES['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_TITLES['/historia-e-uck'] : undefined);
-  usePageMeta(dt(title ?? 'Faqja nuk u gjet', language), title === undefined ? undefined : dt(ROUTE_DESCRIPTIONS[key] ?? (key.startsWith('/kosova/') ? ROUTE_DESCRIPTIONS['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_DESCRIPTIONS['/historia-e-uck'] : DEFAULT_DESCRIPTION), language), { noindex: title === undefined && !isKnownPagePath(pathname) });
+  const isVerifiedLocale = ['sq', 'en', 'de', 'sr', 'bs', 'tr'].includes(language);
+  usePageMeta(dt(title ?? 'Faqja nuk u gjet', language), title === undefined ? undefined : dt(ROUTE_DESCRIPTIONS[key] ?? (key.startsWith('/kosova/') ? ROUTE_DESCRIPTIONS['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_DESCRIPTIONS['/historia-e-uck'] : DEFAULT_DESCRIPTION), language), { noindex: !isVerifiedLocale || (title === undefined && !isKnownPagePath(pathname)) });
   return null;
 }
 

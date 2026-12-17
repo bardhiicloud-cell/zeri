@@ -13,6 +13,7 @@ import {
 } from '../../components/heritage/Atoms';
 import { EntryCard } from '../../components/heritage/Blocks';
 import { Photo } from '../../components/heritage/Photo';
+import AdBanner from '../../components/AdBanner';
 import NotFoundPage from '../NotFoundPage';
 
 /** /kosova/:section/:id and /historia-e-uck/:section/:id — one entry as a reading page. */
@@ -136,6 +137,10 @@ export default function HeritageEntryPage() {
           </div>
         </header>
 
+        {area === 'kosova' && (
+          <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Artikulli" className="max-w-none" />
+        )}
+
         {entry.sensitive === 'none'
           ? body
           : <SensitiveGate id={`entry-${entry.id}`} kind={entry.sensitive} lang={lang} onLeave={() => navigate(sectionPath(area, section.id))}>{body}</SensitiveGate>}
@@ -145,6 +150,10 @@ export default function HeritageEntryPage() {
             <h2 id="hx-corr" className="hx-eyebrow mb-2">{t('corrections')}</h2>
             <ul className="space-y-1.5 text-sm">{entry.corrections.map((c, i) => <li key={i}><strong>{c.at}</strong> — {pick(c.text, lang)}</li>)}</ul>
           </section>
+        )}
+
+        {area === 'kosova' && (
+          <AdBanner position="article" slotIndex={1} slotLabel="Pozicioni 2 · Pas Leximit" className="max-w-none" />
         )}
 
         <section aria-labelledby="hx-src" className="hx-card space-y-4 p-5 sm:p-7">
@@ -182,6 +191,10 @@ export default function HeritageEntryPage() {
             <h2 id="hx-rel" className="hx-eyebrow">{t('related')}</h2>
             <div className="grid gap-4 md:grid-cols-3">{related.map((e) => <EntryCard key={e.id} entry={e} lang={lang} photo={entryPhotoFor(e)} />)}</div>
           </section>
+        )}
+
+        {area === 'kosova' && (
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Artikulli" className="max-w-none" />
         )}
       </article>
     </div>

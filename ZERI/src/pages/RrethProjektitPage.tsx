@@ -39,6 +39,8 @@ export default function RrethProjektitPage() {
         aside={<AuraStats items={[{ value: '38', label: dt('komuna në një platformë') }, { value: 'Track-ID', label: dt('kod unik për çdo raport të ruajtur') }]} />}
       />
 
+      <AdBanner position="top" slotIndex={0} slotLabel="Rreth Projektit · Krye" className="max-w-none" />
+
       <AuraSection id="mission" kicker={dt('Misioni')} title={dt('Për Çka Është Ndërtuar Ky Projekt?')}>
         <div className="grid gap-2.5 md:grid-cols-3">
           {pillars.map(p => (
@@ -63,6 +65,8 @@ export default function RrethProjektitPage() {
         </ol>
       </AuraSection>
 
+      <AdBanner position="inline" slotIndex={1} slotLabel="Rreth Projektit · Mes" className="max-w-none" />
+
       <AuraSection id="coverage" kicker={dt('Shtrirja Gjeografike')} title={dt('Raportimi është i hapur për të 38 komunat')}
         action={<Link to="/komunat" className="text-[13px] font-semibold text-[var(--au-accent)]">{dt('Shiko Listën e Komunave')} →</Link>}>
         <p className="au-sub mb-3 max-w-2xl text-[13px]">{dt('Mund të zgjidhni çdo komunë të Kosovës kur dërgoni një raport. Sa shpejt trajtohet varet nga institucioni përgjegjës.')}</p>
@@ -75,11 +79,7 @@ export default function RrethProjektitPage() {
           ))}
         </div>
       </AuraSection>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Rreth Projektit" className="max-w-none" />
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Komunal" className="max-w-none" />
-        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
-      </div>
+      <AdBanner position="banner" slotIndex={2} slotLabel="Rreth Projektit · Fund" className="max-w-none" />
     </AuraPage>
   );
 }

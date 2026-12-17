@@ -848,25 +848,42 @@ export default function MapPage() {
       </div>
 
       {!isFullscreen && (
-        <div className="grid grid-cols-1 gap-3 bg-(--color-page) px-3 py-4 md:grid-cols-3 sm:px-6">
-          <AdBanner
-            position="inline"
-            slotIndex={0}
-            slotLabel="Pozicioni 1 · Harta Lokale"
-            municipality={selectedMunicipality || undefined}
-            className="max-w-none"
-          />
-          <AdBanner
-            position="feed"
-            slotIndex={1}
-            slotLabel="Pozicioni 2 · Shërbime në Komunë"
-            municipality={selectedMunicipality || undefined}
-            className="max-w-none"
-          />
+        <div className="space-y-4 border-t border-slate-200/70 bg-(--color-page) px-3 py-5 sm:px-6 dark:border-white/10">
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-slate-900">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                  Harta Interaktive Komunale · {selectedMunicipality || 'Gjithë Kosova'}
+                </span>
+                <h2 className="font-serif text-lg font-black text-slate-900 sm:text-xl dark:text-white">
+                  Çdo pikë në hartë lidhet me një raportim të verifikuar qytetar
+                </h2>
+                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                  Zgjidhni komunën tuaj nga filtri sipër për të parë çështjet aktive të lagjes, urgjencën dhe partnerët lokalë që mbështesin transparencën në atë komunë.
+                </p>
+              </div>
+              <AdBanner
+                position="inline"
+                slotIndex={1}
+                slotLabel="Pozicioni 2 · Vitrinë Lokale pranë Hartës"
+                municipality={selectedMunicipality || undefined}
+                className="max-w-none"
+              />
+            </div>
+
+            <AdBanner
+              position="vertical"
+              slotIndex={2}
+              slotLabel="Pozicioni 3 · Shtylla Vertikale e Hartës"
+              municipality={selectedMunicipality || undefined}
+              className="max-w-none"
+            />
+          </div>
+
           <AdBanner
             position="banner"
-            slotIndex={2}
-            slotLabel="Pozicioni 3 · Partner Rajonal"
+            slotIndex={3}
+            slotLabel="Pozicioni 4 · Brezi Përmbyllës i Hartës"
             municipality={selectedMunicipality || undefined}
             className="max-w-none"
           />

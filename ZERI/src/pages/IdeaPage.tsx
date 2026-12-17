@@ -139,6 +139,7 @@ export default function IdeaPage() {
             <li><strong className="block text-[14px]">3. Ndikimi:</strong><span className="au-sub">{dt('Si do ta përmirësonte jetën e qytetarëve?')}</span></li>
           </ol>
           <AuraNote>{dt('Idetë shqyrtohen nga ekipi i platformës dhe mund të përdoren për planifikimin e moduleve të reja të Zërit Qytetarëve.')}</AuraNote>
+          <AdBanner position="vertical" slotIndex={1} slotLabel="Idetë · Vertikale" />
         </aside>
 
         <form id="idea-form" onSubmit={handleSubmit} aria-busy={isSubmitting} className="au-tile scroll-mt-24 space-y-4 p-4 sm:p-6">
@@ -193,10 +194,9 @@ export default function IdeaPage() {
         </form>
       </section>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Idetë Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Idetë Fund" className="max-w-none" />
-        </div>
+      <div className="mt-8">
+        <AdBanner position="banner" slotIndex={2} slotLabel="Idetë · Fund" className="max-w-none" />
+      </div>
     </AuraPage>
     </>
   );

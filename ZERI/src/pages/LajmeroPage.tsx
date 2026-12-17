@@ -288,6 +288,14 @@ export default function LajmeroPage() {
           </ol>
         </header>
 
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Pozicioni 1 · Krye Sporteli i Redaksisë"
+          municipality={form.municipality || undefined}
+          className="max-w-none"
+        />
+
         <form
           onSubmit={submit}
           noValidate
@@ -553,30 +561,38 @@ export default function LajmeroPage() {
           </button>
         </form>
 
-        {/* 3 Strategic Non-Intrusive Municipality-Scoped Partner Slots below the form */}
-        <section aria-label="Partnerë dhe Mbështetës" className="grid grid-cols-1 gap-3 pt-2 md:grid-cols-3">
-          <AdBanner
-            position="top"
-            slotIndex={0}
-            slotLabel="Lajmëro · Pozicioni 1"
-            municipality={form.municipality || undefined}
-            className="max-w-none"
-          />
-          <AdBanner
-            position="inline"
-            slotIndex={1}
-            slotLabel="Lajmëro · Pozicioni 2"
-            municipality={form.municipality || undefined}
-            className="max-w-none"
-          />
-          <AdBanner
-            position="banner"
-            slotIndex={2}
-            slotLabel="Lajmëro · Pozicioni 3"
-            municipality={form.municipality || undefined}
-            className="max-w-none"
-          />
+        <AdBanner
+          position="inline"
+          slotIndex={1}
+          slotLabel="Pozicioni 2 · Partner i Gazetarisë së Pavarur"
+          municipality={form.municipality || undefined}
+          className="max-w-none"
+        />
+
+        <section className="rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 sm:p-6 dark:border-white/10 dark:bg-slate-900/80">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">Standardi i Redaksisë · Konfidencialitet i Plotë</p>
+              <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                Çdo sinjalizim ruhet me kod unik <span className="font-mono font-bold">LJ-ID</span> dhe shqyrtohet nga redaktorët para çdo publikimi. Metadatat e kamerës pastrohen automatikisht për të mbrojtur burimin tuaj.
+              </p>
+            </div>
+            <Link
+              to="/lajme"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-xs font-black text-slate-900 transition hover:border-blue-500 hover:text-blue-700 dark:border-white/15 dark:bg-slate-800 dark:text-white"
+            >
+              Shiko lajmet e verifikuara
+            </Link>
+          </div>
         </section>
+
+        <AdBanner
+          position="banner"
+          slotIndex={2}
+          slotLabel="Pozicioni 3 · Fund Sporteli Lajmëro"
+          municipality={form.municipality || undefined}
+          className="max-w-none"
+        />
       </div>
     </>
   );

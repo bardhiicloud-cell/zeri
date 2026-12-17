@@ -2,16 +2,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Award,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Clock,
   ExternalLink,
+  Flame,
   Heart,
   PenSquare,
   Search,
   Share2,
   ShieldCheck,
+  Sparkles,
   Trophy,
   Vote,
 } from 'lucide-react';
@@ -29,6 +33,12 @@ import {
   triggerHaptic,
   useCivicPulse,
 } from '../lib/civicPulse';
+import {
+  CIVIC_FLASH_POLLS,
+  computeFlashOptionShare,
+  useCivicFlashVotes,
+  type CivicFlashPoll,
+} from '../lib/civicFlashPolls';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import {
   CivicEndorseSeal,
@@ -46,6 +56,8 @@ type FeedFilter = 'all' | 'mine' | 'urgent' | 'polls' | 'resolved';
 type DeckItem =
   | { kind: 'report'; id: string; report: Report }
   | { kind: 'poll'; id: string; poll: Poll }
+  | { kind: 'flash_poll'; id: string; flashPoll: CivicFlashPoll }
+  | { kind: 'duel'; id: string; cityA: string; cityB: string }
   | { kind: 'cause'; id: string; cause: DonationCause }
   | { kind: 'ad'; id: string; slotIndex: number };
 
@@ -91,6 +103,7 @@ export default function CivicPulsePage() {
     weekStrip,
     act,
   } = useCivicPulse(currentUser?.points ?? 0, scoped);
+  const { votes: flashVotes, votedCount: flashVotedCount, castFlashVote } = useCivicFlashVotes();
 
   const publicReports = useMemo(
     () => reports.filter((r) => isAcceptedForPublic(r.status)),
@@ -133,38 +146,84 @@ export default function CivicPulsePage() {
 
     const activePolls = polls.filter((p) => new Date(p.expiresAt).getTime() > Date.now());
     const activeCauses = donationCauses.filter((c) => c.status === 'approved');
+    const primaryCity = activeCity || league[0]?.municipality || 'Prishtinë';
+    const rivalCity =
+      league.find((m) => m.municipality !== primaryCity)?.municipality ||
+      (primaryCity === 'Prishtinë' ? 'Pejë' : 'Prishtinë');
 
     if (feedFilter === 'polls') {
-      return activePolls.map((poll) => ({ kind: 'poll', id: `poll-${poll.id}`, poll }));
+      const pollDeck: DeckItem[] = activePolls.map((poll) => ({
+        kind: 'poll',
+        id: `poll-${poll.id}`,
+        poll,
+      }));
+      CIVIC_FLASH_POLLS.forEach((fp) => {
+        pollDeck.push({ kind: 'flash_poll', id: `fp-${fp.id}`, flashPoll: fp });
+      });
+      return pollDeck;
     }
 
     const items: DeckItem[] = [];
     let pollIdx = 0;
+    let flashIdx = 0;
     let causeIdx = 0;
     let adSlot = 0;
+    let duelAdded = false;
     const cappedReports = baseReports.slice(0, 24);
 
     cappedReports.forEach((report, idx) => {
       items.push({ kind: 'report', id: report.id, report });
-      if ((idx + 1) % 3 === 0 && pollIdx < activePolls.length) {
+      if ((idx + 1) % 2 === 0 && flashIdx < CIVIC_FLASH_POLLS.length) {
+        items.push({
+          kind: 'flash_poll',
+          id: `fp-${CIVIC_FLASH_POLLS[flashIdx].id}`,
+          flashPoll: CIVIC_FLASH_POLLS[flashIdx],
+        });
+        flashIdx += 1;
+      } else if ((idx + 1) % 3 === 0 && pollIdx < activePolls.length) {
         items.push({ kind: 'poll', id: `poll-${activePolls[pollIdx].id}`, poll: activePolls[pollIdx] });
         pollIdx += 1;
-      } else if ((idx + 1) % 4 === 0 && adSlot < 2) {
+      }
+      if (idx === 1 && !duelAdded) {
+        items.push({ kind: 'duel', id: `duel-${primaryCity}-${rivalCity}`, cityA: primaryCity, cityB: rivalCity });
+        duelAdded = true;
+      }
+      if ((idx + 1) % 5 === 0 && adSlot < 1) {
         items.push({ kind: 'ad', id: `pulse-ad-${adSlot}`, slotIndex: adSlot });
         adSlot += 1;
-      } else if ((idx + 1) % 5 === 0 && causeIdx < activeCauses.length) {
+      } else if ((idx + 1) % 6 === 0 && causeIdx < activeCauses.length) {
         items.push({ kind: 'cause', id: `cause-${activeCauses[causeIdx].id}`, cause: activeCauses[causeIdx] });
         causeIdx += 1;
       }
     });
 
-    if (items.length === 0) {
-      activePolls.slice(0, 3).forEach((poll) => items.push({ kind: 'poll', id: `poll-${poll.id}`, poll }));
+    if (feedFilter === 'all' && items.length < 6) {
+      while (flashIdx < Math.min(4, CIVIC_FLASH_POLLS.length)) {
+        items.push({
+          kind: 'flash_poll',
+          id: `fp-${CIVIC_FLASH_POLLS[flashIdx].id}`,
+          flashPoll: CIVIC_FLASH_POLLS[flashIdx],
+        });
+        flashIdx += 1;
+        if (flashIdx === 2 && !duelAdded) {
+          items.push({
+            kind: 'duel',
+            id: `duel-${primaryCity}-${rivalCity}`,
+            cityA: primaryCity,
+            cityB: rivalCity,
+          });
+          duelAdded = true;
+        }
+      }
+      activePolls.slice(0, 2).forEach((poll) => items.push({ kind: 'poll', id: `poll-${poll.id}`, poll }));
       activeCauses.slice(0, 2).forEach((cause) => items.push({ kind: 'cause', id: `cause-${cause.id}`, cause }));
+      if (adSlot === 0) {
+        items.push({ kind: 'ad', id: 'pulse-ad-0', slotIndex: 0 });
+      }
     }
 
     return items;
-  }, [publicReports, polls, donationCauses, feedFilter, activeCity, searchParams]);
+  }, [publicReports, polls, donationCauses, feedFilter, activeCity, searchParams, league]);
 
   // Track viewed card in vertical snap deck
   useEffect(() => {
@@ -197,6 +256,23 @@ export default function CivicPulsePage() {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
+
+  useEffect(() => {
+    if (activeTab !== 'feed') return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowDown' || e.key === 'j') {
+        e.preventDefault();
+        scrollToIndex(Math.min(deckItems.length - 1, activeIndex + 1));
+      } else if (e.key === 'ArrowUp' || e.key === 'k') {
+        e.preventDefault();
+        scrollToIndex(Math.max(0, activeIndex - 1));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeTab, activeIndex, deckItems.length, scrollToIndex]);
 
   const triggerEndorse = useCallback(
     (report: Report) => {
@@ -437,14 +513,14 @@ export default function CivicPulsePage() {
                       return (
                         <div
                           key={item.id}
-                          className="pulse-snap-card flex h-full w-full flex-col justify-center bg-slate-950 p-5 sm:p-8"
+                          className="pulse-snap-card flex h-full w-full flex-col justify-center bg-gradient-to-b from-slate-50 to-slate-100 p-5 sm:p-8 dark:from-slate-950 dark:to-slate-900"
                         >
-                          <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-400">
+                          <div className="mb-3 flex items-center justify-between text-xs font-semibold text-slate-500 dark:text-slate-400">
                             <span className="inline-flex items-center gap-2">
                               <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
-                              Partner Zyrtar · {activeCity || 'Gjithë Kosova'}
+                              Partneritet Institucional · {activeCity || 'Gjithë Kosova'}
                             </span>
-                            <span className="uppercase tracking-wider">Hapësirë e dedikuar</span>
+                            <span className="text-[11px] font-medium">Mbështetës Lokal</span>
                           </div>
                           <AdBanner
                             position="inline"
@@ -453,10 +529,194 @@ export default function CivicPulsePage() {
                             municipality={activeCity || undefined}
                             className="max-w-none"
                           />
-                          <p className="mt-4 text-center text-xs font-semibold text-slate-400">
-                            Rrëshqit lart për dëshminë tjetër nga terreni
+                          <p className="mt-4 text-center text-xs font-medium text-slate-500 dark:text-slate-400">
+                            Rrëshqit lart ose përdor ↓ për çështjen tjetër qytetare
                           </p>
                         </div>
+                      );
+                    }
+
+                    if (item.kind === 'flash_poll') {
+                      const fp = item.flashPoll;
+                      const picked = flashVotes[fp.id];
+                      return (
+                        <section
+                          key={item.id}
+                          className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0f172a] via-[#132342] to-[#0b1324] p-5 text-white sm:p-7"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/25 bg-cyan-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-cyan-200">
+                              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                              {fp.kicker} · +8 Pikë
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white">
+                              <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
+                              {activeCity || fp.category}
+                            </span>
+                          </div>
+
+                          <div className="my-auto space-y-3.5 py-3">
+                            <div className="space-y-1.5">
+                              <span className="text-[11px] font-bold uppercase tracking-widest text-blue-300">
+                                {fp.category} · {flashVotedCount}/{CIVIC_FLASH_POLLS.length} mendime të shprehura
+                              </span>
+                              <h2 className="text-xl font-black leading-snug tracking-tight sm:text-2xl">
+                                {fp.question}
+                              </h2>
+                              <p className="text-xs leading-relaxed text-slate-300">{fp.context}</p>
+                            </div>
+
+                            <div className="space-y-2">
+                              {fp.options.map((opt) => {
+                                const isChosen = picked === opt.id;
+                                const pct = computeFlashOptionShare(fp, opt.id, picked);
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      const firstTime = !picked;
+                                      triggerHaptic('success');
+                                      castFlashVote(fp.id, opt.id);
+                                      if (firstTime) {
+                                        const res = act('poll', fp.id);
+                                        toast.success(
+                                          `Mendimi juaj u regjistrua! +${Math.max(8, res.xpEarned + res.missionBonusEarned)} pikë qytetare.`,
+                                        );
+                                      }
+                                    }}
+                                    className={cn(
+                                      'relative w-full overflow-hidden rounded-2xl border px-4 py-3 text-left transition-all duration-200 active:scale-[0.985]',
+                                      isChosen
+                                        ? 'border-emerald-400/80 bg-emerald-500/20 shadow-sm'
+                                        : 'border-white/15 bg-white/[0.08] hover:border-white/30 hover:bg-white/[0.13]',
+                                    )}
+                                  >
+                                    {picked && (
+                                      <motion.div
+                                        initial={{ width: 0 }}
+                                        animate={{ width: `${pct}%` }}
+                                        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                                        className={cn(
+                                          'absolute inset-y-0 left-0',
+                                          isChosen ? 'bg-emerald-400/25' : 'bg-blue-400/15',
+                                        )}
+                                      />
+                                    )}
+                                    <div className="relative flex items-center justify-between gap-3 text-sm font-bold">
+                                      <span className="flex items-center gap-2">
+                                        {isChosen && (
+                                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
+                                        )}
+                                        <span>{opt.label}</span>
+                                      </span>
+                                      {picked ? (
+                                        <span className="font-mono text-xs font-black tabular-nums text-white">
+                                          {pct}%
+                                        </span>
+                                      ) : (
+                                        <span className="text-[11px] font-semibold text-slate-300">Voto</span>
+                                      )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                            <span className="text-xs font-medium text-slate-300">
+                              {picked ? 'Rezultati konsensual live · Mund ta ndryshoni' : '1 klik pa regjistrim · Rezultati menjëherë'}
+                            </span>
+                            <Link
+                              to="/sondazhet"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-black text-slate-950 transition hover:bg-blue-50"
+                            >
+                              Arena e Sondazheve
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </div>
+                        </section>
+                      );
+                    }
+
+                    if (item.kind === 'duel') {
+                      const rowA = league.find((m) => m.municipality === item.cityA) || league[0];
+                      const rowB = league.find((m) => m.municipality === item.cityB) || league[1] || league[0];
+                      return (
+                        <section
+                          key={item.id}
+                          className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-950 via-[#0d2240] to-slate-900 p-5 text-white sm:p-7"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/15 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-amber-200">
+                              <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              Dueli i Llogaridhënies · 1-me-1
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => switchTab('league')}
+                              className="rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-bold text-white hover:bg-white/15"
+                            >
+                              38 Komunat →
+                            </button>
+                          </div>
+
+                          <div className="my-auto space-y-4 py-4">
+                            <div>
+                              <h2 className="text-xl font-black tracking-tight sm:text-2xl">
+                                Krahasimi Live: {rowA?.municipality} kundër {rowB?.municipality}
+                              </h2>
+                              <p className="mt-1 text-xs text-slate-300">
+                                Zgjidhni komunën tuaj dhe ndihmoni qytetin të ngjitet në renditjen kombëtare me raportime të verifikuara.
+                              </p>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              {[rowA, rowB].filter(Boolean).map((m) => (
+                                <button
+                                  key={m.municipality}
+                                  type="button"
+                                  onClick={() => {
+                                    triggerHaptic('success');
+                                    setUserMunicipality(m.municipality);
+                                    act('select_city', m.municipality);
+                                    toast.success(`Fokusi u kalua në Komunën e ${m.municipality}`);
+                                  }}
+                                  className="group flex flex-col justify-between rounded-2xl border border-white/15 bg-white/[0.08] p-4 text-left transition hover:border-cyan-300/50 hover:bg-white/[0.13] active:scale-[0.985]"
+                                >
+                                  <div className="flex items-center justify-between">
+                                    <MunicipalityShield name={m.municipality} size="md" />
+                                    <span className="rounded-lg bg-white/15 px-2 py-0.5 font-mono text-xs font-black text-amber-200">
+                                      #{m.rank}
+                                    </span>
+                                  </div>
+                                  <div className="mt-3">
+                                    <p className="text-base font-black text-white">{m.municipality}</p>
+                                    <p className="mt-0.5 font-mono text-xs font-bold text-cyan-200">
+                                      {m.resolutionRate}% të zgjidhura · {m.score} pikë
+                                    </p>
+                                  </div>
+                                  <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 group-hover:text-white">
+                                    Fokuso komunën →
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                            <span className="text-xs font-medium text-slate-300">
+                              Indeksi llogaritet mbi zgjidhjet dhe konfirmimet qytetare
+                            </span>
+                            <Link
+                              to="/statistikat"
+                              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-black text-slate-950"
+                            >
+                              Statistikat & Eksport
+                            </Link>
+                          </div>
+                        </section>
                       );
                     }
 
@@ -593,6 +853,12 @@ export default function CivicPulsePage() {
                     const totalVotes = (report.upvotes || 0) + (boosted ? 1 : 0);
                     const remaining = Math.max(0, PRIORITY_THRESHOLD - totalVotes);
                     const pct = Math.min(100, Math.round((totalVotes / PRIORITY_THRESHOLD) * 100));
+                    const isResolved = report.status === 'Resolved' || report.status === 'Closed';
+                    const parsedCreated = Date.parse(report.createdAt || '');
+                    const daysWaiting =
+                      !isResolved && Number.isFinite(parsedCreated)
+                        ? Math.max(1, Math.floor((Date.now() - parsedCreated) / 86_400_000))
+                        : null;
 
                     return (
                       <article
@@ -647,6 +913,12 @@ export default function CivicPulsePage() {
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
+                            {daysWaiting !== null && (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-amber-300/30 bg-slate-950/75 px-2 py-1 text-[10px] font-black text-amber-200 backdrop-blur-sm">
+                                <Clock className="h-3 w-3" aria-hidden="true" />
+                                {daysWaiting}d në pritje
+                              </span>
+                            )}
                             {report.urgency === 'Kritike' && (
                               <span className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white">
                                 Kritike
@@ -654,7 +926,7 @@ export default function CivicPulsePage() {
                             )}
                             <span className={cn(
                               'rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-wider',
-                              report.status === 'Resolved' || report.status === 'Closed'
+                              isResolved
                                 ? 'bg-emerald-600 text-white'
                                 : 'bg-blue-700 text-white',
                             )}>
@@ -697,9 +969,27 @@ export default function CivicPulsePage() {
                               </div>
                             </div>
 
-                            <p className="text-[11px] font-semibold text-slate-300">
-                              Prek dy herë kudo për ta konfirmuar · Rrëshqit lart për tjetrën
-                            </p>
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  triggerEndorse(report);
+                                }}
+                                className={cn(
+                                  'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-black transition active:scale-95',
+                                  boosted
+                                    ? 'bg-emerald-500 text-white shadow-sm'
+                                    : 'bg-white text-slate-950 shadow-sm hover:bg-blue-50',
+                                )}
+                              >
+                                <Flame className={cn('h-3.5 w-3.5', boosted ? 'text-white' : 'text-orange-500')} aria-hidden="true" />
+                                <span>{boosted ? 'U mbështet (+5p)' : 'Edhe mua më prek (+5p)'}</span>
+                              </button>
+                              <span className="text-[11px] font-medium text-slate-300">
+                                ose prek dy herë kartelën
+                              </span>
+                            </div>
                           </div>
 
                           {/* Right-Thumb Institutional Action Rail */}

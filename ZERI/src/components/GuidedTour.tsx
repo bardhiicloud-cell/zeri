@@ -267,7 +267,7 @@ export default function GuidedTour() {
       className={`fixed z-[90] transition-all duration-200 ${
         shiftedToTop
           ? 'top-[calc(3.5rem+env(safe-area-inset-top))] right-3 left-auto bottom-auto'
-          : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3'
+          : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3 md:bottom-5 md:left-[262px]'
       } lg:top-auto lg:bottom-6 lg:left-auto lg:right-24 ${touring ? 'pointer-events-none' : ''}`}
     >
       {menuOpen && !touring && (

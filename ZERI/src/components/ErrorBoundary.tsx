@@ -61,7 +61,7 @@ export class ErrorBoundary extends Component<any, any> {
               <p className="font-mono text-xs text-slate-700 dark:text-slate-300 font-semibold break-all whitespace-pre-wrap">
                 {import.meta.env.DEV
                   ? (this.state.error?.message || "Gabim i panjohur në renderim")
-                  : "Faqja u përditësua ose lidhja u ndërpre përkohësisht. Ju lutem klikoni Ri-ngarkon."}
+                  : "Faqja u përditësua ose lidhja u ndërpre përkohësisht. Ju lutem klikoni Ringarko."}
               </p>
             </div>
 
@@ -70,7 +70,7 @@ export class ErrorBoundary extends Component<any, any> {
                 onClick={this.handleReload}
                 className="flex items-center justify-center gap-2 px-4 py-3 bg-slate-900 text-white font-bold text-xs rounded-xl hover:bg-slate-800 transition-colors shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />{dt(`RI-NGARKON`)}
+                <RefreshCw className="w-3.5 h-3.5" />RINGARKO
               </button>
               <button
                 onClick={this.handleGoHome}

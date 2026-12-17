@@ -391,11 +391,16 @@ export default function KomunatPage() {
 
         {/* Municipalities Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredMunicipalities.map((muni) => {
+          {filteredMunicipalities.map((muni, idx) => {
             const reportsCount = getReportCount(muni.name);
             return (
+              <React.Fragment key={muni.name}>
+              {idx === 9 && (
+                <div className="md:col-span-2 lg:col-span-3">
+                  <AdBanner position="inline" slotIndex={1} slotLabel="Komunat · Mes" className="max-w-none" />
+                </div>
+              )}
               <div
-                key={muni.name}
                 className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
@@ -541,6 +546,7 @@ export default function KomunatPage() {
                   </div>
                 </div>
               </div>
+              </React.Fragment>
             );
           })}
         </div>
@@ -573,9 +579,8 @@ export default function KomunatPage() {
           </ul>
         </details>
 
-        <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Komunat Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Komunat Fund" className="max-w-none" />
+        <div className="mt-8">
+          <AdBanner position="banner" slotIndex={2} slotLabel="Komunat · Fund" className="max-w-none" />
         </div>
 
       </div>

@@ -479,6 +479,8 @@ export default function PollsPage() {
           </div>
         </div>
 
+        <AdBanner position="inline" slotIndex={1} slotLabel="Sondazhet · Mes" className="mb-8 max-w-none" />
+
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
           <div className="flex bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-[var(--radius-card)] w-full sm:w-auto overflow-x-auto custom-scrollbar">
             {(['active', 'all', 'ended'] as const).map((f) => (
@@ -767,10 +769,7 @@ export default function PollsPage() {
 
         {/* Footer ad slot */}
         <div className="mt-10">
-          <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Sondazhet Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Sondazhet Fund" className="max-w-none" />
-        </div>
+          <AdBanner position="banner" slotIndex={2} slotLabel="Sondazhet · Fund" className="max-w-none" />
         </div>
       </div>
 

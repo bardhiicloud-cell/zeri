@@ -6,15 +6,25 @@ import { cn } from '../lib/utils';
 import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { AD_FREE_SECTIONS, getAdSectionFromPath, getAdSectionLabel } from '../lib/adSections';
 import {
-  ExternalLink, Phone, MessageCircle,
-  X, Send, ArrowUpRight
+  ExternalLink,
+  Phone,
+  MessageCircle,
+  X,
+  Send,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  LayoutTemplate,
+  Sidebar,
+  PanelTop,
+  Copy,
 } from 'lucide-react';
-import { MunicipalityShield } from './MunicipalityShield';
 import { auth, db } from '../lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { realContactOrEmpty } from '../lib/placeholderContacts';
 import { postPublic } from '../lib/publicSubmit';
+import { MunicipalityShield } from './MunicipalityShield';
 
 const SanitizedAdHtml = React.lazy(() => import('./SanitizedAdHtml'));
 
@@ -32,12 +42,66 @@ const SILENT_EMPTY_POSITIONS = new Set([
   'auth',
 ]);
 
-export default function AdBanner({ position, className, municipality, slotIndex = 0, slotLabel }: AdBannerProps) {
-  const ads = useStore(state => state.ads);
-  const systemSettings = useStore(state => state.systemSettings);
-  const userMunicipality = useStore(state => state.userMunicipality);
-  const incrementAdView = useStore(state => state.incrementAdView);
-  const incrementAdClick = useStore(state => state.incrementAdClick);
+const FORMAT_META: Record<
+  string,
+  { badge: string; headline: string; sub: string; icon: typeof LayoutTemplate }
+> = {
+  top: {
+    badge: 'Partneritet Kryesor',
+    headline: 'Prezencë institucionale në krye të rubrikës',
+    sub: 'Format editorial i pastër · Foto, GIF ose Video HD me fokus komunal',
+    icon: PanelTop,
+  },
+  feed: {
+    badge: 'Partneritet në Rrjedhë',
+    headline: 'Integrim natyral pranë çështjeve më të ndjekura qytetare',
+    sub: 'Dizajn minimalist që respekton përvojën e leximit',
+    icon: LayoutTemplate,
+  },
+  inline: {
+    badge: 'Partner i Komunitetit',
+    headline: 'Prezantim dinjitoz për bizneset dhe shërbimet e besuara lokale',
+    sub: 'Kartelë editoriale me lidhje direkte dhe izolim sipas komunës suaj',
+    icon: LayoutTemplate,
+  },
+  article: {
+    badge: 'Mbështetës Redaksional',
+    headline: 'Prani e përzgjedhur brenda informimit publik dhe lajmeve',
+    sub: 'Audiencë qytetare e verifikuar në komunën tuaj',
+    icon: LayoutTemplate,
+  },
+  sidebar: {
+    badge: 'Kolona e Partnerëve',
+    headline: 'Prani e qëndrueshme në shtyllën anësore të platformës',
+    sub: 'E dukshme gjatë gjithë leximit në kompjuter dhe tablet',
+    icon: Sidebar,
+  },
+  vertical: {
+    badge: 'Vitrinë Lokale',
+    headline: 'Kartelë vertikale e dedikuar për partnerët e komunës',
+    sub: 'Për shërbime profesionale, klinika, institucione dhe biznese lokale',
+    icon: Sidebar,
+  },
+  banner: {
+    badge: 'Partneritet Panoramik',
+    headline: 'Hapësirë përmbyllëse për markat dhe partnerët kombëtarë',
+    sub: 'Format i gjerë editorial me synim komunal ose në 38 komuna',
+    icon: LayoutTemplate,
+  },
+};
+
+export default function AdBanner({
+  position,
+  className,
+  municipality,
+  slotIndex = 0,
+  slotLabel,
+}: AdBannerProps) {
+  const ads = useStore((state) => state.ads);
+  const systemSettings = useStore((state) => state.systemSettings);
+  const userMunicipality = useStore((state) => state.userMunicipality);
+  const incrementAdView = useStore((state) => state.incrementAdView);
+  const incrementAdClick = useStore((state) => state.incrementAdClick);
   const location = useLocation();
   const dialogTitleId = useId();
 
@@ -49,22 +113,28 @@ export default function AdBanner({ position, className, municipality, slotIndex 
       ? scopeKey(userMunicipality)
       : undefined;
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [activeAd, setActiveAd] = useState<any>(null);
   const [mediaFailed, setMediaFailed] = useState(false);
   const [showInquiryModal, setShowInquiryModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedRef, setSubmittedRef] = useState<string | null>(null);
   const [inquiryForm, setInquiryForm] = useState({
     name: '',
     businessName: '',
     phone: '',
     email: '',
+    duration: '2 Javë (Më e kërkuara)',
     notes: '',
     website: '',
   });
   const [formLoadedAt] = useState(() => Date.now());
 
   const adsSignature = (ads || [])
-    .map(ad => `${ad.id}:${ad.status}:${ad.position}:${ad.section}:${ad.target}:${ad.mediaType}:${ad.mediaUrl}:${ad.title}:${ad.targetUrl}`)
+    .map(
+      (ad) =>
+        `${ad.id}:${ad.status}:${ad.position}:${ad.section}:${ad.target}:${ad.mediaType}:${ad.mediaUrl}:${ad.title}:${ad.targetUrl}`,
+    )
     .join(',');
 
   useEffect(() => {
@@ -73,31 +143,35 @@ export default function AdBanner({ position, className, municipality, slotIndex 
       return;
     }
 
-    // Strict municipality isolation: local campaigns ONLY match their own municipality
-    // and take strict first priority over national ("Nacionale") fallback campaigns.
-    const positionMatched = ads.filter(ad =>
-      ad.status === 'active' &&
-      (ad.position === position ||
-        (position === 'banner' && ad.position === 'bottom') ||
-        (position === 'sidebar' && ad.position === 'floating'))
+    const positionMatched = ads.filter(
+      (ad) =>
+        ad.status === 'active' &&
+        (ad.position === position ||
+          (position === 'vertical' && (ad.position === 'sidebar' || ad.position === 'floating')) ||
+          (position === 'banner' && ad.position === 'bottom') ||
+          (position === 'sidebar' && ad.position === 'floating')),
     );
 
     const localTargetAds = effectiveMunicipality
-      ? positionMatched.filter(ad => ad.target !== 'Nacionale' && scopeKey(ad.target) === effectiveMunicipality)
+      ? positionMatched.filter(
+          (ad) => ad.target !== 'Nacionale' && scopeKey(ad.target) === effectiveMunicipality,
+        )
       : [];
-    const nationalTargetAds = positionMatched.filter(ad => ad.target === 'Nacionale');
+    const nationalTargetAds = positionMatched.filter((ad) => ad.target === 'Nacionale');
 
     const pickBySection = (pool: typeof positionMatched) => {
-      const exact = pool.filter(ad =>
-        ad.section === currentSection ||
-        (currentSection === 'lajme' && ad.section === 'news')
+      const exact = pool.filter(
+        (ad) =>
+          ad.section === currentSection ||
+          (currentSection === 'lajme' && ad.section === 'news'),
       );
       if (exact.length > 0) return exact;
-      return pool.filter(ad => !ad.section || ad.section === 'all' || ad.section === 'global');
+      return pool.filter((ad) => !ad.section || ad.section === 'all' || ad.section === 'global');
     };
 
     const localEligible = pickBySection(localTargetAds);
-    const eligibleAds = localEligible.length > 0 ? localEligible : pickBySection(nationalTargetAds);
+    const eligibleAds =
+      localEligible.length > 0 ? localEligible : pickBySection(nationalTargetAds);
 
     if (eligibleAds.length > 0) {
       const selected = eligibleAds[slotIndex % eligibleAds.length];
@@ -109,16 +183,17 @@ export default function AdBanner({ position, className, municipality, slotIndex 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [position, effectiveMunicipality, adsSignature, currentSection, isAdFreeSection, slotIndex]);
 
-  // A new creative gets a fresh chance to load; only the failed one is hidden.
   useEffect(() => {
     setMediaFailed(false);
   }, [activeAd?.id, activeAd?.mediaUrl]);
 
-  // Escape closes the inquiry dialog and locks background scroll while open.
   useEffect(() => {
     if (!showInquiryModal) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowInquiryModal(false);
+      if (event.key === 'Escape') {
+        setShowInquiryModal(false);
+        setSubmittedRef(null);
+      }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -129,17 +204,20 @@ export default function AdBanner({ position, className, municipality, slotIndex 
     };
   }, [showInquiryModal]);
 
-  // Memorial and legal pages stay strictly ad-free.
   if (isAdFreeSection) return null;
 
   const handleClick = () => {
     if (!activeAd) return;
-
     const targetUrl = typeof activeAd.targetUrl === 'string' ? activeAd.targetUrl.trim() : '';
     if (activeAd.mediaType !== 'html' && targetUrl && targetUrl !== '#') {
       incrementAdClick(activeAd.id);
       window.open(targetUrl, '_blank', 'noopener,noreferrer');
     }
+  };
+
+  const openModal = () => {
+    setSubmittedRef(null);
+    setShowInquiryModal(true);
   };
 
   const handleInquirySubmit = async (e: React.FormEvent) => {
@@ -151,6 +229,7 @@ export default function AdBanner({ position, className, municipality, slotIndex 
 
     setIsSubmitting(true);
     try {
+      const composedNotes = `[Afati: ${inquiryForm.duration}] ${inquiryForm.notes.trim()}`.trim();
       const apiRes = await postPublic('/api/v1/public/ad-inquiries', {
         name: inquiryForm.name.trim(),
         businessName: inquiryForm.businessName.trim(),
@@ -159,22 +238,30 @@ export default function AdBanner({ position, className, municipality, slotIndex 
         targetMunicipality: effectiveMunicipality || 'Të gjitha Komunat',
         position: String(position),
         postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${effectiveMunicipality || 'Nacionale'}`,
-        notes: inquiryForm.notes.trim(),
+        notes: composedNotes,
         website: inquiryForm.website,
         formLoadedAt,
       });
 
+      let refCode = `RK-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+
       if (!apiRes.ok) {
         if (apiRes.status >= 400 && apiRes.status < 500) {
-          toast.error(apiRes.error || dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
+          toast.error(
+            apiRes.error ||
+              dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'),
+          );
           return;
         }
         const uid = auth.currentUser?.uid;
         if (!uid) {
-          toast.error(apiRes.error || dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
+          toast.error(
+            apiRes.error ||
+              dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'),
+          );
           return;
         }
-        await addDoc(collection(db, 'adRequests'), {
+        const docRef = await addDoc(collection(db, 'adRequests'), {
           userId: uid,
           name: inquiryForm.name.trim(),
           businessName: inquiryForm.businessName.trim(),
@@ -184,16 +271,27 @@ export default function AdBanner({ position, className, municipality, slotIndex 
           userEmail: inquiryForm.email.trim(),
           targetMunicipality: effectiveMunicipality || 'Të gjitha Komunat',
           postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${effectiveMunicipality || 'Nacionale'}`,
-          adNotes: inquiryForm.notes.trim(),
-          notes: inquiryForm.notes.trim(),
+          adNotes: composedNotes,
+          notes: composedNotes,
           status: 'pending',
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
         });
+        refCode = `RK-${docRef.id.slice(0, 6).toUpperCase()}`;
+      } else if (apiRes.id) {
+        refCode = `RK-${String(apiRes.id).slice(0, 6).toUpperCase()}`;
       }
 
-      toast.success(dt('Kërkesa u dërgua me sukses! Do t\'ju kontaktojmë së shpejti.'));
-      setShowInquiryModal(false);
-      setInquiryForm({ name: '', businessName: '', phone: '', email: '', notes: '', website: '' });
+      toast.success(dt("Kërkesa u dërgua me sukses! Do t'ju kontaktojmë së shpejti."));
+      setSubmittedRef(refCode);
+      setInquiryForm({
+        name: '',
+        businessName: '',
+        phone: '',
+        email: '',
+        duration: '2 Javë (Më e kërkuara)',
+        notes: '',
+        website: '',
+      });
     } catch (err) {
       console.error('Gabim gjatë dërgimit të kërkesës:', err);
       toast.error(dt('Ndodhi një gabim. Ju lutemi provoni përsëri ose na telefononi direkt.'));
@@ -203,39 +301,28 @@ export default function AdBanner({ position, className, municipality, slotIndex 
   };
 
   const pos = position as string;
-  const widthClass = ['sidebar', 'mobile-nav', 'map', 'auth', 'modal'].includes(pos)
-    ? 'w-full'
-    : 'w-full max-w-4xl mx-auto';
+  const isVerticalSlot =
+    pos === 'sidebar' || pos === 'vertical' || pos === 'mobile-nav' || pos === 'map';
+  const isTopStrip = pos === 'top' || pos === 'feed';
+  const widthClass = isVerticalSlot ? 'w-full' : 'w-full max-w-5xl mx-auto';
 
-  let heightClass = 'min-h-[100px]';
-  if (pos === 'top') heightClass = 'min-h-[68px] h-[76px]';
-  else if (pos === 'banner') heightClass = 'h-[120px] min-h-0';
-  else if (pos === 'inline') heightClass = 'min-h-[140px] sm:min-h-[176px]';
-  else if (pos === 'article') heightClass = 'min-h-[160px] sm:min-h-[200px]';
-  else if (pos === 'sidebar') heightClass = 'min-h-[200px]';
-  else if (pos === 'auth') heightClass = 'min-h-[250px] aspect-video sm:aspect-square md:aspect-auto md:h-[300px]';
-  else if (pos === 'mobile-nav') heightClass = 'min-h-[140px]';
-  else if (pos === 'feed') heightClass = 'min-h-20 sm:min-h-24';
-  else if (pos === 'modal') heightClass = 'min-h-[100px]';
-
-  // Strips (`top`, `banner`) are short horizontal bands; lay out title + CTA side by side.
-  const isStrip = pos === 'top' || pos === 'banner';
-
-  const baseStyle = cn(
-    'bg-slate-50 dark:bg-slate-800 relative isolate group overflow-hidden flex flex-col justify-center cursor-pointer transition duration-300',
-    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
-    pos === 'floating'
-      ? 'border border-slate-200/60 dark:border-white/10'
-      : 'border border-slate-200/70 dark:border-white/10 rounded-xl hover:-translate-y-0.5 hover:shadow-md',
-    widthClass,
-    heightClass,
-    className
-  );
+  let activeHeightClass = 'min-h-[110px]';
+  if (pos === 'top') activeHeightClass = 'min-h-[72px] h-[84px]';
+  else if (pos === 'banner') activeHeightClass = 'h-[128px] min-h-0';
+  else if (pos === 'inline') activeHeightClass = 'min-h-[148px] sm:min-h-[184px]';
+  else if (pos === 'article') activeHeightClass = 'min-h-[164px] sm:min-h-[204px]';
+  else if (pos === 'sidebar') activeHeightClass = 'min-h-[220px]';
+  else if (pos === 'vertical') activeHeightClass = 'min-h-[290px]';
+  else if (pos === 'auth') activeHeightClass = 'min-h-[250px] aspect-video sm:aspect-square md:aspect-auto md:h-[300px]';
+  else if (pos === 'mobile-nav') activeHeightClass = 'min-h-[140px]';
+  else if (pos === 'feed') activeHeightClass = 'min-h-[84px] sm:min-h-[96px]';
+  else if (pos === 'modal') activeHeightClass = 'min-h-[100px]';
 
   if (activeAd) {
     const adTargetUrl = typeof activeAd.targetUrl === 'string' ? activeAd.targetUrl.trim() : '';
     const isClickable = activeAd.mediaType !== 'html' && Boolean(adTargetUrl && adTargetUrl !== '#');
     const showMedia = !mediaFailed;
+    const isStrip = pos === 'top' || pos === 'banner' || pos === 'feed';
 
     return (
       <div
@@ -249,20 +336,28 @@ export default function AdBanner({ position, className, municipality, slotIndex 
         role={isClickable ? 'link' : undefined}
         tabIndex={isClickable ? 0 : undefined}
         aria-label={isClickable ? `${dt('Reklamë')}: ${activeAd.title ?? ''}` : undefined}
-        className={cn(baseStyle, !isClickable && 'cursor-default')}
+        className={cn(
+          'bg-slate-900 relative isolate group overflow-hidden flex flex-col justify-center cursor-pointer transition duration-300',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
+          pos === 'floating'
+            ? 'border border-slate-200/60 dark:border-white/10'
+            : 'border border-slate-200/80 dark:border-white/15 rounded-2xl shadow-sm hover:-translate-y-0.5 hover:shadow-lg',
+          widthClass,
+          activeHeightClass,
+          !isClickable && 'cursor-default',
+          className,
+        )}
       >
-        <div className="absolute top-0 right-0 z-10 flex items-center gap-1.5 rounded-bl-lg bg-slate-950/90 px-2.5 py-1 backdrop-blur-sm rtl:left-0 rtl:right-auto rtl:rounded-bl-none rtl:rounded-br-lg">
+        <div className="absolute top-0 right-0 z-10 flex items-center gap-1.5 rounded-bl-xl bg-slate-950/90 px-2.5 py-1 backdrop-blur-sm rtl:left-0 rtl:right-auto rtl:rounded-bl-none rtl:rounded-br-xl">
           {activeAd.target && activeAd.target !== 'Nacionale' && (
             <MunicipalityShield name={activeAd.target} size="xs" />
           )}
-          <span className="text-[10px] font-bold tracking-wider text-white uppercase">
+          <span className="text-[10px] font-black tracking-wider text-white uppercase">
             {activeAd.target && activeAd.target !== 'Nacionale'
               ? `${dt('Sponzorizuar')} · ${activeAd.target}`
               : dt('Sponzorizuar')}
           </span>
         </div>
-
-        <div className="absolute inset-0 -z-10 bg-(--color-sponsor-surface)" />
 
         {showMedia && (activeAd.mediaType === 'image' || activeAd.mediaType === 'gif') && (
           <img
@@ -271,7 +366,7 @@ export default function AdBanner({ position, className, municipality, slotIndex 
             loading="lazy"
             decoding="async"
             onError={() => setMediaFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
           />
         )}
 
@@ -285,42 +380,43 @@ export default function AdBanner({ position, className, municipality, slotIndex 
             preload="metadata"
             aria-hidden="true"
             onError={() => setMediaFailed(true)}
-            className="absolute inset-0 w-full h-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
           />
         )}
 
         {activeAd.mediaType === 'html' && (
-          <div className="absolute inset-0 w-full h-full overflow-hidden">
+          <div className="absolute inset-0 h-full w-full overflow-hidden">
             <React.Suspense fallback={null}>
               <SanitizedAdHtml html={activeAd.mediaUrl} />
             </React.Suspense>
           </div>
         )}
 
-        {/* Slim bottom caption scrim so designed advertiser creatives stay clearly visible */}
         {activeAd.mediaType !== 'html' && (
           <div
             className={cn(
-              'absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent transition-opacity',
+              'absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-transparent',
               isStrip
-                ? 'flex flex-row items-end justify-between gap-3 px-3 pb-2 pt-5 sm:px-4'
-                : 'flex flex-row items-end justify-between gap-3 px-4 pb-3 pt-8 sm:px-5'
+                ? 'flex flex-row items-end justify-between gap-3 px-3.5 pb-2.5 pt-5 sm:px-4'
+                : 'flex flex-row items-end justify-between gap-3 px-4 pb-3.5 pt-8 sm:px-5',
             )}
           >
             <h4
               className={cn(
-                'min-w-0 font-bold text-white leading-tight drop-shadow-sm',
-                isStrip
-                  ? 'line-clamp-1 text-xs sm:text-sm'
-                  : 'line-clamp-2 text-sm sm:text-base tracking-wide'
+                'min-w-0 font-black text-white leading-tight drop-shadow-sm',
+                isStrip ? 'line-clamp-1 text-xs sm:text-sm' : 'line-clamp-2 text-sm sm:text-base',
               )}
             >
               {activeAd.title}
             </h4>
             {isClickable && (
-              <p className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold tracking-wide text-white backdrop-blur-sm">
-                {dt('Shiko Ofertën')} <ExternalLink className="w-3 h-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" aria-hidden="true" />
-              </p>
+              <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-black text-slate-950 shadow-sm">
+                {dt('Shiko Ofertën')}{' '}
+                <ExternalLink
+                  className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                  aria-hidden="true"
+                />
+              </span>
             )}
           </div>
         )}
@@ -328,189 +424,173 @@ export default function AdBanner({ position, className, municipality, slotIndex 
     );
   }
 
-  /**
-   * Unsold slots that render nothing.
-   * Keep house promotion cards ONLY on intentional discovery slots (`top`, `inline`, `sidebar`).
-   */
   if (SILENT_EMPTY_POSITIONS.has(pos)) return null;
 
-  // Contact Info from System Settings (administered in Admin panel)
   const contactPhone = realContactOrEmpty(systemSettings?.adContactPhone);
-  const adSlogan = systemSettings?.adSlogan || 'Përzgjidhni hapësirën që i përshtatet biznesit tuaj dhe promovoni shërbimet tuaja në platformë.';
   const cleanPhone = contactPhone.replace(/\s+/g, '');
-  const cleanWhatsApp = (realContactOrEmpty(systemSettings?.adWhatsApp) || contactPhone || '').replace(/[^0-9+]/g, '');
+  const cleanWhatsApp = (realContactOrEmpty(systemSettings?.adWhatsApp) || contactPhone || '').replace(
+    /[^0-9+]/g,
+    '',
+  );
 
-  const isCompact = pos === 'sidebar' || pos === 'mobile-nav' || pos === 'map';
-  const isTopStrip = pos === 'top' || pos === 'feed' || pos === 'banner';
+  const meta = FORMAT_META[pos] || FORMAT_META.inline;
+  const FormatIcon = meta.icon;
   const sectionDisplay = getAdSectionLabel(currentSection);
-  const slotCaption = slotLabel ? `${sectionDisplay} · ${slotLabel}` : sectionDisplay;
+  const scopeTitle = effectiveMunicipality
+    ? `Komuna e ${effectiveMunicipality}`
+    : '38 Komunat · Nacionale';
 
   return (
     <>
       <div
-        onClick={() => setShowInquiryModal(true)}
+        onClick={openModal}
         onKeyDown={(event) => {
-          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+          if (
+            event.target === event.currentTarget &&
+            (event.key === 'Enter' || event.key === ' ')
+          ) {
             event.preventDefault();
-            setShowInquiryModal(true);
+            openModal();
           }
         }}
         role="group"
         tabIndex={0}
-        aria-label={`${dt('Reklamo këtu')} — ${slotCaption}`}
+        aria-label={`Partneritet — ${sectionDisplay}${slotLabel ? ` · ${slotLabel}` : ''}`}
         className={cn(
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
-          'relative overflow-hidden group rounded-2xl border border-dashed border-slate-300/80 dark:border-white/15',
-          'bg-white/35 dark:bg-slate-900/25 backdrop-blur-[2px]',
-          'transition-all duration-300 cursor-pointer flex flex-col justify-center print:hidden',
-          'hover:border-blue-400/80 dark:hover:border-blue-400/50 hover:bg-white/70 dark:hover:bg-slate-900/55',
-          isTopStrip ? 'min-h-[58px] px-3.5 py-2.5 sm:px-4' : isCompact ? 'p-3.5' : 'px-4 py-3.5 sm:px-5',
+          '@container/ad focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
+          'group relative isolate cursor-pointer overflow-hidden rounded-[20px] print:hidden transition-all duration-300 ease-out',
+          isVerticalSlot
+            ? 'border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/90 p-4 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md dark:border-white/10 dark:from-slate-900 dark:to-slate-900/80 dark:text-white'
+            : isTopStrip
+              ? 'border border-slate-200/75 bg-white/95 px-3.5 py-2.5 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] backdrop-blur-md hover:border-slate-300 sm:px-4.5 dark:border-white/10 dark:bg-slate-900/90 dark:text-white'
+              : 'border border-slate-200/80 bg-gradient-to-br from-white via-white to-slate-50/80 p-4 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md sm:px-5 sm:py-4 dark:border-white/10 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:text-white',
           widthClass,
-          className
+          className,
         )}
       >
+        {/* Subtle Apple editorial top hairline accent */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-blue-500/25 to-transparent opacity-70 transition-opacity group-hover:opacity-100"
+        />
 
-        {isCompact ? (
-          /* Compact Vertical Editorial Card (Sidebar) */
-          <div className="relative z-10 flex w-full flex-col gap-2.5 pl-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
-                  {dt('Reklamo këtu')}
+        {isVerticalSlot ? (
+          /* ── FORMAT A: CLEAN APPLE EDITORIAL VERTICAL PARTNER CARD ── */
+          <div className="relative z-10 flex h-full flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-cyan-400" aria-hidden="true" />
+                  {meta.badge}
                 </span>
+                <FormatIcon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
               </div>
-              {effectiveMunicipality && (
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300">
-                  <MunicipalityShield name={effectiveMunicipality} size="xs" /> {effectiveMunicipality}
-                </span>
-              )}
+
+              <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/70 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
+                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="sm" />
+                <div className="min-w-0 leading-tight">
+                  <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                    Fokusi gjeografik
+                  </span>
+                  <span className="block truncate text-xs font-bold text-slate-900 dark:text-white">{scopeTitle}</span>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-bold leading-snug tracking-tight text-slate-900 dark:text-white">
+                  {meta.headline}
+                </h4>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{meta.sub}</p>
+              </div>
             </div>
 
-            <div>
-              <h4 className="text-sm font-black leading-snug tracking-tight text-slate-900 dark:text-white">
-                {dt('Vendosni biznesin tuaj para qytetarëve të komunës suaj')}
-              </h4>
-              <ul className="mt-2 space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">
-                <li className="flex items-start gap-1.5">
-                  <span aria-hidden="true" className="text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                  <span>{dt('Synim sipas komunës suaj')}</span>
-                </li>
-                <li className="flex items-start gap-1.5">
-                  <span aria-hidden="true" className="text-emerald-600 dark:text-emerald-400 font-bold">✓</span>
-                  <span>{dt('Fushatë e shënuar qartë si reklamë')}</span>
-                </li>
-              </ul>
-            </div>
-
-            <div className="mt-1 flex flex-col gap-1.5">
+            <div className="flex items-center gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
-                className="min-h-9 w-full rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openModal();
+                }}
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
               >
-                {dt('Apliko')}
+                <span>Bëhu Partner</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-9 w-full items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-blue-700 dark:hover:text-blue-300"
+                className="inline-flex min-h-9 items-center justify-center rounded-full border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
               >
-                <span>{dt('Paketat')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Detajet</span>
               </Link>
             </div>
-
-            {(cleanPhone || cleanWhatsApp) && (
-              <div className="flex items-center gap-1.5">
-                {cleanPhone && (
-                  <a
-                    href={`tel:${cleanPhone}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex-1 min-h-8 py-1 bg-white dark:bg-slate-950 hover:bg-blue-50 dark:hover:bg-blue-900/30 hover:text-blue-600 dark:hover:text-blue-400 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-colors border border-slate-200/80 dark:border-white/10"
-                  >
-                    <Phone className="w-3 h-3" aria-hidden="true" />
-                    <span>{dt('Thirr')}</span>
-                  </a>
-                )}
-                {cleanWhatsApp && (
-                  <a
-                    href={`https://wa.me/${cleanWhatsApp.replace('+', '')}?text=${encodeURIComponent(dt('Përshëndetje! Jam i interesuar për reklamim në platformën Qytetari.'))}`}
-                    onClick={(e) => e.stopPropagation()}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex-1 min-h-8 py-1 bg-white dark:bg-slate-950 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 hover:text-emerald-600 dark:hover:text-emerald-400 text-slate-600 dark:text-slate-300 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition-colors border border-slate-200/80 dark:border-white/10"
-                  >
-                    <MessageCircle className="w-3 h-3" aria-hidden="true" />
-                    <span>{dt('WhatsApp')}</span>
-                  </a>
-                )}
-              </div>
-            )}
           </div>
         ) : isTopStrip ? (
-          /* Single-Row Compact Strip (Top discovery slot ~72px) */
-          <div className="relative z-10 flex w-full flex-row items-center justify-between gap-3 pl-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
-                <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
-                <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
-                  {dt('Reklamo këtu')}
-                </span>
+          /* ── FORMAT B: SUBTLE APPLE EDITORIAL STRIP ── */
+          <div className="relative z-10 flex w-full flex-col gap-2 @min-[540px]/ad:flex-row @min-[540px]/ad:items-center @min-[540px]/ad:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 dark:border-white/10 dark:bg-white/5">
+                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="xs" />
               </div>
-              <h4 className="min-w-0 truncate text-xs sm:text-sm font-bold tracking-tight text-slate-700 dark:text-slate-200">
-                {dt('Hapësirë strategjike e lirë')} <span className="font-normal text-slate-500 dark:text-slate-400">· {slotCaption}</span>
-              </h4>
-              {effectiveMunicipality && (
-                <span className="hidden lg:inline-flex shrink-0 items-center gap-1 rounded-md bg-white/90 px-2 py-0.5 text-xs font-bold text-slate-700 border border-slate-200/70 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
-                  <MunicipalityShield name={effectiveMunicipality} size="xs" /> {effectiveMunicipality}
-                </span>
-              )}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">{meta.badge}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{scopeTitle}</span>
+                  <span className="hidden @min-[680px]/ad:inline">· {sectionDisplay}</span>
+                </div>
+                <h4 className="truncate text-xs font-bold tracking-tight text-slate-900 sm:text-[13px] dark:text-white">
+                  {effectiveMunicipality
+                    ? `Hapësirë partneriteti për bizneset e verifikuara në Komunën e ${effectiveMunicipality}`
+                    : meta.headline}
+                </h4>
+              </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="hidden sm:inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-blue-700 dark:hover:text-blue-300"
+                className="hidden min-h-8 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-50/70 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 @min-[600px]/ad:inline-flex dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
               >
-                <span>{dt('Paketat')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Katalogu</span>
               </Link>
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
-                className="min-h-9 whitespace-nowrap rounded-lg bg-blue-700 px-3 sm:px-3.5 py-1.5 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openModal();
+                }}
+                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-slate-900 px-3.5 py-1 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] @min-[540px]/ad:flex-none dark:bg-white dark:text-slate-950"
               >
-                {dt('Apliko')}
+                <span>Bëhu Partner</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
         ) : (
-          /* Editorial Horizontal Card (Inline discovery slot) */
-          <div className="relative z-10 flex w-full flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pl-2">
-            <div className="flex min-w-0 items-start sm:items-center gap-3">
-              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-slate-800">
-                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="sm" />
+          /* ── FORMAT C: CALM APPLE EDITORIAL FEATURE CARD ── */
+          <div className="relative z-10 flex w-full flex-col gap-3 @min-[560px]/ad:flex-row @min-[560px]/ad:items-center @min-[560px]/ad:justify-between">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/90 dark:border-white/10 dark:bg-slate-800/80">
+                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
               </div>
-              <div className="min-w-0">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
-                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
-                    <span className="text-[11px] font-black uppercase tracking-wider text-blue-800 dark:text-blue-200">
-                      {dt('Hapësirë reklamimi')}
-                    </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 rounded border border-slate-200/70 bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
-                    <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="xs" className="sm:hidden" />
-                    {effectiveMunicipality ? `Komuna e ${effectiveMunicipality}` : '38 Komunat · Nacionale'}
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-cyan-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-cyan-400" aria-hidden="true" />
+                    {meta.badge}
                   </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{scopeTitle}</span>
                 </div>
-                <h4 className="line-clamp-2 text-sm sm:text-[15px] font-black tracking-tight text-slate-900 dark:text-white">
-                  {dt('Vendosni biznesin tuaj para qytetarëve të komunës suaj')}
+                <h4 className="mt-0.5 text-sm font-bold leading-snug tracking-tight text-slate-900 sm:text-[15px] dark:text-white">
+                  {effectiveMunicipality
+                    ? `Mbështetni informimin publik me praninë e markës suaj në ${effectiveMunicipality}`
+                    : meta.headline}
                 </h4>
-                <p className="mt-0.5 hidden max-w-2xl text-xs sm:block leading-relaxed text-slate-600 dark:text-slate-300">
-                  {adSlogan}
+                <p className="mt-0.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
+                  {meta.sub} · Konfirmim zyrtar brenda 24 orëve.
                 </p>
               </div>
             </div>
@@ -518,18 +598,21 @@ export default function AdBanner({ position, className, municipality, slotIndex 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setShowInquiryModal(true); }}
-                className="min-h-10 whitespace-nowrap rounded-lg bg-blue-700 px-3.5 sm:px-4 py-2 text-xs font-black text-white shadow-xs transition-colors hover:bg-blue-800"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  openModal();
+                }}
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] @min-[560px]/ad:flex-none dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
               >
-                {dt('Apliko')}
+                <span>Bëhu Partner</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200 dark:hover:border-blue-700 dark:hover:text-blue-300"
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300"
               >
-                <span>{dt('Paketat')}</span>
-                <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Katalogu</span>
               </Link>
               {cleanWhatsApp && (
                 <a
@@ -537,10 +620,20 @@ export default function AdBanner({ position, className, municipality, slotIndex 
                   onClick={(e) => e.stopPropagation()}
                   target="_blank"
                   rel="noreferrer"
-                  className="hidden md:inline-flex min-h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 dark:border-white/10 dark:bg-slate-950 dark:text-slate-300 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-400"
+                  className="hidden min-h-9 items-center justify-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/60 px-3 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 @min-[760px]/ad:inline-flex dark:border-emerald-800/50 dark:bg-emerald-950/30 dark:text-emerald-300"
                 >
-                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{dt('WhatsApp')}</span>
+                </a>
+              )}
+              {cleanPhone && !cleanWhatsApp && (
+                <a
+                  href={`tel:${cleanPhone}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hidden min-h-9 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 @min-[760px]/ad:inline-flex dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{dt('Thirr')}</span>
                 </a>
               )}
             </div>
@@ -548,135 +641,282 @@ export default function AdBanner({ position, className, municipality, slotIndex 
         )}
       </div>
 
-      {/* Direct Ad Inquiry Modal */}
+      {/* Executive Reservation & Expectation Modal */}
       {showInquiryModal && (
         <div
-          className="fixed inset-0 z-[99999] flex items-end justify-center overflow-y-auto bg-slate-900/60 p-0 md:backdrop-blur-md animate-in fade-in duration-200 sm:items-center sm:p-4"
+          className="fixed inset-0 z-[99999] flex items-end justify-center overflow-y-auto bg-slate-950/65 p-0 md:backdrop-blur-md sm:items-center sm:p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowInquiryModal(false);
+            if (event.target === event.currentTarget) {
+              setShowInquiryModal(false);
+              setSubmittedRef(null);
+            }
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby={dialogTitleId}
-            className="relative max-h-[100dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-slate-200 bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-2xl sm:max-h-[92dvh] sm:rounded-2xl sm:p-6 md:p-8 dark:border-white/10 dark:bg-slate-900"
+            className="relative max-h-[96dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-0 dark:border-white/10 dark:bg-slate-900"
           >
-            <button
-              type="button"
-              onClick={() => setShowInquiryModal(false)}
-              aria-label={dt('Mbyll')}
-              className="absolute top-3 right-3 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition-colors hover:text-slate-800 rtl:left-3 rtl:right-auto dark:bg-slate-800 dark:text-slate-300 dark:hover:text-white"
-            >
-              <X className="w-4 h-4" aria-hidden="true" />
-            </button>
-            <div className="mb-5 flex items-center gap-3 pe-10">
-              <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 flex items-center justify-center shadow-sm shrink-0">
-                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
-              </div>
-              <div>
-                <h3 id={dialogTitleId} className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
-                  {dt('Kërkesë për Reklamim')}
-                </h3>
-                <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
-                  {dt('Pozicioni:')} <strong className="text-slate-700 dark:text-slate-200 capitalize">{position}</strong> {effectiveMunicipality ? `• Komuna e ${effectiveMunicipality}` : '• Gjithë Kosova (38 Komuna)'}
-                </p>
+            {/* Modal Top Header */}
+            <div className="relative bg-gradient-to-r from-[#071426] via-[#0b1f3a] to-[#13325c] px-5 py-5 text-white sm:px-6">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowInquiryModal(false);
+                  setSubmittedRef(null);
+                }}
+                aria-label={dt('Mbyll')}
+                className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <div className="flex items-center gap-3.5 pr-10">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10">
+                  <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
+                </div>
+                <div>
+                  <span className="inline-block rounded-md bg-[#f0c75e] px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-950">
+                    {meta.badge}
+                  </span>
+                  <h3 id={dialogTitleId} className="mt-1 text-lg font-black tracking-tight text-white sm:text-xl">
+                    {submittedRef ? 'Kërkesa u Regjistrua me Sukses' : dt('Kërkesë për Reklamim')}
+                  </h3>
+                  <p className="text-xs font-medium text-slate-300">
+                    {scopeTitle} · Rubrika: {sectionDisplay}
+                  </p>
+                </div>
               </div>
             </div>
 
-              <form onSubmit={handleInquirySubmit} className="space-y-4">
-                <input
-                  type="text"
-                  name="website"
-                  value={inquiryForm.website}
-                  onChange={e => setInquiryForm({ ...inquiryForm, website: e.target.value })}
-                  tabIndex={-1}
-                  autoComplete="off"
-                  aria-hidden="true"
-                  className="hidden"
-                />
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    {dt('Emri & Mbiemri *')}
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={inquiryForm.name}
-                    onChange={e => setInquiryForm({ ...inquiryForm, name: e.target.value })}
-                    placeholder={dt('psh. Agron Krasniqi')}
-                    className="w-full min-h-11 px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-base sm:text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white font-medium transition-colors"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    {dt('Emri i Biznesit / Kompanisë')}
-                  </label>
-                  <input
-                    type="text"
-                    value={inquiryForm.businessName}
-                    onChange={e => setInquiryForm({ ...inquiryForm, businessName: e.target.value })}
-                    placeholder={dt('psh. Auto Servis Prishtina')}
-                    className="w-full min-h-11 px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-base sm:text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white font-medium transition-colors"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                      {dt('Numri i Telefonit *')}
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={inquiryForm.phone}
-                      onChange={e => setInquiryForm({ ...inquiryForm, phone: e.target.value })}
-                      placeholder={dt('+383 4X XXX XXX')}
-                      className="w-full min-h-11 px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-base sm:text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white font-medium transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                      {dt('Email Adresa')}
-                    </label>
-                    <input
-                      type="email"
-                      value={inquiryForm.email}
-                      onChange={e => setInquiryForm({ ...inquiryForm, email: e.target.value })}
-                      placeholder={dt('info@kompania.com')}
-                      className="w-full min-h-11 px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-base sm:text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white font-medium transition-colors"
-                    />
+            {submittedRef ? (
+              /* ── POST-SUBMISSION EXPECTATION & RECEIPT SCREEN ── */
+              <div className="space-y-4 p-5 sm:p-6">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-center dark:border-emerald-500/30 dark:bg-emerald-950/25">
+                  <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  <p className="mt-2 text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                    Kodi i Kërkesës Suaj
+                  </p>
+                  <div className="mt-1 flex items-center justify-center gap-2">
+                    <span className="font-mono text-2xl font-black tracking-wider text-slate-950 dark:text-white">
+                      {submittedRef}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(submittedRef);
+                        toast.success('Kodi u kopjua.');
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300"
+                      aria-label="Kopjo kodin"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                    {dt('Shënime ose format i preferuar')}
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={inquiryForm.notes}
-                    onChange={e => setInquiryForm({ ...inquiryForm, notes: e.target.value })}
-                    placeholder={dt('psh. Dëshiroj reklamë në Ballinë dhe Hartë për 1 muaj')}
-                    className="w-full min-h-11 px-4 py-3 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl text-base sm:text-sm outline-none focus:border-blue-500 text-slate-900 dark:text-white font-medium transition-colors custom-scrollbar"
-                  />
+
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-slate-800/50">
+                  <p className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    Çfarë duhet të prisni tani?
+                  </p>
+                  <ol className="mt-3 space-y-2.5 text-xs">
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 font-mono text-[10px] font-black text-white">
+                        ✓
+                      </span>
+                      <div>
+                        <strong className="text-slate-900 dark:text-white">1. Rezervimi paraprak u ruajt</strong>
+                        <p className="text-slate-600 dark:text-slate-400">Pozicioni për {scopeTitle} u shënua në sistem.</p>
+                      </div>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0b1f3a] font-mono text-[10px] font-black text-white dark:bg-blue-600">
+                        2
+                      </span>
+                      <div>
+                        <strong className="text-slate-900 dark:text-white">2. Kontakt nga ekipi brenda 24 orëve</strong>
+                        <p className="text-slate-600 dark:text-slate-400">Ju dërgojmë ofertën zyrtare dhe detajet e faturimit.</p>
+                      </div>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-300 font-mono text-[10px] font-black text-slate-800 dark:bg-slate-700 dark:text-slate-200">
+                        3
+                      </span>
+                      <div>
+                        <strong className="text-slate-900 dark:text-white">3. Verifikimi i kreativit & Publikimi Live</strong>
+                        <p className="text-slate-600 dark:text-slate-400">Fushata del menjëherë live në komunën dhe pozicionin e zgjedhur.</p>
+                      </div>
+                    </li>
+                  </ol>
                 </div>
-                <div className="pt-4 flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end sm:gap-3 border-t border-slate-100 dark:border-white/10 mt-2">
+
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {cleanWhatsApp && (
+                    <a
+                      href={`https://wa.me/${cleanWhatsApp.replace('+', '')}?text=${encodeURIComponent(`Përshëndetje! Dërgova kërkesën për reklamim me kod ${submittedRef} (${scopeTitle}).`)}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white transition hover:bg-emerald-700"
+                    >
+                      <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                      Përshpejto në WhatsApp
+                    </a>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setShowInquiryModal(false)}
-                    className="min-h-11 px-5 py-3 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+                    onClick={() => {
+                      setShowInquiryModal(false);
+                      setSubmittedRef(null);
+                    }}
+                    className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-[#0b1f3a] px-4 text-xs font-black text-white dark:bg-blue-600"
                   >
-                    {dt('Anulo')}
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="min-h-11 px-6 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-xl text-xs font-black tracking-wide flex items-center justify-center gap-2 shadow-md shadow-blue-500/20 transition active:scale-95"
-                  >
-                    <Send className="w-4 h-4 rtl:-scale-x-100" aria-hidden="true" />
-                    <span>{isSubmitting ? dt('Po dërgohet...') : dt('Dërgo Kërkesën')}</span>
+                    Mbyll Dritaren
                   </button>
                 </div>
-              </form>
+              </div>
+            ) : (
+              <div className="p-5 sm:p-6">
+                {/* 3-Step SLA Expectation Strip */}
+                <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50 p-2 text-center text-[11px] dark:border-white/10 dark:bg-slate-800/60">
+                  <div className="rounded-lg bg-white px-2 py-1.5 shadow-2xs dark:bg-slate-900">
+                    <span className="block font-black text-slate-900 dark:text-white">01 · Apliko</span>
+                    <span className="block text-[10px] text-slate-500">30 sekonda</span>
+                  </div>
+                  <div className="rounded-lg bg-white px-2 py-1.5 shadow-2xs dark:bg-slate-900">
+                    <span className="block font-black text-slate-900 dark:text-white">02 · Oferta</span>
+                    <span className="block text-[10px] text-emerald-600 dark:text-emerald-400">Brenda 24h</span>
+                  </div>
+                  <div className="rounded-lg bg-white px-2 py-1.5 shadow-2xs dark:bg-slate-900">
+                    <span className="block font-black text-slate-900 dark:text-white">03 · Live</span>
+                    <span className="block text-[10px] text-slate-500">{effectiveMunicipality || '38 Komuna'}</span>
+                  </div>
+                </div>
+
+                <form onSubmit={handleInquirySubmit} className="space-y-3.5">
+                  <input
+                    type="text"
+                    name="website"
+                    value={inquiryForm.website}
+                    onChange={(e) => setInquiryForm({ ...inquiryForm, website: e.target.value })}
+                    tabIndex={-1}
+                    autoComplete="off"
+                    aria-hidden="true"
+                    className="hidden"
+                  />
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        {dt('Emri & Mbiemri *')}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={inquiryForm.name}
+                        onChange={(e) => setInquiryForm({ ...inquiryForm, name: e.target.value })}
+                        placeholder={dt('psh. Agron Krasniqi')}
+                        className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        {dt('Emri i Biznesit / Kompanisë')}
+                      </label>
+                      <input
+                        type="text"
+                        value={inquiryForm.businessName}
+                        onChange={(e) => setInquiryForm({ ...inquiryForm, businessName: e.target.value })}
+                        placeholder={dt('psh. Auto Servis Prishtina')}
+                        className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        {dt('Numri i Telefonit *')}
+                      </label>
+                      <input
+                        type="tel"
+                        required
+                        value={inquiryForm.phone}
+                        onChange={(e) => setInquiryForm({ ...inquiryForm, phone: e.target.value })}
+                        placeholder={dt('+383 4X XXX XXX')}
+                        className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        {dt('Email Adresa')}
+                      </label>
+                      <input
+                        type="email"
+                        value={inquiryForm.email}
+                        onChange={(e) => setInquiryForm({ ...inquiryForm, email: e.target.value })}
+                        placeholder={dt('info@kompania.com')}
+                        className="min-h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      Kohëzgjatja e Preferuar
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {['1 Javë', '2 Javë (Më e kërkuara)', '1 Muaj VIP'].map((dur) => (
+                        <button
+                          key={dur}
+                          type="button"
+                          onClick={() => setInquiryForm({ ...inquiryForm, duration: dur })}
+                          className={cn(
+                            'min-h-10 rounded-xl border px-2 py-1.5 text-xs font-black transition',
+                            inquiryForm.duration === dur
+                              ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white dark:border-blue-500 dark:bg-blue-600'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
+                          )}
+                        >
+                          {dur.replace(' (Më e kërkuara)', '')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                      {dt('Shënime ose format i preferuar')}
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={inquiryForm.notes}
+                      onChange={(e) => setInquiryForm({ ...inquiryForm, notes: e.target.value })}
+                      placeholder={dt('psh. Dëshiroj reklamë në Ballinë dhe Hartë për 1 muaj')}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none focus:border-blue-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                    />
+                  </div>
+
+                  <div className="mt-2 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-end sm:gap-3 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => setShowInquiryModal(false)}
+                      className="min-h-11 rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    >
+                      {dt('Anulo')}
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#0b1f3a] px-6 py-2.5 text-xs font-black text-white shadow-md transition hover:bg-blue-900 active:scale-95 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-500"
+                    >
+                      <Send className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                      <span>{isSubmitting ? dt('Po dërgohet...') : dt('Dërgo Kërkesën')}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
           </div>
         </div>
       )}

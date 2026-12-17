@@ -5,7 +5,6 @@ import {
   FileText, ArrowRight,
   Lightbulb,
 } from 'lucide-react';
-import AdBanner from '../AdBanner.tsx';
 
 
 /**
@@ -18,7 +17,7 @@ import AdBanner from '../AdBanner.tsx';
  * something new". Both feed the platform's core loop, so they are worth the
  * space rather than being pushed below the fold.
  */
-export function DashboardEngagementBlock({ municipality }: { municipality?: string }) {
+export function DashboardEngagementBlock(_props: { municipality?: string }) {
   const navigate = useNavigate();
   const [trackId, setTrackId] = useState('');
 
@@ -36,9 +35,7 @@ export function DashboardEngagementBlock({ municipality }: { municipality?: stri
 
   return (
     <div className="space-y-5">
-      <AdBanner position="inline" className="max-w-none" municipality={municipality} />
-
-      {/* ── NIVELI 2: DY KARTELA KRAH PËR KRAH ──────────────────────────── */}
+      {/* ── DY KARTELA KRAH PËR KRAH ──────────────────────────── */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Track ID — dark, high contrast, the primary "I already filed" action. */}
         <section

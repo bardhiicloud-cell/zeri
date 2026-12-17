@@ -16,6 +16,7 @@ import { canAccessAdmin } from '../../lib/adminPermissions';
 import { useThemePreference } from '../../lib/themePreference';
 import { MunicipalitySwitcher } from './MunicipalitySwitcher.tsx';
 import { MunicipalityShield } from '../MunicipalityShield';
+import { BrandMark } from '../BrandLogo';
 import { PulseRadarMark } from '../CivicIcons';
 import { ResponseNotificationsBell } from '../NewNewsBadge';
 import { LANGUAGE_OPTIONS } from '../../lib/languageConstants';
@@ -78,10 +79,37 @@ const CREATE_ACTIONS = [
 /** Municipalities surfaced as one-tap chips before the full 38-name picker. */
 const SCOPE_SHORTCUTS = ['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë'] as const;
 
+const HERITAGE_MISSION_LINKS = [
+  {
+    href: '/kosova',
+    label: 'Kosova · Historia & Turizmi',
+    sub: '10 kapituj të dokumentuar & vendet më të bukura',
+    badge: '01',
+    tourMenu: '/kosova',
+    emblem: '/heritage/stema-kosoves.png',
+    bg: 'border-blue-200/80 bg-gradient-to-r from-[#0a1b4d] to-[#163888] text-white',
+  },
+  {
+    href: '/historia-e-uck',
+    label: 'Historia e UÇK-së',
+    sub: 'Dëshmorët, familjet legjendare & arkivi i luftës',
+    badge: '02',
+    emblem: '/heritage/emblema-uck.webp',
+    bg: 'border-rose-300/40 bg-gradient-to-r from-[#2c050c] via-[#5c0a18] to-[#991026] text-white',
+  },
+  {
+    href: '/zeri-qytetar',
+    label: 'Zëri i Qytetarëve',
+    sub: 'Raportimi, sondazhet & gazetaria kundër korrupsionit',
+    badge: '03',
+    emblem: null,
+    bg: 'border-teal-300/40 bg-gradient-to-r from-[#07182b] via-[#0d3e55] to-[#176f7a] text-white',
+  },
+] as const;
+
 /** Module groups, mirroring the desktop sidebar's vocabulary. */
 const GROUP_SPECS: { id: string; title: string; hrefs: string[] }[] = [
   { id: 'primary', title: 'Kryesore', hrefs: ['/', '/raporto', '/raportet-e-mia', '/harta', '/detailed-registry', '/lajme'] },
-  { id: 'kosova', title: 'Kosova & Historia', hrefs: ['/kosova'] },
   { id: 'participate', title: 'Pjesëmarrja qytetare', hrefs: ['/Idea', '/sondazhet', '/projektet'] },
   {
     id: 'services',
@@ -138,7 +166,7 @@ export function MobileNav() {
   const activeScope = scoped ? scopeKey(userMunicipality) : ALL_SCOPE;
 
   const grouped = useMemo(() => {
-    const claimed = new Set(GROUP_SPECS.flatMap((spec) => spec.hrefs));
+    const claimed = new Set([...GROUP_SPECS.flatMap((spec) => spec.hrefs), '/kosova']);
     const groups = GROUP_SPECS.map((spec) => ({
       id: spec.id,
       title: spec.title,
@@ -621,8 +649,8 @@ export function MobileNav() {
                               {label ?? dt('Mysafir')}
                             </p>
                             <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400">
-                              <span className={`h-1.5 w-1.5 rounded-full ${label ? 'bg-emerald-400' : 'animate-pulse bg-slate-300'}`} aria-hidden="true" />
-                              {label ? dt('Mysafir i identifikuar') : dt('Po caktohet ID-ja…')}
+                              <span className={`h-1.5 w-1.5 rounded-full ${label ? 'bg-emerald-400' : 'bg-blue-400'}`} aria-hidden="true" />
+                              {label ? dt('Mysafir i identifikuar') : 'Vizitor pa llogari'}
                             </p>
                           </div>
                         </div>
@@ -650,6 +678,41 @@ export function MobileNav() {
                     </div>
                   </section>
                 )}
+
+                {/* 1. Kosova Histori → 2. Historia e UÇK-së → 3. Zëri i Qytetarëve */}
+                <section aria-label="Kosova, UÇK dhe Zëri i Qytetarëve" className="mb-4 space-y-2">
+                  <p className="px-1 text-[11px] font-black uppercase tracking-[0.16em] text-slate-400">
+                    Identiteti & Misioni
+                  </p>
+                  {HERITAGE_MISSION_LINKS.map((item) => (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      data-tour-menu={'tourMenu' in item ? item.tourMenu : undefined}
+                      onClick={close}
+                      className={cn(
+                        'flex items-center gap-3 rounded-2xl border p-3 shadow-xs transition-transform active:scale-[0.98]',
+                        item.bg,
+                      )}
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10">
+                        {item.emblem ? (
+                          <img src={item.emblem} alt="" width={24} height={24} className="h-6 w-6 object-contain" />
+                        ) : (
+                          <BrandMark className="h-6 w-6" />
+                        )}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] font-black text-amber-300">{item.badge}</span>
+                          <span className="truncate text-sm font-black">{item.label}</span>
+                        </span>
+                        <span className="block truncate text-[11px] font-medium text-white/80">{item.sub}</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-white/75" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </section>
 
                 {/* Featured Institutional Pulsi Qytetar Live banner inside the command sheet */}
                 <Link

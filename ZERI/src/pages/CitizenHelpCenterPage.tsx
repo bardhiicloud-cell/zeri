@@ -160,6 +160,8 @@ export default function CitizenHelpCenterPage() {
         }
       />
 
+      <AdBanner position="top" slotIndex={0} slotLabel="Ndihma · Krye" className="max-w-none" />
+
       {/* Emergency */}
       <section aria-labelledby="emergency-help" className="au-tile flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
@@ -171,6 +173,8 @@ export default function CitizenHelpCenterPage() {
         </div>
         <a href="tel:112" className="au-btn !bg-rose-600 text-white">{dt('Telefono 112')}</a>
       </section>
+
+      <AdBanner position="inline" slotIndex={1} slotLabel="Ndihma · Mes" className="max-w-none" />
 
       {/* Guides: one column list on the left, filters above. */}
       <AuraSection id="guides" title={dt('Artikujt')} action={<span className="au-sub text-[12px]" role="status">{results.length} {dt('artikuj')}</span>}>
@@ -216,11 +220,7 @@ export default function CitizenHelpCenterPage() {
 
       <p className="au-sub text-center text-[13px]">{dt('Nuk e gjetët përgjigjen?')} <Link to="/kontakt" className="font-semibold text-[var(--au-accent)]">{dt('Na shkruani')}</Link></p>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Ndihma" className="max-w-none" />
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
-        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
-      </div>
+      <AdBanner position="banner" slotIndex={2} slotLabel="Ndihma · Fund" className="max-w-none" />
     </AuraPage>
   );
 }

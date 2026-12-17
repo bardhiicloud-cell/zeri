@@ -347,15 +347,21 @@ export default function Dashboard() {
         </div>
         )}
 
-        {/* Live Civic Pulse Hub: Citizen Passport, Daily Streak, 3 Micro-Missions & Live Civic Reels */}
-        <CivicPulseStrip reports={scopedReports} polls={polls} />
+        {/* 1. Kosova (Histori & Turizëm) → 2. Historia e UÇK-së → 3. Zëri i Qytetarëve */}
+        <React.Suspense
+          fallback={
+            <div className="grid min-h-[220px] grid-cols-1 gap-3 md:grid-cols-3 md:gap-4" aria-hidden="true">
+              <div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" />
+              <div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" />
+              <div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" />
+            </div>
+          }
+        >
+          <HeritageHomeBand />
+        </React.Suspense>
 
-        {/* Below-the-fold archive cards are loaded only as the visitor approaches them. */}
-        <DeferredSection className="min-h-[220px]" rootMargin="250px 0px">
-          <React.Suspense fallback={<div className="grid min-h-[220px] grid-cols-1 gap-3 md:grid-cols-3 md:gap-4" aria-hidden="true"><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /><div className="min-h-[210px] rounded-2xl bg-slate-100 dark:bg-slate-900" /></div>}>
-            <HeritageHomeBand />
-          </React.Suspense>
-        </DeferredSection>
+        {/* Live Civic Pulse Hub: Citizen Passport, Daily Missions & Live Civic Dispatches */}
+        <CivicPulseStrip reports={scopedReports} allReports={reports} polls={polls} />
 
         {/* Primary actions replaced the four KPI counters: those numbers now live on /statistikat. */}
         <QuickAccessGrid />

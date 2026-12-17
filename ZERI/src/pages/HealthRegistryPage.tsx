@@ -695,6 +695,8 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
           <strong>{dt('Shënim i rëndësishëm:')}</strong> {dt('Regjistri koordinon kërkesat qytetare dhe nuk zëvendëson këshillën, diagnozën apo kujdesin urgjent mjekësor.')}
         </AuraNote>
 
+        <AdBanner position="inline" slotIndex={1} slotLabel="Shëndetësia · Mes" className="max-w-none" />
+
         {/* Key figures: one strip instead of five cards */}
         {totalCount > 0 && <dl className="au-tile grid grid-cols-2 divide-[var(--au-line)] sm:grid-cols-5 sm:divide-x" aria-label={dt('Të dhëna personale të mbrojtura')}>
           {[
@@ -1210,11 +1212,8 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
           Strategic footer slot at the true bottom of the registry (below all tabs).
           Renders nothing when unsold — never sits between the reader and a case or tab.
         */}
-        <div className="pt-4">
-          <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Shëndetësia Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shëndetësia Fund" className="max-w-none" />
-        </div>
+        <div className="pt-6">
+          <AdBanner position="banner" slotIndex={2} slotLabel="Shëndetësia · Fund" className="max-w-none" />
         </div>
       </div>
 

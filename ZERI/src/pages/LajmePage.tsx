@@ -431,6 +431,24 @@ export default function LajmePage() {
             </div>
           </div>
 
+          <nav aria-label="Navigimi i shpejtë" className="hidden items-center gap-1 lg:flex">
+            {[
+              { to: '/', label: 'Ballina' },
+              { to: '/pulsi', label: 'Pulsi Live' },
+              { to: '/harta', label: 'Harta' },
+              { to: '/komunat', label: 'Komunat' },
+              { to: '/sondazhet', label: 'Sondazhet' },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {mineMunicipality && (
               <button

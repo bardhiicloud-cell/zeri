@@ -613,7 +613,7 @@ async function startServer() {
             ? ["http://127.0.0.1:9099", "http://127.0.0.1:8080", "http://127.0.0.1:9199"]
             : []),
         ],
-        frameSrc: ["'self'", "https://accounts.google.com", "https://*.firebaseapp.com", "https://www.google.com/recaptcha/", "https://recaptcha.google.com/recaptcha/", "https://www.youtube.com", "https://www.youtube-nocookie.com"],
+        frameSrc: ["'self'", "https://accounts.google.com", "https://ai-studio-ba83412d-22cf-4764-9885-a01600d542ae.firebaseapp.com", "https://zeriqytetarve.firebaseapp.com", "https://www.google.com/recaptcha/", "https://recaptcha.google.com/recaptcha/", "https://www.youtube.com", "https://www.youtube-nocookie.com"],
         objectSrc: ["'none'"],
         baseUri: ["'self'"],
         formAction: ["'self'"],
@@ -3014,6 +3014,11 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
     const immutableMaxAge = 'public, max-age=31536000, immutable';
     const revalidate = 'no-cache, must-revalidate';
 
+    app.get('/.well-known/security.txt', (_req, res) => {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.type('text/plain; charset=utf-8').sendFile(path.join(distPath, '.well-known', 'security.txt'));
+    });
+
     app.use(express.static(distPath, {
       // /raporto must not 301 to /raporto/ because dist/raporto/ exists (prerendered
       // page): the fallback below serves dist/raporto/index.html at the clean URL.
@@ -3051,7 +3056,9 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
       // A request that names a file is a missing asset, not a client-side route.
       // Serving index.html for it would return HTML for a .js request and break
       // the module loader with a MIME-type error.
-      if (req.path.includes('.') || req.path.startsWith('/assets/')) {
+      // Block dotfile probes (/.DS_Store, /.idea/workspace.xml, /.svn/entries, /.env)
+      // while allowing /.well-known/security.txt served by express.static above.
+      if (req.path.startsWith('/.') || req.path.includes('.') || req.path.startsWith('/assets/')) {
         return res.status(404).type('text/plain').send('Not Found');
       }
       res.setHeader('Cache-Control', revalidate);

@@ -10,6 +10,7 @@ import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
 import { ALL_SIDEBAR_LINKS, LEGAL_NAV, TOP_NAV_HREFS, isNavActive, type NavLink } from '../../lib/navigation';
 import { SOCIAL_LINKS } from '../SocialIcons';
+import { BrandMark } from '../BrandLogo';
 import { canAccessAdmin } from '../../lib/adminPermissions';
 import { MunicipalitySwitcher } from './MunicipalitySwitcher';
 
@@ -46,18 +47,39 @@ const SIDEBAR_SUPPRESSED_HREFS: ReadonlySet<string> = new Set([
   ...TOP_NAV_HREFS,
   '/raporto',
   '/trackid',
+  '/kosova',
 ]);
+
+const HERITAGE_MISSION_LINKS = [
+  {
+    href: '/kosova',
+    label: 'Kosova · Historia',
+    badge: '01',
+    tourMenu: '/kosova',
+    emblem: '/heritage/stema-kosoves.png',
+    tone: 'text-blue-700 dark:text-blue-300',
+  },
+  {
+    href: '/historia-e-uck',
+    label: 'Historia e UÇK-së',
+    badge: '02',
+    emblem: '/heritage/emblema-uck.webp',
+    tone: 'text-rose-700 dark:text-rose-300',
+  },
+  {
+    href: '/zeri-qytetar',
+    label: 'Zëri i Qytetarëve',
+    badge: '03',
+    emblem: null,
+    tone: 'text-teal-700 dark:text-teal-300',
+  },
+] as const;
 
 const GROUP_SPECS: { id: string; title: string; hrefs: string[] }[] = [
   {
     id: 'primary',
     title: 'Kryesore',
     hrefs: ['/', '/raporto', '/harta', '/detailed-registry', '/trackid'],
-  },
-  {
-    id: 'kosova',
-    title: 'Kosova & Historia',
-    hrefs: ['/kosova'],
   },
   {
     id: 'participate',
@@ -149,6 +171,58 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
         aria-label={dt('Modulet qytetare')}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2 [overscroll-behavior:contain] [scrollbar-width:thin]"
       >
+        <div className="mb-3">
+          {!collapsed && (
+            <>
+              <h2 className="mb-1 px-2.5 text-xs font-black uppercase tracking-[0.12em] text-slate-600 dark:text-slate-400">
+                Identiteti & Misioni
+              </h2>
+              <div className="mb-1.5 h-px bg-slate-100 dark:bg-white/5" />
+            </>
+          )}
+          <ul className="space-y-0.5">
+            {HERITAGE_MISSION_LINKS.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <li key={item.href}>
+                  <Link
+                    to={item.href}
+                    data-tour-menu={'tourMenu' in item ? item.tourMenu : undefined}
+                    onClick={onNavigate}
+                    aria-current={active ? 'page' : undefined}
+                    title={collapsed ? item.label : undefined}
+                    className={cn(
+                      'group relative flex h-8 items-center rounded-lg py-1.5 text-[13px] font-bold transition-colors',
+                      collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5',
+                      active
+                        ? 'bg-slate-100 text-slate-900 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-blue-600 dark:bg-slate-800 dark:text-white'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white',
+                    )}
+                  >
+                    {item.emblem ? (
+                      <img
+                        src={item.emblem}
+                        alt=""
+                        width={18}
+                        height={18}
+                        className="h-[18px] w-[18px] shrink-0 object-contain"
+                      />
+                    ) : (
+                      <BrandMark className="h-[18px] w-[18px] shrink-0" />
+                    )}
+                    {!collapsed && (
+                      <>
+                        <span className="flex-1 truncate leading-none">{item.label}</span>
+                        <span className={cn('font-mono text-[10px] font-black opacity-75', item.tone)}>{item.badge}</span>
+                      </>
+                    )}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
         {grouped.map((group) =>
           group.items.length === 0 ? null : (
             <div key={group.id} className="mb-3 last:mb-0">

@@ -526,6 +526,8 @@ export default function DonationsPage() {
           ))}
         </section>
 
+        <AdBanner position="inline" slotIndex={1} slotLabel="Donacionet · Mes" className="mb-6 max-w-none" />
+
         {isApplying && (
           <div className="mb-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none relative overflow-hidden">
             <div className="absolute top-0 left-0 w-2 h-full bg-rose-600" />
@@ -1182,10 +1184,9 @@ export default function DonationsPage() {
           </section>
         )}
 
-        {/* Discreet footer ad slot: strictly below all humanitarian content */}
-        <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Donacionet Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Donacionet Fund" className="max-w-none" />
+        {/* Discreet closing billboard: strictly below all humanitarian content */}
+        <div className="mt-8">
+          <AdBanner position="banner" slotIndex={2} slotLabel="Donacionet · Fund" className="max-w-none" />
         </div>
 
         <AnimatePresence>

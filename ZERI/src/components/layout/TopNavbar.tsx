@@ -301,17 +301,21 @@ export function TopNavbar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }
           </div>
         ) : (
           <>
-          {currentUser && (
-            <span
-              data-testid="guest-id"
-              title={dt('ID-ja juaj si mysafir')}
-              className="hidden h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pl-1 pr-3 text-xs font-semibold tracking-tight text-slate-700 lg:inline-flex dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-600 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20" aria-hidden="true">M</span>
-              {(currentUser as { guestLabel?: string }).guestLabel
-                ?? (currentUser.name?.startsWith('Mysafir-') ? currentUser.name : dt('Mysafir • po caktohet…'))}
-            </span>
-          )}
+          {(() => {
+            const guestBadge =
+              (currentUser as { guestLabel?: string } | null)?.guestLabel ??
+              (currentUser?.name?.startsWith('Mysafir-') ? currentUser.name : null);
+            return guestBadge ? (
+              <span
+                data-testid="guest-id"
+                title={dt('ID-ja juaj si mysafir')}
+                className="hidden h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pl-1.5 pr-3 text-xs font-semibold tracking-tight text-slate-700 lg:inline-flex dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+              >
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-[11px] font-bold text-indigo-600 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-400/20" aria-hidden="true">M</span>
+                <span>{guestBadge}</span>
+              </span>
+            ) : null;
+          })()}
           <Link
             to="/login"
             className="hidden h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-black text-white transition-colors hover:bg-slate-800 sm:inline-flex dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"

@@ -1,0 +1,26 @@
+# Zëri Qytetarëve (zeriqytetarve.com)
+
+> Platforma kombëtare e angazhimit qytetar, llogaridhënies komunale dhe informimit të verifikuar në të 38 komunat e Republikës së Kosovës.
+
+## Çfarë është Zëri Qytetarëve?
+Zëri Qytetarëve është platformë publike digjitale pa pagesë (0 € për qytetarët) që u mundëson banorëve të 38 komunave të Kosovës dhe mërgatës të raportojnë probleme të infrastrukturës dhe shërbimeve publike, të gjurmojnë zgjidhjen e tyre me kod unik (Track ID), të votojnë në sondazhe publike, të dërgojnë sinjalizime në redaksi dhe të konsultojnë arkivin e dokumentuar të historisë së Kosovës dhe Ushtrisë Çlirimtare të Kosovës (UÇK).
+
+## Seksionet Kryesore Publike
+- [Ballina](https://zeriqytetarve.com/): Pasaporta qytetare live, statistikat aktuale dhe hyrja në 38 komuna.
+- [Pulsi Qytetar Live](https://zeriqytetarve.com/pulsi): Radari i dëshmive nga terreni dhe renditja e performancës së 38 komunave.
+- [Raporto një Problem](https://zeriqytetarve.com/raporto): Dërgim i raportimit me foto, GPS dhe kod gjurmimi `ZQ-ID`.
+- [Raportet e Mia & Track ID](https://zeriqytetarve.com/raportet-e-mia): Gjurmimi hap pas hapi i çdo dërgese (`ZQ-`, `LJ-`, `HC-`, `DN-`).
+- [Harta Interaktive](https://zeriqytetarve.com/harta): Harta gjeografike e çështjeve të raportuara sipas komunës dhe urgjencës.
+- [Regjistri Publik i Raporteve](https://zeriqytetarve.com/detailed-registry): Arkivi i hapur i të gjitha rasteve të verifikuara.
+- [Qendra e Transparencës](https://zeriqytetarve.com/transparenca): Tregues të verifikueshëm të zgjidhjes dhe eksportim CSV/PDF.
+- [Komunat e Kosovës](https://zeriqytetarve.com/komunat): Pasqyra dhe kontaktet për të 38 komunat e Republikës së Kosovës.
+- [Lajmet e Verifikuara](https://zeriqytetarve.com/lajme): Gazetari në interes publik, antikorrupsion dhe njoftime komunale.
+- [Lajmëro Redaksinë](https://zeriqytetarve.com/lajmero): Sportel i sigurt dhe anonim për sinjalizuesit me mbrojtje të burimit.
+- [Sondazhet Publike](https://zeriqytetarve.com/sondazhet): Votim qytetar mbi prioritetet lokale dhe kombëtare.
+- [Kosova — Historia & Turizmi](https://zeriqytetarve.com/kosova): 10 kapituj me burime parësore mbi historinë, kulturën dhe turizmin e Kosovës.
+- [Historia e UÇK-së](https://zeriqytetarve.com/historia-e-uck): Arkiv dokumentar i luftës çlirimtare me standarde rigoroze verifikimi.
+
+## Privatësia, Ligjshmëria dhe Siguria
+- [Politika e Privatësisë](https://zeriqytetarve.com/privatesia): Përputhshmëri e plotë me Ligjin Nr. 06/L-082 për Mbrojtjen e të Dhënave Personale në Kosovë dhe GDPR.
+- [Kushtet e Përdorimit](https://zeriqytetarve.com/kushtet-e-perdorimit): Rregullat e publikimit, verifikimit dhe moderimit kundër abuzimit.
+- [Kontakt](https://zeriqytetarve.com/kontakt): Kanali zyrtar i komunikimit me ekipin e platformës.

@@ -59,6 +59,8 @@ export default function ProjektetPage() {
         </p>
       </AuraNote>
 
+      <AdBanner position="inline" slotIndex={1} slotLabel="Projektet · Mes" className="my-4 max-w-none" />
+
       <AuraSection id="modules" title={dt('Hap një modul')}>
         <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {results.map(({ to, title, field: f, description, icon: Icon }) => (
@@ -79,10 +81,9 @@ export default function ProjektetPage() {
         </ul>
       </AuraSection>
 
-      <div className="mt-8 grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Projektet Ndërmjet" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Projektet Fund" className="max-w-none" />
-        </div>
+      <div className="mt-8">
+        <AdBanner position="banner" slotIndex={2} slotLabel="Projektet · Fund" className="max-w-none" />
+      </div>
     </AuraPage>
   );
 }

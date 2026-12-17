@@ -7,7 +7,7 @@ import { stripLocalePrefix } from '../../lib/adSections';
 import { NetworkStatus } from './NetworkStatus';
 import { NearbyAlerts } from './NearbyAlerts';
 import { AppFooter } from '../AppFooter.tsx';
-import AdBanner from '../AdBanner.tsx';
+import { CornerSponsorWidget } from '../CornerSponsorWidget.tsx';
 import { TopNavbar } from './TopNavbar.tsx';
 import { MobileTopBar } from './MobileTopBar.tsx';
 import { AppSidebar } from './AppSidebar.tsx';
@@ -68,9 +68,6 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
   const normalizedPath = stripLocalePrefix(pathname);
   const isForumPage = normalizedPath === '/forum';
   const isNewsPage = normalizedPath === '/lajme' || normalizedPath === '/lajmet';
-  // The house ad slot belongs on browsing pages only, never above the home hero (it has its own slot below the content). Task pages (report, track, map, legal, contact, polls,
-  // statistics, which carry their own inline slot) stay free of it so a citizen's first screen is the task.
-  const showTopAd = ['/komunat', '/projektet', '/sherbimet'].includes(normalizedPath);
   const currentUser = useStore((state) => state.currentUser);
 
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -170,6 +167,14 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
         Overlays. They are siblings of the grid, never children of it, so they
         cannot claim a grid track no matter how they position themselves.
       */}
+      {/* WCAG 2.4.1 Skip-to-Content Link for Keyboard & Screen Reader Users */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[10002] focus:rounded-xl focus:bg-[#0b1f3a] focus:px-4 focus:py-2.5 focus:text-xs focus:font-black focus:text-white focus:shadow-xl focus:ring-2 focus:ring-[#f0c75e]"
+      >
+        Kalo te përmbajtja kryesore
+      </a>
+
       <Suspense fallback={null}>
         <LocationDetectorModal />
       </Suspense>
@@ -179,6 +184,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
       </div>
 
       {!isForumPage && !isNewsPage && <NearbyAlerts />}
+      {!isForumPage && <CornerSponsorWidget />}
 
       {!isForumPage && !isNewsPage && <MobileTopBar />}
 
@@ -202,6 +208,8 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
       {!isForumPage && !isNewsPage && <AppSidebar />}
 
       <main
+        id="main-content"
+        tabIndex={-1}
         className={isForumPage
           ? "col-span-1 flex h-full min-h-0 min-w-0 flex-col items-stretch overflow-hidden"
           : isNewsPage
@@ -232,7 +240,6 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
           */}
           {!isForumPage && !isNewsPage && <BroadcastStrip placement="banner" />}
           {!isForumPage && !isNewsPage && <AnnouncementBanner />}
-          {!isForumPage && !isNewsPage && showTopAd && <AdBanner position="top" />}
           {/*
             The routed page fades in on every navigation (opacity only: a transform
             would turn this wrapper into the containing block of fixed modals while
@@ -255,7 +262,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
           </Suspense>
           <BroadcastPopup />
           <InstallPrompt />
-          {!isForumPage && !isNewsPage && <AppFooter />}
+          {!isForumPage && <AppFooter />}
         </div>
       </main>
       </div>

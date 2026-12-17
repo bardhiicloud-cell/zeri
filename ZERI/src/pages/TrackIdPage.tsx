@@ -265,6 +265,8 @@ export default function TrackIdPage() {
           )}
         </form>
 
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Gjurmimi" className="max-w-none" />
+
         <div ref={resultRef} className="scroll-mt-24" aria-live="polite">
           {phase.kind === 'idle' && <IdleState />}
           {phase.kind === 'loading' && <LoadingState />}
@@ -273,11 +275,25 @@ export default function TrackIdPage() {
           {phase.kind === 'sector' && <SectorCard status={phase.status} />}
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Gjurmimi" className="max-w-none" />
-          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
-          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
-        </div>
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner i Verifikuar Lokal" className="max-w-none" />
+
+        <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6 dark:border-white/10 dark:bg-slate-900">
+          <div className="space-y-1">
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">Keni dërguar disa raste nga kjo pajisje?</p>
+            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+              Hapni panelin <strong>Raportimet e mia</strong> për t’i parë të gjitha kodet ZQ, LJ, HC dhe DN në një listë të vetme me progres vizual.
+            </p>
+          </div>
+          <Link
+            to="/raportet-e-mia"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#0b1f3a] px-5 text-xs font-black text-white transition hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            Hap Raportimet e mia
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </section>
+
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Gjurmimi" className="max-w-none" />
       </div>
     </div>
   );

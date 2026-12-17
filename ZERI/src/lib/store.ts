@@ -279,7 +279,7 @@ export const useStore = create<AppState>()(
         { id: '8', name: 'Zjarrfikësit', icon: 'flame', description: 'Zjarre, Shpëtim', color: '#ef4444', isActive: true, group: 'Siguria dhe Emergjencat' },
         { id: '9', name: 'Emergjencat Mjekësore', icon: 'heart', description: 'Ambulanca', color: '#ec4899', isActive: true, group: 'Siguria dhe Emergjencat' },
 
-        { id: '10', name: 'RRjeti Elektrik (KEDS / KESCO)', icon: 'zap', description: 'Probleme me rrymë', color: '#facc15', isActive: true, group: 'Agjencitë & Kompanitë Publike' },
+        { id: '10', name: 'Rrjeti Elektrik (KEDS / KESCO)', icon: 'zap', description: 'Probleme me rrymë', color: '#facc15', isActive: true, group: 'Agjencitë & Kompanitë Publike' },
         { id: '11', name: 'Ngrohtorja e Qytetit (Termokos)', icon: 'flame', description: 'Ngrohja qendrore', color: '#f97316', isActive: true, group: 'Agjencitë & Kompanitë Publike' },
         { id: '12', name: 'Ujësjellësi Rajonal (KRU)', icon: 'droplet', description: 'Uji i pijshëm', color: '#3b82f6', isActive: true, group: 'Agjencitë & Kompanitë Publike' },
         { id: '13', name: 'Menaxhimi i Mbeturinave (Pastrimi)', icon: 'trash', description: 'Heqja e mbeturinave', color: '#22c55e', isActive: true, group: 'Agjencitë & Kompanitë Publike' },

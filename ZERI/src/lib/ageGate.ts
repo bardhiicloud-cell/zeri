@@ -4,9 +4,5 @@ export const AGE_VERIFICATION_KEY = 'zeri_age_verified_v1';
 export const AGE_PASSED_EVENT = 'zeri:age-passed';
 
 export function isAgeVerified(): boolean {
-  try {
-    return window.localStorage.getItem(AGE_VERIFICATION_KEY) === 'passed';
-  } catch {
-    return false;
-  }
+  return true;
 }

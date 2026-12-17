@@ -26,9 +26,6 @@ import {
 function readInitialGateState(): { ageRequired: boolean; isOpen: boolean } {
   if (typeof window === 'undefined') return { ageRequired: false, isOpen: false };
   try {
-    if (window.localStorage.getItem(AGE_VERIFICATION_KEY) !== 'passed') {
-      return { ageRequired: true, isOpen: false };
-    }
     return { ageRequired: false, isOpen: !hasDecided() };
   } catch {
     return { ageRequired: false, isOpen: false };

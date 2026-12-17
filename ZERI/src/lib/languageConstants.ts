@@ -76,30 +76,22 @@ export interface LanguageOption {
   flag: string;
 }
 
+/**
+ * Verified UI languages surfaced in the public switcher:
+ * Albanian (default) + the 5 hand-audited languages enforced by `npm run i18n:check`.
+ * Other SupportedLanguageCode entries remain valid in URL parsing/fallbacks for legacy links.
+ */
+export const VERIFIED_UI_LANGUAGES: readonly SupportedLanguageCode[] = [
+  'sq', 'en', 'de', 'sr', 'bs', 'tr',
+];
+
 export const LANGUAGE_OPTIONS: readonly LanguageOption[] = [
   { code: 'sq', label: 'AL', fullName: 'Shqip', flag: '🇦🇱' },
   { code: 'en', label: 'EN', fullName: 'English', flag: '🇬🇧' },
   { code: 'de', label: 'DE', fullName: 'Deutsch', flag: '🇩🇪' },
-  { code: 'bs', label: 'BS', fullName: 'Bosanski', flag: '🇧🇦' },
-  { code: 'ar', label: 'AR', fullName: 'العربية', flag: '🇸🇦' },
-  { code: 'tr', label: 'TR', fullName: 'Türkçe', flag: '🇹🇷' },
   { code: 'sr', label: 'SR', fullName: 'Srpski', flag: '🇷🇸' },
-  { code: 'fr', label: 'FR', fullName: 'Français', flag: '🇫🇷' },
-  { code: 'it', label: 'IT', fullName: 'Italiano', flag: '🇮🇹' },
-  { code: 'pt', label: 'PT', fullName: 'Português', flag: '🇵🇹' },
-  { code: 'gsw', label: 'CH', fullName: 'Deutsch (Schweiz)', flag: '🇨🇭' },
-  { code: 'mk', label: 'MK', fullName: 'Македонски', flag: '🇲🇰' },
-  { code: 'sl', label: 'SL', fullName: 'Slovenščina', flag: '🇸🇮' },
-  { code: 'hr', label: 'HR', fullName: 'Hrvatski', flag: '🇭🇷' },
-  { code: 'sv', label: 'SV', fullName: 'Svenska', flag: '🇸🇪' },
-  { code: 'nb', label: 'NO', fullName: 'Norsk', flag: '🇳🇴' },
-  { code: 'nl', label: 'NL', fullName: 'Nederlands', flag: '🇳🇱' },
-  { code: 'ja', label: 'JA', fullName: '日本語', flag: '🇯🇵' },
-  { code: 'ko', label: 'KO', fullName: '한국어', flag: '🇰🇷' },
-  { code: 'pl', label: 'PL', fullName: 'Polski', flag: '🇵🇱' },
-  { code: 'bg', label: 'BG', fullName: 'Български', flag: '🇧🇬' },
-  { code: 'ca', label: 'CA', fullName: 'Canada (English/Français)', flag: '🇨🇦' },
-  { code: 'au', label: 'AU', fullName: 'Australia (English)', flag: '🇦🇺' },
+  { code: 'bs', label: 'BS', fullName: 'Bosanski', flag: '🇧🇦' },
+  { code: 'tr', label: 'TR', fullName: 'Türkçe', flag: '🇹🇷' },
 ];
 
 export const LANGUAGE_STORAGE_KEY = 'app_language';

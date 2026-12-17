@@ -65,6 +65,20 @@ export const AD_POSITION_SPECS: Record<string, AdPositionSpec> = {
     ideal: { w: 640, h: 400 },
     min: { w: 320, h: 200 },
   },
+  vertical: {
+    label: 'Shtylla vertikale',
+    where: 'Kartelë e lartë vertikale në skajin e djathtë të faqeve kryesore',
+    display: { w: 320, h: 360 },
+    ideal: { w: 640, h: 720 },
+    min: { w: 320, h: 360 },
+  },
+  corner: {
+    label: 'Dritarja VIP në qoshe',
+    where: 'Dritare lundruese jo-penguese në këndin e poshtëm të faqes (Pop-up VIP)',
+    display: { w: 320, h: 180 },
+    ideal: { w: 640, h: 360 },
+    min: { w: 320, h: 180 },
+  },
 };
 
 /** Maximum file size per media kind. Video is the only large format. */

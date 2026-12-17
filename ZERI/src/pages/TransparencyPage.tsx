@@ -196,6 +196,16 @@ export default function TransparencyPage() {
         </div>
       </section>
 
+      <div className="print:hidden">
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Pozicioni 1 · Krye Transparenca"
+          municipality={filters.municipality || undefined}
+          className="max-w-none"
+        />
+      </div>
+
       {error && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
           <p className="min-w-0 flex-1">{dt(error)}</p>
@@ -333,6 +343,16 @@ export default function TransparencyPage() {
             </section>
           )}
 
+          <div className="print:hidden">
+            <AdBanner
+              position="inline"
+              slotIndex={1}
+              slotLabel="Pozicioni 2 · Partner i Transparencës Komunale"
+              municipality={filters.municipality || undefined}
+              className="max-w-none"
+            />
+          </div>
+
           <details className="rounded-2xl border border-slate-200 bg-white p-5 print:open dark:border-white/10 dark:bg-slate-900" open>
             <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-900 dark:text-white"><Info className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />{dt('Si llogariten numrat')}</summary>
             <dl className="mt-3 space-y-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
@@ -343,21 +363,7 @@ export default function TransparencyPage() {
         </div>
       )}
 
-      <div className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
-        <AdBanner
-          position="top"
-          slotIndex={0}
-          slotLabel="Pozicioni 1 · Transparenca"
-          municipality={filters.municipality || undefined}
-          className="max-w-none"
-        />
-        <AdBanner
-          position="inline"
-          slotIndex={1}
-          slotLabel="Pozicioni 2 · Partner Komunal"
-          municipality={filters.municipality || undefined}
-          className="max-w-none"
-        />
+      <div className="pt-2 print:hidden">
         <AdBanner
           position="banner"
           slotIndex={2}
