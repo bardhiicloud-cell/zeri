@@ -83,6 +83,16 @@ export default function GuidedTour() {
   const asked = useRef(false);
   const [cardHeight, setCardHeight] = useState(200);
   const [viewport, setViewport] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const [mobileOverlayOpen, setMobileOverlayOpen] = useState(false);
+
+  useEffect(() => {
+    const onOverlay = (event: Event) => {
+      const detail = (event as CustomEvent<{ open?: boolean } | undefined>).detail;
+      setMobileOverlayOpen(Boolean(detail?.open));
+    };
+    window.addEventListener('zeri:mobile-overlay', onOverlay);
+    return () => window.removeEventListener('zeri:mobile-overlay', onOverlay);
+  }, []);
 
   const steps = useMemo(() => (tour ? stepsForDevice(tour, device) : []), [tour, device]);
   const step: TourStep | undefined = steps[index];
@@ -249,16 +259,26 @@ export default function GuidedTour() {
   const platformSeen = readSeen(PLATFORM_TOUR_ID);
   const onHome = available?.id === PLATFORM_TOUR_ID;
 
+  const shiftedToTop = mobileOverlayOpen && !touring;
+
   const launcher = available && (
     <div
       ref={launcherRef}
-      className={`fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] left-3 z-[90] lg:bottom-6 lg:left-auto lg:right-24 ${touring ? 'pointer-events-none' : ''}`}
+      className={`fixed z-[90] transition-all duration-200 ${
+        shiftedToTop
+          ? 'top-[calc(3.5rem+env(safe-area-inset-top))] right-3 left-auto bottom-auto'
+          : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3'
+      } lg:top-auto lg:bottom-6 lg:left-auto lg:right-24 ${touring ? 'pointer-events-none' : ''}`}
     >
       {menuOpen && !touring && (
         <div
           role="menu"
           aria-label={dt('Udhëzues')}
-          className="absolute bottom-full left-0 mb-2 w-72 max-w-[calc(100vw-1.5rem)] lg:left-auto lg:right-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-white/10 dark:bg-slate-900"
+          className={`absolute ${
+            shiftedToTop
+              ? 'top-full right-0 mt-2'
+              : 'bottom-full left-0 mb-2'
+          } w-72 max-w-[calc(100vw-1.5rem)] lg:top-auto lg:bottom-full lg:left-auto lg:right-0 lg:mb-2 lg:mt-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-white/10 dark:bg-slate-900`}
         >
           {!onHome && (
             <button type="button" role="menuitem" onClick={() => start(available)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left transition-colors hover:bg-blue-50 dark:hover:bg-slate-800">
@@ -293,9 +313,11 @@ export default function GuidedTour() {
         aria-expanded={menuOpen}
         aria-label={dt('Udhëzues: ') + dt(available.label)}
         title={dt('Udhëzues')}
-        className="relative flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-blue-800 text-white shadow-lg ring-2 ring-white transition active:scale-95 dark:ring-slate-900"
+        className={`relative flex ${
+          shiftedToTop ? 'h-9 w-9 opacity-90' : 'h-10 w-10 sm:h-11 sm:w-11'
+        } items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 dark:bg-blue-700 dark:ring-slate-900`}
       >
-        <HelpCircle className="relative h-6 w-6" aria-hidden="true" />
+        <HelpCircle className={`relative ${shiftedToTop ? 'h-4 w-4' : 'h-5 w-5 sm:h-6 sm:w-6'}`} aria-hidden="true" />
       </button>
     </div>
   );

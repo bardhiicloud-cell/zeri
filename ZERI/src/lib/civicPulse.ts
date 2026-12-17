@@ -14,11 +14,11 @@ export interface CivicRank {
 }
 
 export const CIVIC_RANKS: readonly CivicRank[] = [
-  { id: 'observer', title: 'Vëzhgues Qytetar', minXp: 0, badgeEmoji: '👁️', accent: 'from-slate-600 to-slate-800' },
-  { id: 'voice', title: 'Zëri i Lagjes', minXp: 25, badgeEmoji: '📣', accent: 'from-sky-500 to-blue-700' },
-  { id: 'guardian', title: 'Mbrojtës i Komunës', minXp: 80, badgeEmoji: '🛡️', accent: 'from-blue-600 to-indigo-800' },
-  { id: 'champion', title: 'Kampion Qytetar', minXp: 200, badgeEmoji: '⚡', accent: 'from-amber-500 to-orange-600' },
-  { id: 'ambassador', title: 'Ambasador i Kosovës', minXp: 450, badgeEmoji: '🦅', accent: 'from-emerald-500 to-teal-700' },
+  { id: 'observer', title: 'Vëzhgues Qytetar', minXp: 0, badgeEmoji: 'I', accent: 'from-slate-700 to-slate-900' },
+  { id: 'voice', title: 'Zëri i Lagjes', minXp: 25, badgeEmoji: 'II', accent: 'from-sky-700 to-blue-900' },
+  { id: 'guardian', title: 'Mbrojtës i Komunës', minXp: 80, badgeEmoji: 'III', accent: 'from-blue-800 to-[#0b1f3a]' },
+  { id: 'champion', title: 'Kampion Qytetar', minXp: 200, badgeEmoji: 'IV', accent: 'from-[#0b1f3a] to-indigo-950' },
+  { id: 'ambassador', title: 'Ambasador i Kosovës', minXp: 450, badgeEmoji: 'V', accent: 'from-[#0b1f3a] to-emerald-950' },
 ];
 
 export interface CivicPulseStorage {
@@ -297,44 +297,44 @@ export function computeCivicBadges(state: CivicPulseStorage, hasChosenScope: boo
   return [
     {
       id: 'first_spark',
-      title: 'Shkëndija e Parë',
-      description: 'Kreu veprimin e parë qytetar',
-      emoji: '✨',
+      title: 'Hapi i Parë Qytetar',
+      description: 'Kreu veprimin e parë të verifikuar',
+      emoji: '01',
       unlocked: state.localXp > 0,
     },
     {
       id: 'neighborhood_eye',
-      title: 'Syri Vigjilent',
-      description: 'Shfletoi 5+ çështje reale',
-      emoji: '👁️',
+      title: 'Vëzhgues Aktiv',
+      description: 'Shqyrtoi 5+ dëshmi publike në terren',
+      emoji: '02',
       unlocked: state.viewedTotal >= 5,
     },
     {
       id: 'voice_booster',
       title: 'Zëri Mbështetës',
-      description: 'Mbështeti 3+ raportime qytetare',
-      emoji: '🔥',
+      description: 'Konfirmoi 3+ raportime qytetare',
+      emoji: '03',
       unlocked: state.boostedTotal >= 3,
     },
     {
       id: 'town_proud',
-      title: 'Patriot Lokal',
-      description: 'Fokusoi platformën në komunën e vet',
-      emoji: '🏛️',
+      title: 'Fokus Komunal',
+      description: 'Lidhur drejtpërdrejt me komunën e vet',
+      emoji: '04',
       unlocked: hasChosenScope,
     },
     {
       id: 'daily_hero',
-      title: 'Misioni 3/3',
-      description: 'Përfundoi të gjitha misionet e ditës',
-      emoji: '🎯',
+      title: 'Misioni Ditor 3/3',
+      description: 'Përmbushi të 3 objektivat e ditës',
+      emoji: '05',
       unlocked: allMissionsDone || Boolean(state.bonusClaimedDay),
     },
     {
       id: 'streak_3',
-      title: 'Seria 3-Ditore',
+      title: 'Vazhdimësi 3-Ditore',
       description: '3 ditë radhazi aktiv për Kosovën',
-      emoji: '🏆',
+      emoji: '06',
       unlocked: state.bestStreak >= 3,
     },
   ];

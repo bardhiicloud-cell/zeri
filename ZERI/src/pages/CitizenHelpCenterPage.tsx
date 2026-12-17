@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import AdBanner from '../components/AdBanner.tsx';
 import {
   AlertTriangle, ArrowRight, Building2, ChevronDown, FileText, HeartPulse, LifeBuoy,
   MessagesSquare, Phone, Search, ShieldCheck, Camera, UserRound, Wrench, HelpCircle,
@@ -214,6 +215,12 @@ export default function CitizenHelpCenterPage() {
       </AuraSection>
 
       <p className="au-sub text-center text-[13px]">{dt('Nuk e gjetët përgjigjen?')} <Link to="/kontakt" className="font-semibold text-[var(--au-accent)]">{dt('Na shkruani')}</Link></p>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Ndihma" className="max-w-none" />
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
+      </div>
     </AuraPage>
   );
 }

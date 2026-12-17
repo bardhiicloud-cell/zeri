@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Eye, Users, Clock, Info } from 'lucide-react';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import { AuraPage, AuraHero, AuraStats, AuraSection, AuraOrbit } from '../components/aura/Aura';
+import AdBanner from '../components/AdBanner.tsx';
 
 import { dt } from '@/src/lib/dt';
 
@@ -74,6 +75,11 @@ export default function RrethProjektitPage() {
           ))}
         </div>
       </AuraSection>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Rreth Projektit" className="max-w-none" />
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Komunal" className="max-w-none" />
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
+      </div>
     </AuraPage>
   );
 }

@@ -848,18 +848,25 @@ export default function MapPage() {
       </div>
 
       {!isFullscreen && (
-        <div className="grid grid-cols-1 gap-3 bg-(--color-page) px-3 py-4 lg:grid-cols-2 sm:px-6">
+        <div className="grid grid-cols-1 gap-3 bg-(--color-page) px-3 py-4 md:grid-cols-3 sm:px-6">
           <AdBanner
             position="inline"
+            slotIndex={0}
+            slotLabel="Pozicioni 1 · Harta Lokale"
+            municipality={selectedMunicipality || undefined}
+            className="max-w-none"
+          />
+          <AdBanner
+            position="feed"
             slotIndex={1}
-            slotLabel="Pozicioni 2 · Harta Majtas"
+            slotLabel="Pozicioni 2 · Shërbime në Komunë"
             municipality={selectedMunicipality || undefined}
             className="max-w-none"
           />
           <AdBanner
             position="banner"
             slotIndex={2}
-            slotLabel="Pozicioni 3 · Harta Djathtas"
+            slotLabel="Pozicioni 3 · Partner Rajonal"
             municipality={selectedMunicipality || undefined}
             className="max-w-none"
           />

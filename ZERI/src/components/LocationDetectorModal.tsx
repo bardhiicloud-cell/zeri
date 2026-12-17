@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../lib/store';
 import { useLanguage } from '../lib/LanguageContext';
-import { MapPin, Navigation, Loader2, Search, CheckCircle2, X, Globe2 } from 'lucide-react';
+import { MapPin, Navigation, Loader2, Search, CheckCircle2, X } from 'lucide-react';
+import { MunicipalityShield } from './MunicipalityShield';
 import toast from 'react-hot-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { normalizeMunicipalityName, isInsideKosovo } from '../lib/municipalityNormalizer';
@@ -240,7 +241,7 @@ export function LocationDetectorModal() {
                 onClick={() => handleManualSelect(ALL_SCOPE)}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-800 px-3.5 py-2.5 text-xs font-black text-white shadow-sm transition active:scale-[0.98]"
               >
-                <Globe2 className="h-4 w-4 shrink-0" />
+                <MunicipalityShield name="Gjithë Kosova" size="xs" />
                 <span>Gjithë Kosova (38 Komuna)</span>
               </button>
               <button
@@ -270,9 +271,10 @@ export function LocationDetectorModal() {
                       key={city}
                       type="button"
                       onClick={() => handleManualSelect(city)}
-                      className="min-h-10 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 transition hover:border-blue-400 hover:bg-blue-50 active:scale-[0.97] dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
+                      className="flex min-h-10 items-center gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-800 transition hover:border-blue-400 hover:bg-blue-50 active:scale-[0.97] dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-100"
                     >
-                      {city}
+                      <MunicipalityShield name={city} size="xs" />
+                      <span className="truncate">{city}</span>
                     </button>
                   ))}
                 </div>
@@ -300,7 +302,10 @@ export function LocationDetectorModal() {
                     onClick={() => handleManualSelect(m)}
                     className="w-full px-3.5 py-2.5 text-sm font-bold text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 hover:border-blue-500/50 hover:bg-blue-50/50 dark:hover:bg-blue-900/20 rounded-xl text-left transition flex items-center justify-between active:scale-[0.99]"
                   >
-                    <span>{m}</span>
+                    <span className="flex items-center gap-2.5">
+                      <MunicipalityShield name={m} size="xs" />
+                      <span>{m}</span>
+                    </span>
                     <MapPin className="w-3.5 h-3.5 text-slate-400" />
                   </button>
                 ))

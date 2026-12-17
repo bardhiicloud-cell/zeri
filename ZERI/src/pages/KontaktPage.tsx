@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 
 import { dt } from '@/src/lib/dt';
 import SubmissionOverlay from '../components/SubmissionOverlay';
+import AdBanner from '../components/AdBanner.tsx';
 
 const TOPICS = [
   'Pyetje për platformën',
@@ -255,6 +256,12 @@ export default function KontaktPage() {
       <p className="au-sub text-center text-[13px]">
         {dt('Kërkoni udhëzime?')} <Link to="/ndihma" className="font-semibold text-[var(--au-accent)]">{dt('Hapni Qendrën e ndihmës')}</Link>
       </p>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Kontakti" className="max-w-none" />
+        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
+        <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Shërbime" className="max-w-none" />
+      </div>
     </AuraPage>
     </>
   );

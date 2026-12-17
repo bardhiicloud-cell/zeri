@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home, PlusCircle, Menu, X, ShieldAlert, UserRound,
   LogOut, Search, ChevronRight, ChevronDown, Sun, Moon, MapPin, Building2,
-  Plus, Check, Compass, Lightbulb, Vote, Wallet, Sparkles, LogIn, Handshake, Newspaper, Globe, FolderOpen,
+  Plus, Check, Lightbulb, Vote, Wallet, Sparkles, LogIn, Handshake, Newspaper, Globe, FolderOpen,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../../lib/store';
@@ -15,6 +15,8 @@ import { SOCIAL_LINKS } from '../SocialIcons';
 import { canAccessAdmin } from '../../lib/adminPermissions';
 import { useThemePreference } from '../../lib/themePreference';
 import { MunicipalitySwitcher } from './MunicipalitySwitcher.tsx';
+import { MunicipalityShield } from '../MunicipalityShield';
+import { PulseRadarMark } from '../CivicIcons';
 import { ResponseNotificationsBell } from '../NewNewsBadge';
 import { LANGUAGE_OPTIONS } from '../../lib/languageConstants';
 import { TOUR_PANEL_EVENT } from '../../lib/tours';
@@ -63,7 +65,7 @@ const QUICK_ACTIONS = [
 
 /** What the centre "+" offers: everything a citizen can send or look up in one tap. */
 const CREATE_ACTIONS = [
-  { id: 'pulse', label: 'Pulsi Qytetar Live', hint: 'Rrjedha live, pasaporta dhe gara e 38 komunave', icon: Sparkles, tone: 'from-orange-500 to-rose-600', href: '/pulsi' },
+  { id: 'pulse', label: 'Pulsi Qytetar Live', hint: 'Radari i raportimeve, indeksi i 38 komunave dhe statusi qytetar', icon: PulseRadarMark, tone: 'from-[#0b1f3a] to-[#1d4ed8]', href: '/pulsi' },
   { id: 'report', label: 'Raporto një problem', hint: 'Dërgo foto dhe vendndodhje te komuna', icon: PlusCircle, tone: 'from-blue-500 to-blue-800', href: '/raporto' },
   { id: 'mine', label: 'Raportet e mia · Track ID', hint: 'Statusi i çdo dërgese; kërkoni edhe me Track ID', icon: FolderOpen, tone: 'from-sky-500 to-cyan-700', href: '/raportet-e-mia' },
   { id: 'news', label: 'Raporto një lajm', hint: 'Dërgo lajm, foto ose video te redaksia', icon: Newspaper, tone: 'from-emerald-500 to-teal-700', href: '/lajmero' },
@@ -106,6 +108,14 @@ export function MobileNav() {
   const { language, switchLanguage } = useLanguageSwitch();
   const currentLanguage = LANGUAGE_OPTIONS.find((l) => l.code === language) ?? LANGUAGE_OPTIONS[0];
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+
+  // Notify GuidedTour ("?") whenever the "+" menu or command sheet opens so the
+  // tutorial button relocates to the top-right safe area and never blocks taps.
+  useEffect(() => {
+    const open = isCreateOpen || isSheetOpen;
+    const panel = isCreateOpen ? 'create' : isSheetOpen ? 'menu' : null;
+    window.dispatchEvent(new CustomEvent('zeri:mobile-overlay', { detail: { open, panel } }));
+  }, [isCreateOpen, isSheetOpen]);
 
   // The guided tour opens and closes the "+" list and this menu itself (see GuidedTour) so a
   // visitor is shown an entry inside them instead of being told to hunt for it. While it
@@ -482,8 +492,8 @@ export function MobileNav() {
                     onClick={() => setIsScopeExpanded((expanded) => !expanded)}
                     className="flex min-h-12 w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3.5 text-left transition-colors hover:border-blue-300 dark:border-white/10 dark:bg-slate-800/60"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
-                      <Compass className="h-4 w-4" aria-hidden="true" />
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 dark:border-white/10 dark:bg-slate-800">
+                      <MunicipalityShield name={scoped ? activeScope : 'Gjithë Kosova'} size="xs" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-black uppercase tracking-[0.14em] text-slate-400">
@@ -641,20 +651,20 @@ export function MobileNav() {
                   </section>
                 )}
 
-                {/* Featured Pulsi Qytetar Live banner inside the command sheet */}
+                {/* Featured Institutional Pulsi Qytetar Live banner inside the command sheet */}
                 <Link
                   to="/pulsi"
                   onClick={close}
-                  className="mb-4 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-orange-500 via-rose-500 to-indigo-600 p-3 text-white shadow-sm transition-transform active:scale-[0.98]"
+                  className="mb-4 flex items-center gap-3 rounded-2xl border border-blue-900/30 bg-[#0b1f3a] p-3 text-white shadow-sm transition-transform active:scale-[0.98]"
                 >
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/20">
-                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-cyan-300">
+                    <PulseRadarMark className="h-5 w-5" live />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-black">Pulsi Qytetar Live</span>
-                    <span className="block truncate text-xs font-medium text-white/85">Rrjedha live · Pasaporta · Gara e 38 komunave</span>
+                    <span className="block truncate text-xs font-medium text-slate-300">Radari i dëshmive · Indeksi i 38 komunave</span>
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" aria-hidden="true" />
                 </Link>
 
                 {/*
@@ -930,13 +940,12 @@ function ScopeChip({
   label,
   hint,
   active,
-  icon: Icon,
   onClick,
 }: {
   label: string;
   hint?: string;
   active: boolean;
-  icon: typeof MapPin;
+  icon?: typeof MapPin;
   onClick: () => void;
 }) {
   return (
@@ -954,7 +963,7 @@ function ScopeChip({
       {active ? (
         <Check className="h-3.5 w-3.5" aria-hidden="true" />
       ) : (
-        <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+        <MunicipalityShield name={hint === '38' ? 'Gjithë Kosova' : label} size="xs" />
       )}
       <span className="whitespace-nowrap">{label}</span>
       {hint && (

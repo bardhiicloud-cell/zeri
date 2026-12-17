@@ -9,6 +9,7 @@ import {
 import { motion } from 'framer-motion';
 import { useThemePreference } from '../lib/themePreference';
 import { MunicipalityShield } from '../components/MunicipalityShield';
+import { BrandMark } from '../components/BrandLogo';
 import { cn } from '../lib/utils';
 import { collection, onSnapshot, query, where, orderBy, limit } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -25,7 +26,6 @@ import { BackLink } from '../components/BackLink';
 import { DEMO_NEWS } from '../lib/demoNews';
 import { layoutNews } from '../lib/newsPlacement';
 import { HTML_LANG_TAGS, readStoredLanguage } from '../lib/languageConstants';
-import { AuraHero, AuraStats, AuraOrbit } from '../components/aura/Aura';
 
 const ALBANIAN_MONTHS = ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'];
 
@@ -405,31 +405,110 @@ export default function LajmePage() {
   };
 
   return (
-    <div className="au-page min-h-screen">
-      <div className="mx-auto max-w-[1280px] space-y-7 px-4 pb-14 pt-3 sm:px-7 sm:pt-5 lg:px-10">
-        <AuraHero
-          visual={<AuraOrbit core={Newspaper} />}
-          tone="blue"
-          eyebrow={dt('Informim publik · Komuniteti · Transparencë')}
-          icon={Newspaper}
-          live
-          title={dt('Lajmet kryesore')}
-          subtitle={dt('Lajme nga redaksia, njoftime zyrtare nga komunat dhe përgjigje ndaj raportimeve të qytetarëve, të renditura sipas temës dhe komunës.')}
-          actions={<>
-            <Link to="/" className="au-btn au-btn-glass !h-9 !text-[13px]">← {dt('Platforma')}</Link>
-            {allNews.length === 0 && <Link to="/lajmero" className="au-btn au-btn-glass !h-9 !text-[13px]"><Megaphone className="h-4 w-4" aria-hidden="true" /> {dt('Raporto lajm')}</Link>}
-          </>}
-          aside={allNews.length > 0 ? (
-            <AuraStats items={[
-              { value: allNews.length, label: dt('Publikime') },
-              { value: allNews.filter(item => item.category === 'Njoftim Zyrtar').length, label: dt('Njoftime zyrtare') },
-              { value: new Set(allNews.map(item => item.municipality).filter(name => name && name !== 'Gjithë Kosova')).size, label: dt('Komuna') },
-            ]} />
-          ) : undefined}
+    <div className="min-h-screen bg-slate-50 text-slate-950 dark:bg-slate-950 dark:text-slate-100">
+      {/* Dedicated Broadsheet Newsroom Masthead (AppLayout hides shell chrome on /lajme) */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-slate-950/95">
+        <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:px-7 lg:px-10">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Link
+              to="/"
+              aria-label={dt('Ballina')}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-black text-slate-700 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{dt('Platforma')}</span>
+            </Link>
+            <div className="flex min-w-0 items-center gap-2">
+              <BrandMark className="h-7 w-7 shrink-0" />
+              <div className="min-w-0 leading-tight">
+                <span className="block truncate font-serif text-sm font-black tracking-tight text-slate-950 sm:text-base dark:text-white">
+                  Zëri · Redaksia
+                </span>
+                <span className="hidden text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 sm:block dark:text-slate-400">
+                  {todayLine()}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {mineMunicipality && (
+              <button
+                type="button"
+                onClick={() => setScopeToMine((v) => !v)}
+                aria-pressed={scopeToMine}
+                className={cn(
+                  'inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition',
+                  scopeToMine
+                    ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white dark:border-blue-500 dark:bg-blue-600'
+                    : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
+                )}
+              >
+                <MunicipalityShield name={mineMunicipality} size="xs" />
+                <span className="hidden max-w-[96px] truncate sm:inline">{mineMunicipality}</span>
+              </button>
+            )}
+            <Link
+              to="/lajmero"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0b1f3a] px-3 text-xs font-black text-white shadow-xs transition hover:bg-blue-900 active:scale-[0.98] dark:bg-white dark:text-slate-950"
+            >
+              <Megaphone className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{dt('Raporto lajm')}</span>
+            </Link>
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      <div className="mx-auto max-w-[1280px] space-y-6 px-4 pb-16 pt-4 sm:px-7 sm:pt-6 lg:px-10">
+        {/* Authoritative Broadsheet Front-Page Masthead Banner */}
+        <section className="relative overflow-hidden rounded-[24px] border border-slate-200/90 bg-gradient-to-br from-[#071426] via-[#0b1f3a] to-[#122e56] p-5 text-white shadow-md sm:p-7 dark:border-white/10">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-cyan-300">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
+                <span>{dt('Informim publik · Komuniteti · Transparencë')}</span>
+              </div>
+              <h1 className="mt-2 font-serif text-3xl font-black leading-[1.06] tracking-tight text-white sm:text-5xl">
+                {dt('Lajmet kryesore')}
+              </h1>
+              <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-slate-200 sm:text-[15px]">
+                {dt('Lajme nga redaksia, njoftime zyrtare nga komunat dhe përgjigje ndaj raportimeve të qytetarëve, të renditura sipas temës dhe komunës.')}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 sm:w-auto sm:shrink-0">
+              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
+                <span className="block font-mono text-xl font-black tabular-nums text-white">{allNews.length}</span>
+                <span className="block text-[11px] font-semibold text-slate-300">{dt('Publikime')}</span>
+              </div>
+              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
+                <span className="block font-mono text-xl font-black tabular-nums text-cyan-300">
+                  {allNews.filter(item => item.category === 'Njoftim Zyrtar').length}
+                </span>
+                <span className="block text-[11px] font-semibold text-slate-300">{dt('Njoftime zyrtare')}</span>
+              </div>
+              <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-sm">
+                <span className="block font-mono text-xl font-black tabular-nums text-[#f0c75e]">
+                  {new Set(allNews.map(item => item.municipality).filter(name => name && name !== 'Gjithë Kosova')).size || 38}
+                </span>
+                <span className="block text-[11px] font-semibold text-slate-300">{dt('Komuna')}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Strategic Top Leaderboard Slot scoped to active municipality */}
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Lajme · Pozicioni 1 (Krye)"
+          municipality={mineMunicipality || undefined}
+          className="max-w-none"
         />
 
-        {/* Filter bar: stays on screen while the reader scrolls. Nothing to filter on an empty feed. */}
-        {allNews.length > 0 && <div className="sticky top-16 z-20 rounded-2xl border border-slate-200 bg-white px-3 pt-3 shadow-sm md:bg-white/90 md:backdrop-blur-xl dark:border-white/10 dark:bg-slate-900 md:dark:bg-slate-900/90">
+        {/* Filter bar: pinned cleanly right below the 56px Newsroom Masthead */}
+        {allNews.length > 0 && <div className="sticky top-[56px] z-20 rounded-2xl border border-slate-200 bg-white px-3 pt-3 shadow-sm md:bg-white/95 md:backdrop-blur-xl dark:border-white/10 dark:bg-slate-900 md:dark:bg-slate-900/95">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
             <div role="tablist" aria-label={dt('Lloji i publikimit')} className="flex shrink-0 rounded-xl bg-slate-100 p-1 dark:bg-white/10">
               {streamOptions.map(({ id, label, count }) => {
@@ -749,7 +828,7 @@ export default function LajmePage() {
               {!trendingArticles.length && !newsLoadError && <p className="py-6 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{dt('Më shumë lajme së shpejti.')}</p>}
             </div>
             <div className="mt-5">
-              <AdBanner position="sidebar" />
+              <AdBanner position="sidebar" slotIndex={1} slotLabel="Lajme · Pozicioni 2 (Fokus)" municipality={mineMunicipality || undefined} />
             </div>
           </aside>
         </section>
@@ -871,7 +950,7 @@ export default function LajmePage() {
           </section>
         )}
 
-        <AdBanner position="feed" className="max-w-none" />
+        <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
 
         <section aria-labelledby="all-news-heading">
           <div className="mb-5 flex items-end justify-between gap-4 border-b border-slate-200 pb-3 dark:border-white/10">
@@ -1033,7 +1112,7 @@ export default function LajmePage() {
             </article>
             {(index + 1) % 6 === 0 && index + 1 < archiveArticles.length && (
               <div className="sm:col-span-2 xl:col-span-3">
-                <AdBanner position="feed" className="max-w-none" />
+                <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
               </div>
             )}
             </React.Fragment>
@@ -1107,6 +1186,14 @@ export default function LajmePage() {
           </nav>
         )}
         </section>
+
+        <AdBanner
+          position="banner"
+          slotIndex={3}
+          slotLabel="Lajme · Pozicioni 4 (Fund)"
+          municipality={mineMunicipality || undefined}
+          className="max-w-none"
+        />
 
         {activeArticle && (
           <div ref={readerRef} role="dialog" aria-modal="true" aria-label={activeArticle.title} className="fixed inset-0 z-[100] overflow-y-auto bg-slate-50 dark:bg-slate-950">

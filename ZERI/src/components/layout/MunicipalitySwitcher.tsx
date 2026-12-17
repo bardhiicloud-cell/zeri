@@ -1,6 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Building2, Check, ChevronDown, Globe, Search, X } from 'lucide-react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { MunicipalityShield } from '../MunicipalityShield';
 import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
 import {
@@ -120,13 +121,13 @@ export function MunicipalitySwitcher({ collapsed = false, inline = false }: { co
           >
             <span
               className={cn(
-                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg',
+                'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border',
                 isScoped
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                  ? 'border-blue-200 bg-white dark:border-blue-800/60 dark:bg-slate-900'
+                  : 'border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-slate-800'
               )}
             >
-              {isScoped ? <Building2 className="h-3.5 w-3.5" aria-hidden="true" /> : <Globe className="h-3.5 w-3.5" aria-hidden="true" />}
+              <MunicipalityShield name={isScoped ? userMunicipality : 'Gjithë Kosova'} size="xs" />
             </span>
 
             {!collapsed && (
@@ -218,7 +219,7 @@ export function MunicipalitySwitcher({ collapsed = false, inline = false }: { co
                     : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
                 )}
               >
-                <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <MunicipalityShield name="Gjithë Kosova" size="xs" />
                 <span className="flex-1 truncate">{dt('Kosova (të gjitha 38 komunat)')}</span>
                 {!isScoped && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
               </button>
@@ -240,9 +241,10 @@ export function MunicipalitySwitcher({ collapsed = false, inline = false }: { co
                         : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
                     )}
                   >
-                    <span className="min-w-[2.25rem] shrink-0 text-[10px] font-black text-slate-400">
+                    <span className="w-5 shrink-0 text-[10px] font-black tabular-nums text-slate-400">
                       {ALL_MUNICIPALITIES.indexOf(name) + 1}
                     </span>
+                    <MunicipalityShield name={name} size="xs" />
                     <span className="flex-1 truncate">{name}</span>
                     {active && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
                   </button>

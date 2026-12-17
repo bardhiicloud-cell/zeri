@@ -13,7 +13,9 @@ export interface AdSectionOption {
 export const AD_SECTIONS: readonly AdSectionOption[] = [
   { value: 'all', label: 'Të gjitha faqet (Globale)' },
   { value: 'ballina', label: 'Ballina' },
+  { value: 'pulsi', label: 'Pulsi Qytetar Live' },
   { value: 'lajme', label: 'Lajme' },
+  { value: 'lajmero', label: 'Lajmëro (Raportimi i Lajmit)' },
   { value: 'raportimet', label: 'Regjistri i Raporteve' },
   { value: 'harta', label: 'Harta' },
   { value: 'komunat', label: 'Komunat' },
@@ -66,6 +68,7 @@ export function getAdSectionFromPath(path: string): string {
   const firstSegment = clean.split('/').filter(Boolean)[0]?.toLowerCase() ?? '';
 
   if (firstSegment === '' || firstSegment === 'ballina') return 'ballina';
+  if (firstSegment === 'pulsi') return 'pulsi';
   if (firstSegment === 'historia-e-uck') return 'historia-e-uck';
   if (firstSegment === 'kontakt-numrat') return 'numrat';
   if (firstSegment === 'kontakt' || firstSegment === 'kontakte') return 'kontakt';

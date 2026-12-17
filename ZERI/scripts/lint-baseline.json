@@ -1,6 +1,6 @@
 {
  "@typescript-eslint/no-explicit-any": 237,
- "@typescript-eslint/no-unused-vars": 128,
+ "@typescript-eslint/no-unused-vars": 127,
  "no-control-regex": 1,
  "no-empty": 1,
  "no-irregular-whitespace": 2,

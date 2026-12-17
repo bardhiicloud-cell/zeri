@@ -6,9 +6,10 @@ import { cn } from '../lib/utils';
 import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { AD_FREE_SECTIONS, getAdSectionFromPath, getAdSectionLabel } from '../lib/adSections';
 import {
-  ExternalLink, Phone, MessageCircle, Sparkles,
-  MapPin, X, Send, ArrowUpRight
+  ExternalLink, Phone, MessageCircle,
+  X, Send, ArrowUpRight
 } from 'lucide-react';
+import { MunicipalityShield } from './MunicipalityShield';
 import { auth, db } from '../lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import toast from 'react-hot-toast';
@@ -42,6 +43,11 @@ export default function AdBanner({ position, className, municipality, slotIndex 
 
   const currentSection = getAdSectionFromPath(location.pathname);
   const isAdFreeSection = AD_FREE_SECTIONS.has(currentSection);
+  const effectiveMunicipality = isSpecificScope(municipality)
+    ? scopeKey(municipality)
+    : isSpecificScope(userMunicipality)
+      ? scopeKey(userMunicipality)
+      : undefined;
 
   const [activeAd, setActiveAd] = useState<any>(null);
   const [mediaFailed, setMediaFailed] = useState(false);
@@ -67,29 +73,31 @@ export default function AdBanner({ position, className, municipality, slotIndex 
       return;
     }
 
-    const selectedMunicipality = isSpecificScope(municipality)
-      ? scopeKey(municipality)
-      : isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : undefined;
-
-    // Filter matching ads based on status, position, and target
-    const targetAds = ads.filter(ad =>
+    // Strict municipality isolation: local campaigns ONLY match their own municipality
+    // and take strict first priority over national ("Nacionale") fallback campaigns.
+    const positionMatched = ads.filter(ad =>
       ad.status === 'active' &&
       (ad.position === position ||
         (position === 'banner' && ad.position === 'bottom') ||
-        (position === 'sidebar' && ad.position === 'floating')) &&
-      (ad.target === 'Nacionale' ||
-        (selectedMunicipality !== undefined && scopeKey(ad.target) === selectedMunicipality))
+        (position === 'sidebar' && ad.position === 'floating'))
     );
 
-    let eligibleAds = targetAds.filter(ad =>
-      ad.section === currentSection ||
-      (currentSection === 'lajme' && ad.section === 'news')
-    );
+    const localTargetAds = effectiveMunicipality
+      ? positionMatched.filter(ad => ad.target !== 'Nacionale' && scopeKey(ad.target) === effectiveMunicipality)
+      : [];
+    const nationalTargetAds = positionMatched.filter(ad => ad.target === 'Nacionale');
 
-    // Use a campaign for this section, or one explicitly marked as global.
-    if (eligibleAds.length === 0) {
-      eligibleAds = targetAds.filter(ad => !ad.section || ad.section === 'all' || ad.section === 'global');
-    }
+    const pickBySection = (pool: typeof positionMatched) => {
+      const exact = pool.filter(ad =>
+        ad.section === currentSection ||
+        (currentSection === 'lajme' && ad.section === 'news')
+      );
+      if (exact.length > 0) return exact;
+      return pool.filter(ad => !ad.section || ad.section === 'all' || ad.section === 'global');
+    };
+
+    const localEligible = pickBySection(localTargetAds);
+    const eligibleAds = localEligible.length > 0 ? localEligible : pickBySection(nationalTargetAds);
 
     if (eligibleAds.length > 0) {
       const selected = eligibleAds[slotIndex % eligibleAds.length];
@@ -99,7 +107,7 @@ export default function AdBanner({ position, className, municipality, slotIndex 
       setActiveAd(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, municipality, userMunicipality, adsSignature, currentSection, isAdFreeSection, slotIndex]);
+  }, [position, effectiveMunicipality, adsSignature, currentSection, isAdFreeSection, slotIndex]);
 
   // A new creative gets a fresh chance to load; only the failed one is hidden.
   useEffect(() => {
@@ -148,9 +156,9 @@ export default function AdBanner({ position, className, municipality, slotIndex 
         businessName: inquiryForm.businessName.trim(),
         phone: inquiryForm.phone.trim(),
         email: inquiryForm.email.trim(),
-        targetMunicipality: municipality || 'Të gjitha Komunat',
+        targetMunicipality: effectiveMunicipality || 'Të gjitha Komunat',
         position: String(position),
-        postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${municipality || 'Nacionale'}`,
+        postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${effectiveMunicipality || 'Nacionale'}`,
         notes: inquiryForm.notes.trim(),
         website: inquiryForm.website,
         formLoadedAt,
@@ -174,8 +182,8 @@ export default function AdBanner({ position, className, municipality, slotIndex 
           contactPhone: inquiryForm.phone.trim(),
           contactEmail: inquiryForm.email.trim(),
           userEmail: inquiryForm.email.trim(),
-          targetMunicipality: municipality || 'Të gjitha Komunat',
-          postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${municipality || 'Nacionale'}`,
+          targetMunicipality: effectiveMunicipality || 'Të gjitha Komunat',
+          postId: `Pozicioni: ${position} | Rubrika: ${currentSection} | Komuna: ${effectiveMunicipality || 'Nacionale'}`,
           adNotes: inquiryForm.notes.trim(),
           notes: inquiryForm.notes.trim(),
           status: 'pending',
@@ -243,8 +251,15 @@ export default function AdBanner({ position, className, municipality, slotIndex 
         aria-label={isClickable ? `${dt('Reklamë')}: ${activeAd.title ?? ''}` : undefined}
         className={cn(baseStyle, !isClickable && 'cursor-default')}
       >
-        <div className="absolute top-0 right-0 z-10 flex items-center gap-1 rounded-bl-lg bg-slate-900/90 px-2.5 py-0.5 backdrop-blur-sm rtl:left-0 rtl:right-auto rtl:rounded-bl-none rtl:rounded-br-lg">
-          <span className="text-[11px] font-bold tracking-wider text-white uppercase">{dt('Sponzorizuar')}</span>
+        <div className="absolute top-0 right-0 z-10 flex items-center gap-1.5 rounded-bl-lg bg-slate-950/90 px-2.5 py-1 backdrop-blur-sm rtl:left-0 rtl:right-auto rtl:rounded-bl-none rtl:rounded-br-lg">
+          {activeAd.target && activeAd.target !== 'Nacionale' && (
+            <MunicipalityShield name={activeAd.target} size="xs" />
+          )}
+          <span className="text-[10px] font-bold tracking-wider text-white uppercase">
+            {activeAd.target && activeAd.target !== 'Nacionale'
+              ? `${dt('Sponzorizuar')} · ${activeAd.target}`
+              : dt('Sponzorizuar')}
+          </span>
         </div>
 
         <div className="absolute inset-0 -z-10 bg-(--color-sponsor-surface)" />
@@ -365,9 +380,9 @@ export default function AdBanner({ position, className, municipality, slotIndex 
                   {dt('Reklamo këtu')}
                 </span>
               </div>
-              {municipality && municipality !== 'Të gjitha Komunat' && (
-                <span className="inline-flex items-center gap-0.5 text-xs font-bold text-slate-600 dark:text-slate-400">
-                  <MapPin className="w-3 h-3" aria-hidden="true" /> {municipality}
+              {effectiveMunicipality && (
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <MunicipalityShield name={effectiveMunicipality} size="xs" /> {effectiveMunicipality}
                 </span>
               )}
             </div>
@@ -446,9 +461,9 @@ export default function AdBanner({ position, className, municipality, slotIndex 
               <h4 className="min-w-0 truncate text-xs sm:text-sm font-bold tracking-tight text-slate-700 dark:text-slate-200">
                 {dt('Hapësirë strategjike e lirë')} <span className="font-normal text-slate-500 dark:text-slate-400">· {slotCaption}</span>
               </h4>
-              {municipality && municipality !== 'Të gjitha Komunat' && (
-                <span className="hidden lg:inline-flex shrink-0 items-center gap-0.5 rounded bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-600 border border-slate-200/60 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300">
-                  <MapPin className="w-3 h-3" aria-hidden="true" /> {municipality}
+              {effectiveMunicipality && (
+                <span className="hidden lg:inline-flex shrink-0 items-center gap-1 rounded-md bg-white/90 px-2 py-0.5 text-xs font-bold text-slate-700 border border-slate-200/70 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
+                  <MunicipalityShield name={effectiveMunicipality} size="xs" /> {effectiveMunicipality}
                 </span>
               )}
             </div>
@@ -475,8 +490,8 @@ export default function AdBanner({ position, className, municipality, slotIndex 
           /* Editorial Horizontal Card (Inline discovery slot) */
           <div className="relative z-10 flex w-full flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pl-2">
             <div className="flex min-w-0 items-start sm:items-center gap-3">
-              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
-                <Sparkles className="w-4 h-4" aria-hidden="true" />
+              <div className="hidden sm:flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-slate-800">
+                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="sm" />
               </div>
               <div className="min-w-0">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -486,11 +501,10 @@ export default function AdBanner({ position, className, municipality, slotIndex 
                       {dt('Hapësirë reklamimi')}
                     </span>
                   </div>
-                  {municipality && municipality !== 'Të gjitha Komunat' && (
-                    <span className="inline-flex items-center gap-0.5 rounded border border-slate-200/70 bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-600 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300">
-                      <MapPin className="w-3 h-3" aria-hidden="true" /> {municipality}
-                    </span>
-                  )}
+                  <span className="inline-flex items-center gap-1 rounded border border-slate-200/70 bg-white/80 px-1.5 py-0.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
+                    <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="xs" className="sm:hidden" />
+                    {effectiveMunicipality ? `Komuna e ${effectiveMunicipality}` : '38 Komunat · Nacionale'}
+                  </span>
                 </div>
                 <h4 className="line-clamp-2 text-sm sm:text-[15px] font-black tracking-tight text-slate-900 dark:text-white">
                   {dt('Vendosni biznesin tuaj para qytetarëve të komunës suaj')}
@@ -557,15 +571,15 @@ export default function AdBanner({ position, className, municipality, slotIndex 
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
             <div className="mb-5 flex items-center gap-3 pe-10">
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 dark:bg-blue-900/30 border border-blue-100 dark:border-blue-900/60 text-blue-600 flex items-center justify-center shadow-sm shrink-0">
-                <Sparkles className="w-6 h-6" aria-hidden="true" />
+              <div className="w-12 h-12 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 flex items-center justify-center shadow-sm shrink-0">
+                <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
               </div>
               <div>
                 <h3 id={dialogTitleId} className="text-xl font-black tracking-tight text-slate-900 dark:text-white">
                   {dt('Kërkesë për Reklamim')}
                 </h3>
                 <p className="text-xs font-medium text-slate-600 dark:text-slate-300 mt-0.5">
-                  {dt('Pozicioni:')} <strong className="text-slate-700 dark:text-slate-200 capitalize">{position}</strong> {municipality && municipality !== 'Të gjitha Komunat' ? `• ${municipality}` : ''}
+                  {dt('Pozicioni:')} <strong className="text-slate-700 dark:text-slate-200 capitalize">{position}</strong> {effectiveMunicipality ? `• Komuna e ${effectiveMunicipality}` : '• Gjithë Kosova (38 Komuna)'}
                 </p>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Award,
@@ -7,14 +7,13 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  Flame,
   Heart,
   PenSquare,
+  Search,
   Share2,
-  Sparkles,
+  ShieldCheck,
   Trophy,
   Vote,
-  Zap,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import toast from 'react-hot-toast';
@@ -23,44 +22,64 @@ import type { Poll, Report } from '../types';
 import { isAcceptedForPublic } from '../lib/publicReportsApi';
 import { isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
 import { statusLabel } from '../lib/reportStatus';
-import { getReportTopicLabel } from '../lib/reportTopics';
-import { usePageMeta } from '../lib/usePageMeta';
+import { getMunicipalityPhoto } from '../lib/municipalityPhotos';
 import {
+  CIVIC_RANKS,
   computeMunicipalityLeague,
   triggerHaptic,
   useCivicPulse,
 } from '../lib/civicPulse';
-import ReportDetailModal from '../components/ReportDetailModal';
 import { MunicipalityShield } from '../components/MunicipalityShield';
+import {
+  CivicEndorseSeal,
+  CivicMedalGlyph,
+  CivicRankCrest,
+  PulseRadarMark,
+} from '../components/CivicIcons';
+import ReportDetailModal from '../components/ReportDetailModal';
+import AdBanner from '../components/AdBanner';
 import { cn } from '../lib/utils';
 
 type PulseTab = 'feed' | 'passport' | 'league';
-type FeedFilter = 'all' | 'local' | 'urgent' | 'resolved';
+type FeedFilter = 'all' | 'mine' | 'urgent' | 'polls' | 'resolved';
 
 type DeckItem =
   | { kind: 'report'; id: string; report: Report }
   | { kind: 'poll'; id: string; poll: Poll }
-  | { kind: 'donation'; id: string; cause: DonationCause };
+  | { kind: 'cause'; id: string; cause: DonationCause }
+  | { kind: 'ad'; id: string; slotIndex: number };
+
+const PRIORITY_THRESHOLD = 10;
 
 export default function CivicPulsePage() {
-  usePageMeta(
-    'Pulsi Qytetar Live',
-    'Shfleto çështjet reale në kohë reale, mbështet raportimet e lagjes, rrit serinë ditore dhe ndiq Garën e 38 Komunave.',
-  );
-
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const requestedCardId = searchParams.get('card');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = (searchParams.get('tab') === 'komunat'
+    ? 'league'
+    : searchParams.get('tab') === 'pasaporta'
+      ? 'passport'
+      : 'feed') as PulseTab;
 
   const reports = useStore((s) => s.reports || []);
   const polls = useStore((s) => s.polls || []);
   const donationCauses = useStore((s) => s.donationCauses || []);
   const currentUser = useStore((s) => s.currentUser);
-  const upvoteReport = useStore((s) => s.upvoteReport);
   const userMunicipality = useStore((s) => s.userMunicipality);
+  const setUserMunicipality = useStore((s) => s.setUserMunicipality);
+  const upvoteReport = useStore((s) => s.upvoteReport);
 
   const scoped = isSpecificScope(userMunicipality);
   const activeCity = scoped ? scopeKey(userMunicipality) : '';
+
+  const [activeTab, setActiveTab] = useState<PulseTab>(initialTab);
+  const [feedFilter, setFeedFilter] = useState<FeedFilter>('all');
+  const [leagueSearch, setLeagueSearch] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
+  const [burstId, setBurstId] = useState<string | null>(null);
+  const [votedPolls, setVotedPolls] = useState<Record<string, string>>({});
+
+  const deckRef = useRef<HTMLDivElement | null>(null);
+  const lastTapRef = useRef<{ id: string; time: number }>({ id: '', time: 0 });
 
   const {
     storage,
@@ -73,125 +92,119 @@ export default function CivicPulsePage() {
     act,
   } = useCivicPulse(currentUser?.points ?? 0, scoped);
 
-  const [tab, setTab] = useState<PulseTab>('feed');
-  const [filter, setFilter] = useState<FeedFilter>('all');
-  const [selectedReportId, setSelectedReportId] = useState<string | null>(null);
-  const [burstId, setBurstId] = useState<string | null>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [leagueSearch, setLeagueSearch] = useState('');
-
-  const deckRef = useRef<HTMLDivElement>(null);
-  const lastTapRef = useRef<{ id: string; time: number }>({ id: '', time: 0 });
-
-  // Public accepted reports only
   const publicReports = useMemo(
     () => reports.filter((r) => isAcceptedForPublic(r.status)),
     [reports],
   );
 
-  // Build interleaved addictive deck: Reports + Active Polls + Verified Solidarity Causes
-  const deckItems = useMemo<DeckItem[]>(() => {
-    let base = [...publicReports];
-    if (filter === 'local' && activeCity) {
-      base = base.filter((r) => recordMatchesScope(r, activeCity));
-    } else if (filter === 'urgent') {
-      base = base.filter((r) => r.urgency === 'Kritike' || r.urgency === 'E lartë');
-    } else if (filter === 'resolved') {
-      base = base.filter((r) => r.status === 'Resolved' || r.status === 'Closed');
-    }
+  const league = useMemo(
+    () => computeMunicipalityLeague(publicReports),
+    [publicReports],
+  );
 
-    base.sort((a, b) => {
-      if (requestedCardId) {
-        if (a.id === requestedCardId) return -1;
-        if (b.id === requestedCardId) return 1;
-      }
-      const aHasPhoto = Boolean(a.images?.[0] || a.media?.some((m) => m.type === 'image'));
-      const bHasPhoto = Boolean(b.images?.[0] || b.media?.some((m) => m.type === 'image'));
-      if (aHasPhoto !== bHasPhoto) return bHasPhoto ? 1 : -1;
-      return Date.parse(b.createdAt || '') - Date.parse(a.createdAt || '');
-    });
-
-    const activePolls = polls.filter((p) => new Date(p.expiresAt).getTime() > Date.now());
-    const approvedCauses = donationCauses.filter((c) => c.status === 'approved');
-
-    const mixed: DeckItem[] = [];
-    let pollIdx = 0;
-    let causeIdx = 0;
-
-    base.slice(0, 40).forEach((rep, idx) => {
-      mixed.push({ kind: 'report', id: rep.id, report: rep });
-      if ((idx + 1) % 3 === 0 && pollIdx < activePolls.length) {
-        const p = activePolls[pollIdx++];
-        mixed.push({ kind: 'poll', id: `poll-${p.id}`, poll: p });
-      } else if ((idx + 1) % 5 === 0 && causeIdx < approvedCauses.length) {
-        const c = approvedCauses[causeIdx++];
-        mixed.push({ kind: 'donation', id: `cause-${c.id}`, cause: c });
-      }
-    });
-
-    if (mixed.length === 0) {
-      activePolls.slice(0, 5).forEach((p) => mixed.push({ kind: 'poll', id: `poll-${p.id}`, poll: p }));
-      approvedCauses.slice(0, 5).forEach((c) => mixed.push({ kind: 'donation', id: `cause-${c.id}`, cause: c }));
-    }
-    return mixed;
-  }, [publicReports, polls, donationCauses, filter, activeCity, requestedCardId]);
-
-  const league = useMemo(() => computeMunicipalityLeague(publicReports), [publicReports]);
   const filteredLeague = useMemo(() => {
     const q = leagueSearch.trim().toLocaleLowerCase('sq-AL');
     if (!q) return league;
     return league.filter((row) => row.municipality.toLocaleLowerCase('sq-AL').includes(q));
   }, [league, leagueSearch]);
 
-  // Observe visible card in the snap deck to award passive exploration XP & track index
+  const deckItems = useMemo<DeckItem[]>(() => {
+    const requestedReportId = searchParams.get('report');
+    let baseReports = [...publicReports];
+
+    if (feedFilter === 'mine' && activeCity) {
+      baseReports = baseReports.filter((r) => recordMatchesScope(r, activeCity));
+    } else if (feedFilter === 'urgent') {
+      baseReports = baseReports.filter((r) => r.urgency === 'Kritike' || r.urgency === 'E lartë');
+    } else if (feedFilter === 'resolved') {
+      baseReports = baseReports.filter((r) => r.status === 'Resolved' || r.status === 'Closed');
+    }
+
+    baseReports.sort((a, b) => {
+      if (requestedReportId) {
+        if (a.id === requestedReportId) return -1;
+        if (b.id === requestedReportId) return 1;
+      }
+      const aUrg = a.urgency === 'Kritike' ? 2 : a.urgency === 'E lartë' ? 1 : 0;
+      const bUrg = b.urgency === 'Kritike' ? 2 : b.urgency === 'E lartë' ? 1 : 0;
+      if (bUrg !== aUrg) return bUrg - aUrg;
+      return Date.parse(b.createdAt || '') - Date.parse(a.createdAt || '');
+    });
+
+    const activePolls = polls.filter((p) => new Date(p.expiresAt).getTime() > Date.now());
+    const activeCauses = donationCauses.filter((c) => c.status === 'approved');
+
+    if (feedFilter === 'polls') {
+      return activePolls.map((poll) => ({ kind: 'poll', id: `poll-${poll.id}`, poll }));
+    }
+
+    const items: DeckItem[] = [];
+    let pollIdx = 0;
+    let causeIdx = 0;
+    let adSlot = 0;
+    const cappedReports = baseReports.slice(0, 24);
+
+    cappedReports.forEach((report, idx) => {
+      items.push({ kind: 'report', id: report.id, report });
+      if ((idx + 1) % 3 === 0 && pollIdx < activePolls.length) {
+        items.push({ kind: 'poll', id: `poll-${activePolls[pollIdx].id}`, poll: activePolls[pollIdx] });
+        pollIdx += 1;
+      } else if ((idx + 1) % 4 === 0 && adSlot < 2) {
+        items.push({ kind: 'ad', id: `pulse-ad-${adSlot}`, slotIndex: adSlot });
+        adSlot += 1;
+      } else if ((idx + 1) % 5 === 0 && causeIdx < activeCauses.length) {
+        items.push({ kind: 'cause', id: `cause-${activeCauses[causeIdx].id}`, cause: activeCauses[causeIdx] });
+        causeIdx += 1;
+      }
+    });
+
+    if (items.length === 0) {
+      activePolls.slice(0, 3).forEach((poll) => items.push({ kind: 'poll', id: `poll-${poll.id}`, poll }));
+      activeCauses.slice(0, 2).forEach((cause) => items.push({ kind: 'cause', id: `cause-${cause.id}`, cause }));
+    }
+
+    return items;
+  }, [publicReports, polls, donationCauses, feedFilter, activeCity, searchParams]);
+
+  // Track viewed card in vertical snap deck
   useEffect(() => {
-    if (tab !== 'feed') return;
-    const container = deckRef.current;
-    if (!container || typeof IntersectionObserver === 'undefined') return;
-    const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-pulse-card-id]'));
-    if (cards.length === 0) return;
+    if (activeTab !== 'feed') return;
+    const el = deckRef.current;
+    if (!el) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            const id = entry.target.getAttribute('data-pulse-card-id') || '';
-            const idx = Number(entry.target.getAttribute('data-pulse-index') || '0');
-            setActiveIndex(idx);
-            if (id) {
-              const res = act('view', id);
-              if (res.missionBonusEarned > 0) {
-                triggerHaptic('success');
-                toast.success('🎯 Të 3 Misionet e Ditës u përfunduan! +15 XP Bonus!');
-              }
-            }
-          }
-        }
-      },
-      { root: container, threshold: [0.65] },
-    );
+    const onScroll = () => {
+      const cardH = el.clientHeight || 1;
+      const idx = Math.max(0, Math.min(deckItems.length - 1, Math.round(el.scrollTop / cardH)));
+      setActiveIndex(idx);
+    };
 
-    cards.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
-  }, [tab, deckItems, act]);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [activeTab, deckItems.length]);
 
-  const scrollToCard = useCallback((nextIdx: number) => {
-    const container = deckRef.current;
-    if (!container) return;
-    const target = container.querySelector<HTMLElement>(`[data-pulse-index="${nextIdx}"]`);
+  useEffect(() => {
+    if (activeTab !== 'feed') return;
+    const current = deckItems[activeIndex];
+    if (!current || current.kind === 'ad') return;
+    act('view', current.id);
+  }, [activeTab, activeIndex, deckItems, act]);
+
+  const scrollToIndex = useCallback((nextIdx: number) => {
+    const el = deckRef.current;
+    if (!el) return;
+    const target = el.children[nextIdx] as HTMLElement | undefined;
     if (target) {
-      triggerHaptic('light');
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }, []);
 
-  const triggerBoost = useCallback(
+  const triggerEndorse = useCallback(
     (report: Report) => {
       triggerHaptic('success');
       setBurstId(report.id);
       window.setTimeout(() => {
         setBurstId((cur) => (cur === report.id ? null : cur));
-      }, 850);
+      }, 780);
 
       const alreadyBoosted = storage.boostedIds.includes(report.id);
       if (!alreadyBoosted && currentUser && currentUser.role !== 'guest') {
@@ -201,8 +214,8 @@ export default function CivicPulsePage() {
       if (res.xpEarned > 0) {
         toast.success(
           res.missionBonusEarned > 0
-            ? `🔥 Mbështetur! +${res.xpEarned + res.missionBonusEarned} XP (Misioni 3/3!)`
-            : `🔥 E mbështetët këtë çështje! +${res.xpEarned} XP`,
+            ? `Konfirmuar. +${res.xpEarned + res.missionBonusEarned} pikë (3/3 objektiva ditore).`
+            : `Çështja u konfirmua. +${res.xpEarned} pikë qytetare.`,
         );
       }
     },
@@ -213,791 +226,856 @@ export default function CivicPulsePage() {
     const now = Date.now();
     if (lastTapRef.current.id === report.id && now - lastTapRef.current.time < 320) {
       lastTapRef.current = { id: '', time: 0 };
-      triggerBoost(report);
+      triggerEndorse(report);
       return;
     }
     lastTapRef.current = { id: report.id, time: now };
   };
 
-  const handleShareItem = async (title: string, urlPath: string, itemId: string) => {
+  const handleShare = async (title: string, id: string) => {
     triggerHaptic('light');
-    const url = `${window.location.origin}${urlPath}`;
+    const url = `${window.location.origin}/pulsi?report=${encodeURIComponent(id)}`;
     try {
       if (navigator.share) {
-        await navigator.share({ title, text: title, url });
+        await navigator.share({ title, text: `${title} — Zëri Qytetarëve`, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast.success('Lidhja u kopjua!');
+        toast.success('Lidhja u kopjua.');
       }
-      const res = act('share', itemId);
-      if (res.xpEarned > 0) {
-        toast.success(`+${res.xpEarned} XP për shpërndarjen qytetare!`);
-      }
+      act('share', id);
     } catch {
-      // User cancelled native share sheet
+      // User cancelled native share
     }
   };
 
-  const selectedReport = selectedReportId
-    ? reports.find((r) => r.id === selectedReportId) ?? null
-    : null;
+  const switchTab = (tab: PulseTab) => {
+    triggerHaptic('light');
+    setActiveTab(tab);
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'feed') next.delete('tab');
+    else next.set('tab', tab === 'league' ? 'komunat' : 'pasaporta');
+    setSearchParams(next, { replace: true });
+  };
+
+  const selectedReport = selectedReportId ? reports.find((r) => r.id === selectedReportId) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col px-2.5 pt-2 pb-4 sm:px-5 sm:py-4">
-      {/* Compact Sticky Top HUD */}
-      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/95 p-2 shadow-xs dark:border-white/10 dark:bg-slate-900/95">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            data-tap-compact
-            onClick={() => navigate('/')}
-            aria-label="Kthehu në Ballinë"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 text-slate-700 hover:bg-slate-100 active:scale-95 dark:border-white/10 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </button>
+    <div className="mx-auto w-full max-w-6xl px-3 pb-10 pt-3 sm:px-6 sm:pt-4">
+      {/* Institutional Header */}
+      <header className="mb-4 overflow-hidden rounded-[22px] border border-slate-200/90 bg-[#0b1f3a] text-white shadow-sm dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link
+              to="/"
+              aria-label="Kthehu te Ballina"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-white transition hover:bg-white/20 active:scale-95"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="sm" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <PulseRadarMark className="h-4 w-4 text-cyan-300" live />
+                <h1 className="truncate text-base font-black tracking-tight sm:text-lg">
+                  Pulsi Qytetar Live
+                </h1>
+              </div>
+              <p className="truncate text-[11px] font-medium text-slate-300">
+                {activeCity ? `Fokus: Komuna e ${activeCity}` : 'Monitorim kombëtar · 38 Komunat e Kosovës'}
+              </p>
+            </div>
+          </div>
 
-          {/* 3-Mode Segmented Pill */}
-          <div role="tablist" aria-label="Pamjet e Pulsit Qytetar" className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-black tabular-nums text-white">
+              <CivicRankCrest rankId={rankInfo.current.id} className="h-4 w-4 text-[#f0c75e]" />
+              {totalXp} pikë
+            </span>
+            <Link
+              to="/raporto"
+              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-black text-[#0b1f3a] transition hover:bg-blue-50 active:scale-95"
+            >
+              <PenSquare className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Raporto</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* 3 Mode Switcher Bar */}
+        <div className="border-t border-white/10 bg-slate-950/35 px-3 py-2 sm:px-5">
+          <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Pamjet e Pulsit Qytetar">
             {([
-              ['feed', 'Rrjedha', Zap],
-              ['passport', 'Pasaporta', Award],
-              ['league', '38 Komunat', Trophy],
-            ] as const).map(([id, label, Icon]) => {
-              const active = tab === id;
+              { id: 'feed', label: 'Radari Live', count: deckItems.length },
+              { id: 'league', label: '38 Komunat', count: 38 },
+              { id: 'passport', label: 'Kartela Ime', count: `${completedMissionsCount}/3` },
+            ] as const).map((tab) => {
+              const active = activeTab === tab.id;
               return (
                 <button
-                  key={id}
+                  key={tab.id}
                   type="button"
                   role="tab"
-                  data-tap-compact
                   aria-selected={active}
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setTab(id);
-                  }}
+                  onClick={() => switchTab(tab.id)}
                   className={cn(
-                    'inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-black transition',
+                    'flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-black transition',
                     active
-                      ? 'bg-gradient-to-r from-orange-500 to-rose-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+                      ? 'bg-white text-[#0b1f3a] shadow-sm'
+                      : 'text-slate-300 hover:bg-white/10 hover:text-white',
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
+                  <span className="truncate">{tab.label}</span>
+                  <span className={cn(
+                    'hidden rounded-md px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums sm:inline',
+                    active ? 'bg-slate-100 text-[#0b1f3a]' : 'bg-white/10 text-slate-200',
+                  )}>
+                    {tab.count}
+                  </span>
                 </button>
               );
             })}
           </div>
         </div>
+      </header>
 
-        {/* Live XP + Streak + Missions Ring */}
-        <button
-          type="button"
-          data-tap-compact
-          onClick={() => {
-            triggerHaptic('light');
-            setTab('passport');
-          }}
-          className="inline-flex h-9 items-center gap-2 rounded-xl border border-orange-200/80 bg-orange-50/80 px-2.5 text-xs font-black text-orange-800 transition active:scale-95 dark:border-orange-500/30 dark:bg-orange-950/40 dark:text-orange-200"
-        >
-          <span className="inline-flex items-center gap-1">
-            <Flame className="h-3.5 w-3.5 text-orange-500" />
-            {storage.streakDays}d
-          </span>
-          <span className="h-3 w-px bg-orange-300/60 dark:bg-orange-500/30" />
-          <span className="tabular-nums">{totalXp} XP</span>
-          <span className="rounded-md bg-orange-500 px-1.5 py-0.5 text-[10px] text-white tabular-nums">
-            {completedMissionsCount}/3
-          </span>
-        </button>
-      </div>
-
-      {/* ===================================================================== */}
-      {/* MODE 1: RRJEDHA LIVE (60/120Hz VERTICAL SNAP-SCROLL CIVIC REELS)       */}
-      {/* ===================================================================== */}
-      {tab === 'feed' && (
-        <div className="flex flex-col gap-2">
-          {/* Quick Filter Chips */}
-          <div className="hide-scrollbar flex items-center justify-between gap-2 overflow-x-auto pb-0.5">
-            <div className="flex items-center gap-1.5">
-              {([
-                ['all', 'Të gjitha'],
-                ...(activeCity ? [['local', `📍 ${activeCity}`] as const] : []),
-                ['urgent', '⚡ Urgjente'],
-                ['resolved', '✓ Të zgjidhura'],
-              ] as const).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  data-tap-compact
-                  onClick={() => {
-                    triggerHaptic('light');
-                    setFilter(id as FeedFilter);
-                    setActiveIndex(0);
-                    deckRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-                  }}
-                  className={cn(
-                    'h-8 shrink-0 rounded-full px-3 text-xs font-black transition active:scale-95',
-                    filter === id
-                      ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                      : 'border border-slate-200 bg-white text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300',
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {deckItems.length > 1 && (
-              <span className="shrink-0 pr-1 text-[11px] font-black tabular-nums text-slate-400">
-                {Math.min(activeIndex + 1, deckItems.length)} / {deckItems.length}
-              </span>
-            )}
+      {/* TAB 1: 120HZ VERTICAL SNAP-SCROLL CIVIC RADAR */}
+      {activeTab === 'feed' && (
+        <div className="space-y-3">
+          {/* Quick Filter Rail */}
+          <div className="hide-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+            {(
+              [
+                { id: 'all' as FeedFilter, label: 'Të gjitha' },
+                ...(activeCity ? [{ id: 'mine' as FeedFilter, label: activeCity }] : []),
+                { id: 'urgent' as FeedFilter, label: 'Urgjente' },
+                { id: 'polls' as FeedFilter, label: 'Sondazhe Live' },
+                { id: 'resolved' as FeedFilter, label: 'Të Zgjidhura' },
+              ] satisfies Array<{ id: FeedFilter; label: string }>
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                data-tap-compact
+                onClick={() => {
+                  triggerHaptic('light');
+                  setFeedFilter(f.id);
+                  setActiveIndex(0);
+                }}
+                className={cn(
+                  'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-bold transition',
+                  feedFilter === f.id
+                    ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white dark:border-blue-500 dark:bg-blue-600'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
+                )}
+              >
+                {f.id === 'mine' && activeCity && <MunicipalityShield name={activeCity} size="xs" />}
+                <span>{f.label}</span>
+              </button>
+            ))}
           </div>
 
-          {deckItems.length === 0 ? (
-            <div className="flex min-h-[55dvh] flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white p-8 text-center dark:border-white/10 dark:bg-slate-900">
-              <Sparkles className="h-10 w-10 text-orange-500" />
-              <h2 className="mt-3 text-lg font-black text-slate-900 dark:text-white">
-                Nuk u gjet asnjë çështje për këtë filtër
-              </h2>
-              <p className="mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
-                Provoni filtrin &ldquo;Të gjitha&rdquo; ose bëhuni i pari që raporton një çështje në lagjen tuaj (+15 XP).
-              </p>
-              <div className="mt-4 flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFilter('all')}
-                  className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-black text-slate-700 dark:border-white/10 dark:text-slate-200"
-                >
-                  Shiko të gjitha
-                </button>
-                <Link
-                  to="/raporto"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-black text-white"
-                >
-                  <PenSquare className="h-3.5 w-3.5" /> Raporto tani
-                </Link>
+          <div className="relative mx-auto max-w-2xl">
+            {deckItems.length === 0 ? (
+              <div className="rounded-[24px] border border-slate-200 bg-white p-8 text-center dark:border-white/10 dark:bg-slate-900">
+                <PulseRadarMark className="mx-auto h-10 w-10 text-blue-700 dark:text-cyan-400" />
+                <h2 className="mt-3 text-lg font-black text-slate-900 dark:text-white">
+                  Nuk ka çështje në këtë filtër
+                </h2>
+                <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                  Zgjidhni "Të gjitha" ose raportoni një çështje të re nga terreni.
+                </p>
+                <div className="mt-4 flex justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFeedFilter('all')}
+                    className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-black text-slate-800 dark:border-white/15 dark:text-white"
+                  >
+                    Shfaq të gjitha
+                  </button>
+                  <Link
+                    to="/raporto"
+                    className="rounded-xl bg-[#0b1f3a] px-4 py-2.5 text-xs font-black text-white"
+                  >
+                    Raporto një problem
+                  </Link>
+                </div>
               </div>
-            </div>
-          ) : (
-            <div className="relative mx-auto w-full max-w-xl">
-              {/* Hardware-accelerated Vertical Snap Deck */}
-              <div
-                ref={deckRef}
-                className="pulse-snap-deck h-[calc(100dvh-13.75rem)] min-h-[420px] max-h-[760px] w-full overflow-y-auto rounded-[28px] bg-slate-950 shadow-2xl md:h-[calc(100dvh-11.5rem)]"
-              >
-                {deckItems.map((item, idx) => {
-                  if (item.kind === 'report') {
-                    const rep = item.report;
-                    const photo =
-                      rep.resolvedImage ||
-                      rep.images?.[0] ||
-                      rep.media?.find((m) => m.type === 'image')?.url ||
-                      '';
-                    const boosted = storage.boostedIds.includes(rep.id);
-                    const isResolved = rep.status === 'Resolved' || rep.status === 'Closed';
-                    const isCritical = rep.urgency === 'Kritike' || rep.urgency === 'E lartë';
+            ) : (
+              <div className="relative">
+                {/* Desktop Up/Down Stepper */}
+                <div className="absolute -right-14 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2 lg:flex">
+                  <button
+                    type="button"
+                    disabled={activeIndex <= 0}
+                    onClick={() => scrollToIndex(Math.max(0, activeIndex - 1))}
+                    aria-label="Karta e mëparshme"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-35 dark:border-white/15 dark:bg-slate-900 dark:text-white"
+                  >
+                    <ChevronUp className="h-5 w-5" />
+                  </button>
+                  <div className="text-center font-mono text-[11px] font-black tabular-nums text-slate-500">
+                    {activeIndex + 1}/{deckItems.length}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={activeIndex >= deckItems.length - 1}
+                    onClick={() => scrollToIndex(Math.min(deckItems.length - 1, activeIndex + 1))}
+                    aria-label="Karta tjetër"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-35 dark:border-white/15 dark:bg-slate-900 dark:text-white"
+                  >
+                    <ChevronDown className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Vertical Snap Deck */}
+                <div
+                  ref={deckRef}
+                  className="pulse-snap-deck hide-scrollbar h-[calc(100dvh-16.5rem)] min-h-[470px] max-h-[680px] overflow-y-auto rounded-[24px] border border-slate-200/80 bg-slate-950 shadow-xl dark:border-white/10"
+                >
+                  {deckItems.map((item) => {
+                    if (item.kind === 'ad') {
+                      return (
+                        <div
+                          key={item.id}
+                          className="pulse-snap-card flex h-full w-full flex-col justify-center bg-slate-950 p-5 sm:p-8"
+                        >
+                          <div className="mb-3 flex items-center justify-between text-xs font-bold text-slate-400">
+                            <span className="inline-flex items-center gap-2">
+                              <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
+                              Partner Zyrtar · {activeCity || 'Gjithë Kosova'}
+                            </span>
+                            <span className="uppercase tracking-wider">Hapësirë e dedikuar</span>
+                          </div>
+                          <AdBanner
+                            position="inline"
+                            slotIndex={item.slotIndex}
+                            slotLabel={`Pulsi Live · Pozicioni ${item.slotIndex + 1}`}
+                            municipality={activeCity || undefined}
+                            className="max-w-none"
+                          />
+                          <p className="mt-4 text-center text-xs font-semibold text-slate-400">
+                            Rrëshqit lart për dëshminë tjetër nga terreni
+                          </p>
+                        </div>
+                      );
+                    }
+
+                    if (item.kind === 'poll') {
+                      const poll = item.poll;
+                      const picked = votedPolls[poll.id];
+                      return (
+                        <section
+                          key={item.id}
+                          className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0b1f3a] via-[#0f294d] to-[#081529] p-5 text-white sm:p-7"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-black uppercase tracking-wider text-cyan-200">
+                              <Vote className="h-3.5 w-3.5" aria-hidden="true" />
+                              Sondazh Publik
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-bold text-white">
+                              <MunicipalityShield name={poll.municipality || 'Gjithë Kosova'} size="xs" />
+                              {poll.municipality || 'Gjithë Kosova'}
+                            </span>
+                          </div>
+
+                          <div className="my-auto space-y-4 py-4">
+                            <h2 className="text-xl font-black leading-tight sm:text-2xl">
+                              {poll.question}
+                            </h2>
+                            <div className="space-y-2">
+                              {(poll.options || []).slice(0, 4).map((opt) => {
+                                const isChosen = picked === opt.id;
+                                const total = Math.max(1, (poll.totalVotes || 0) + (picked ? 1 : 0));
+                                const votes = (opt.votes || 0) + (isChosen ? 1 : 0);
+                                const pct = Math.round((votes / total) * 100);
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => {
+                                      if (picked) return;
+                                      triggerHaptic('success');
+                                      setVotedPolls((prev) => ({ ...prev, [poll.id]: opt.id }));
+                                      const res = act('poll', poll.id);
+                                      toast.success(`Vota u regjistrua. +${res.xpEarned + res.missionBonusEarned} pikë qytetare.`);
+                                    }}
+                                    className={cn(
+                                      'relative w-full overflow-hidden rounded-xl border px-4 py-3 text-left transition active:scale-[0.99]',
+                                      isChosen
+                                        ? 'border-emerald-400 bg-emerald-500/20'
+                                        : 'border-white/15 bg-white/10 hover:bg-white/15',
+                                    )}
+                                  >
+                                    {picked && (
+                                      <div
+                                        className="absolute inset-y-0 left-0 bg-cyan-400/20 transition-[width] duration-500"
+                                        style={{ width: `${pct}%` }}
+                                      />
+                                    )}
+                                    <div className="relative flex items-center justify-between gap-2 text-sm font-bold">
+                                      <span>{opt.text}</span>
+                                      {picked && <span className="font-mono text-xs font-black tabular-nums">{pct}%</span>}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-white/10 pt-3">
+                            <span className="text-xs font-semibold text-slate-300">
+                              {poll.totalVotes || 0} pjesëmarrës të verifikuar
+                            </span>
+                            <Link
+                              to="/sondazhet"
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-black text-[#0b1f3a]"
+                            >
+                              Të gjitha sondazhet
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
+                          </div>
+                        </section>
+                      );
+                    }
+
+                    if (item.kind === 'cause') {
+                      const cause = item.cause;
+                      return (
+                        <section
+                          key={item.id}
+                          className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-900 via-[#102a4e] to-slate-950 p-5 text-white sm:p-7"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-black uppercase tracking-wider text-white">
+                              <Heart className="h-3.5 w-3.5" aria-hidden="true" />
+                              Kauzë e Verifikuar
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-bold text-white">
+                              <MunicipalityShield name={cause.municipality || 'Gjithë Kosova'} size="xs" />
+                              {cause.municipality || 'Kosova'}
+                            </span>
+                          </div>
+
+                          <div className="my-auto space-y-3 py-4">
+                            <h2 className="text-xl font-black leading-tight sm:text-2xl">{cause.title}</h2>
+                            <p className="line-clamp-4 text-sm leading-relaxed text-slate-200">
+                              {cause.description}
+                            </p>
+                            {cause.targetAmountEur ? (
+                              <div className="rounded-xl border border-white/15 bg-white/10 p-3.5">
+                                <div className="flex items-center justify-between text-xs font-black tabular-nums">
+                                  <span className="text-slate-300">Synimi i kauzës</span>
+                                  <span className="text-emerald-300">€{cause.targetAmountEur.toLocaleString('de-DE')}</span>
+                                </div>
+                              </div>
+                            ) : null}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-3">
+                            <Link
+                              to="/donacion"
+                              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-black text-[#0b1f3a]"
+                            >
+                              <Heart className="h-4 w-4 text-rose-600" aria-hidden="true" />
+                              Mbështet Kauzën
+                            </Link>
+                          </div>
+                        </section>
+                      );
+                    }
+
+                    // REAL FIELD DISPATCH REPORT CARD
+                    const report = item.report;
+                    const muni = report.location?.municipality || 'Prishtinë';
+                    const photo = report.images?.[0] || getMunicipalityPhoto(muni, 'day');
+                    const boosted = storage.boostedIds.includes(report.id);
+                    const totalVotes = (report.upvotes || 0) + (boosted ? 1 : 0);
+                    const remaining = Math.max(0, PRIORITY_THRESHOLD - totalVotes);
+                    const pct = Math.min(100, Math.round((totalVotes / PRIORITY_THRESHOLD) * 100));
 
                     return (
                       <article
                         key={item.id}
-                        data-pulse-card-id={item.id}
-                        data-pulse-index={idx}
-                        onClick={() => handleCardTap(rep)}
-                        className="pulse-snap-card relative flex h-full w-full select-none flex-col justify-between overflow-hidden p-4 text-white sm:p-6"
+                        onClick={() => handleCardTap(report)}
+                        className="pulse-snap-card relative flex h-full w-full select-none flex-col justify-between overflow-hidden bg-slate-950 text-white"
                       >
-                        {/* Background Photo or Rich Civic Gradient */}
-                        {photo ? (
-                          <>
-                            <img
-                              src={photo}
-                              alt={rep.title}
-                              loading={idx < 2 ? 'eager' : 'lazy'}
-                              decoding="async"
-                              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-                            />
-                            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/75 via-slate-950/25 to-slate-950/95" />
-                          </>
-                        ) : (
-                          <div
-                            aria-hidden="true"
-                            className={cn(
-                              'pointer-events-none absolute inset-0 bg-gradient-to-br',
-                              isResolved
-                                ? 'from-emerald-900 via-teal-950 to-slate-950'
-                                : isCritical
-                                  ? 'from-rose-900 via-slate-900 to-slate-950'
-                                  : 'from-blue-900 via-indigo-950 to-slate-950',
-                            )}
+                        {photo && (
+                          <img
+                            src={photo}
+                            alt={report.title}
+                            loading="lazy"
+                            decoding="async"
+                            className="absolute inset-0 h-full w-full object-cover opacity-60"
                           />
                         )}
+                        <div
+                          aria-hidden="true"
+                          className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/35"
+                        />
 
-                        {/* Double-tap Flame Burst Animation */}
+                        {/* Institutional Civic Endorsement Ripple on Double-Tap */}
                         <AnimatePresence>
-                          {burstId === rep.id && (
+                          {burstId === report.id && (
                             <motion.div
-                              initial={{ scale: 0.4, opacity: 0 }}
-                              animate={{ scale: 1.25, opacity: 1 }}
-                              exit={{ scale: 1.6, opacity: 0 }}
-                              transition={{ duration: 0.42 }}
+                              initial={{ scale: 0.5, opacity: 0 }}
+                              animate={{ scale: 1.15, opacity: 1 }}
+                              exit={{ scale: 1.45, opacity: 0 }}
+                              transition={{ duration: 0.4 }}
                               className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center"
                             >
-                              <div className="flex flex-col items-center rounded-3xl bg-black/50 px-6 py-4 backdrop-blur-sm">
-                                <Flame className="h-16 w-16 text-orange-400 drop-shadow-[0_0_24px_rgba(251,146,60,0.9)]" />
-                                <span className="mt-1 text-xs font-black uppercase tracking-widest text-orange-200">
-                                  Mbështetur!
+                              <div className="flex flex-col items-center gap-2 rounded-3xl border border-emerald-400/50 bg-[#0b1f3a]/90 px-6 py-4 text-emerald-300 shadow-2xl">
+                                <CivicEndorseSeal className="h-12 w-12" active />
+                                <span className="text-xs font-black uppercase tracking-widest text-white">
+                                  Konfirmuar
                                 </span>
                               </div>
                             </motion.div>
                           )}
                         </AnimatePresence>
 
-                        {/* Top Bar inside Reel Card */}
-                        <div className="relative z-10 flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 py-1 pl-1.5 pr-3 text-xs font-black backdrop-blur-sm">
-                              <MunicipalityShield name={rep.location?.municipality || 'Prishtinë'} size="sm" />
-                              {rep.location?.municipality || 'Kosovë'}
-                            </span>
-                            <span
-                              className={cn(
-                                'rounded-full px-2.5 py-1 text-[11px] font-black uppercase tracking-wider',
-                                isResolved
-                                  ? 'bg-emerald-500 text-white'
-                                  : isCritical
-                                    ? 'bg-rose-600 text-white'
-                                    : 'bg-blue-600/90 text-white',
-                              )}
-                            >
-                              {isResolved ? '✓ E Zgjidhur' : rep.urgency}
-                            </span>
+                        {/* Top Bar: Official Coat of Arms + Tracking Code + Status */}
+                        <div className="relative z-10 flex items-center justify-between gap-2 p-4">
+                          <div className="flex min-w-0 items-center gap-2 rounded-xl border border-white/15 bg-slate-950/75 px-3 py-1.5 backdrop-blur-sm">
+                            <MunicipalityShield name={muni} size="sm" />
+                            <div className="min-w-0 leading-tight">
+                              <span className="block truncate text-xs font-black text-white">{muni}</span>
+                              <span className="block font-mono text-[10px] font-bold text-slate-300">
+                                {report.trackingId || 'RAPORT PUBLIK'}
+                              </span>
+                            </div>
                           </div>
 
-                          <span className="rounded-full bg-white/15 px-2.5 py-1 font-mono text-[10px] font-bold text-white/90">
-                            {statusLabel(rep.status)}
-                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {report.urgency === 'Kritike' && (
+                              <span className="rounded-lg bg-rose-600 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white">
+                                Kritike
+                              </span>
+                            )}
+                            <span className={cn(
+                              'rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-wider',
+                              report.status === 'Resolved' || report.status === 'Closed'
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-blue-700 text-white',
+                            )}>
+                              {statusLabel(report.status)}
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Bottom Content + Right-Thumb Action Rail */}
-                        <div className="relative z-10 flex items-end justify-between gap-3">
-                          <div className="min-w-0 flex-1 space-y-2 pr-1">
-                            <span className="inline-block rounded-lg bg-white/15 px-2 py-0.5 text-[11px] font-bold text-cyan-200">
-                              {getReportTopicLabel(rep)}
-                            </span>
-                            <h2 className="line-clamp-3 text-lg font-black leading-tight tracking-tight sm:text-2xl">
-                              {rep.title}
+                        {/* Bottom Dispatch Info + Right-Thumb Action Rail */}
+                        <div className="relative z-10 mt-auto flex items-end justify-between gap-3 p-4 pb-5 sm:p-5">
+                          <div className="min-w-0 flex-1 space-y-2.5">
+                            <h2 className="line-clamp-3 text-lg font-black leading-snug text-white sm:text-2xl">
+                              {report.title}
                             </h2>
-                            {rep.description && (
-                              <p className="line-clamp-3 text-xs leading-relaxed text-slate-200/90 sm:text-sm">
-                                {rep.description}
+                            {report.description && (
+                              <p className="line-clamp-2 text-xs leading-relaxed text-slate-200 sm:text-sm">
+                                {report.description}
                               </p>
                             )}
-                            <p className="text-[11px] font-semibold text-slate-300/80">
-                              Prek dy herë kartelën për ta mbështetur · #{rep.trackingId || rep.id.slice(0, 8)}
+
+                            {/* Priority Progress Meter */}
+                            <div className="max-w-sm rounded-xl border border-white/15 bg-slate-950/70 p-2.5 backdrop-blur-sm">
+                              <div className="flex items-center justify-between text-[11px] font-bold">
+                                <span className="inline-flex items-center gap-1.5 text-slate-200">
+                                  <ShieldCheck className={cn('h-3.5 w-3.5', remaining === 0 ? 'text-emerald-400' : 'text-[#f0c75e]')} aria-hidden="true" />
+                                  {remaining === 0
+                                    ? 'Prioritet Komunal i Arritur'
+                                    : `Edhe ${remaining} konfirmime për Prioritet Komunal`}
+                                </span>
+                                <span className="font-mono font-black tabular-nums text-white">{totalVotes}/{PRIORITY_THRESHOLD}</span>
+                              </div>
+                              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                                <div
+                                  className={cn(
+                                    'h-full rounded-full transition-[width] duration-300',
+                                    remaining === 0 ? 'bg-emerald-400' : 'bg-[#f0c75e]',
+                                  )}
+                                  style={{ width: `${Math.max(10, pct)}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <p className="text-[11px] font-semibold text-slate-300">
+                              Prek dy herë kudo për ta konfirmuar · Rrëshqit lart për tjetrën
                             </p>
                           </div>
 
-                          {/* Right Thumb Rail */}
-                          <div
-                            className="flex shrink-0 flex-col items-center gap-2.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
+                          {/* Right-Thumb Institutional Action Rail */}
+                          <div className="flex shrink-0 flex-col items-center gap-2.5">
                             <button
                               type="button"
-                              data-tap-compact
-                              onClick={() => triggerBoost(rep)}
-                              aria-label="Mbështet çështjen"
-                              className="flex flex-col items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                triggerEndorse(report);
+                              }}
+                              aria-label="Konfirmo dhe mbështet çështjen"
+                              className={cn(
+                                'flex h-12 w-12 flex-col items-center justify-center rounded-2xl border shadow-lg transition active:scale-90',
+                                boosted
+                                  ? 'border-emerald-400 bg-emerald-600 text-white'
+                                  : 'border-white/25 bg-white text-[#0b1f3a]',
+                              )}
                             >
-                              <span
-                                className={cn(
-                                  'flex h-12 w-12 items-center justify-center rounded-2xl border transition active:scale-90',
-                                  boosted
-                                    ? 'border-orange-300 bg-gradient-to-br from-orange-500 to-rose-600 text-white shadow-[0_0_20px_rgba(249,115,22,0.65)]'
-                                    : 'border-white/25 bg-black/50 text-white hover:bg-black/70',
-                                )}
-                              >
-                                <Flame className="h-5 w-5" />
-                              </span>
-                              <span className="text-[11px] font-black tabular-nums">
-                                {(rep.upvotes || 0) + (boosted ? 1 : 0)}
-                              </span>
+                              <CivicEndorseSeal className="h-5 w-5" active={boosted} />
+                              <span className="font-mono text-[10px] font-black tabular-nums leading-none mt-0.5">{totalVotes}</span>
                             </button>
 
                             <button
                               type="button"
-                              data-tap-compact
-                              onClick={() =>
-                                void handleShareItem(
-                                  rep.title,
-                                  `/detailed-registry?report=${encodeURIComponent(rep.id)}`,
-                                  rep.id,
-                                )
-                              }
-                              aria-label="Shpërndaje"
-                              className="flex flex-col items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setSelectedReportId(report.id);
+                              }}
+                              aria-label="Hap dosjen e raportit"
+                              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-slate-950/75 text-white backdrop-blur-sm transition active:scale-90"
                             >
-                              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/25 bg-black/50 text-white transition active:scale-90">
-                                <Share2 className="h-4 w-4" />
-                              </span>
-                              <span className="text-[10px] font-bold">Ndaj</span>
+                              <ExternalLink className="h-4 w-4" aria-hidden="true" />
                             </button>
 
                             <button
                               type="button"
-                              data-tap-compact
-                              onClick={() => setSelectedReportId(rep.id)}
-                              aria-label="Shiko detajet"
-                              className="flex flex-col items-center gap-1"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleShare(report.title, report.id);
+                              }}
+                              aria-label="Shpërndaj raportin"
+                              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-slate-950/75 text-white backdrop-blur-sm transition active:scale-90"
                             >
-                              <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/25 bg-black/50 text-white transition active:scale-90">
-                                <ExternalLink className="h-4 w-4" />
-                              </span>
-                              <span className="text-[10px] font-bold">Detaje</span>
+                              <Share2 className="h-4 w-4" aria-hidden="true" />
                             </button>
-
-                            <Link
-                              to={
-                                rep.location?.municipality
-                                  ? `/raporto?komuna=${encodeURIComponent(rep.location.municipality)}`
-                                  : '/raporto'
-                              }
-                              aria-label="Raporto problem të ri"
-                              className="flex flex-col items-center gap-1"
-                            >
-                              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-md transition active:scale-90">
-                                <PenSquare className="h-4 w-4" />
-                              </span>
-                              <span className="text-[10px] font-bold">Raporto</span>
-                            </Link>
                           </div>
                         </div>
                       </article>
                     );
-                  }
-
-                  if (item.kind === 'poll') {
-                    const p = item.poll;
-                    const totalVotes = (p.options || []).reduce((s, o) => s + (o.votes || 0), 0);
-                    return (
-                      <article
-                        key={item.id}
-                        data-pulse-card-id={item.id}
-                        data-pulse-index={idx}
-                        className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-indigo-900 via-blue-950 to-slate-950 p-5 text-white sm:p-7"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-black uppercase tracking-wider text-amber-300">
-                            <Vote className="h-3.5 w-3.5" /> Sondazh Qytetar Live
-                          </span>
-                          <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-black text-amber-300">
-                            +8 XP
-                          </span>
-                        </div>
-
-                        <div className="my-auto space-y-4">
-                          <h2 className="text-xl font-black leading-snug sm:text-2xl">{p.question}</h2>
-                          {p.description && (
-                            <p className="line-clamp-2 text-xs text-blue-100/85 sm:text-sm">{p.description}</p>
-                          )}
-                          <div className="space-y-2">
-                            {(p.options || []).slice(0, 4).map((opt) => {
-                              const pct = totalVotes > 0 ? Math.round(((opt.votes || 0) / totalVotes) * 100) : 0;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => {
-                                    triggerHaptic('success');
-                                    act('poll', p.id);
-                                    navigate('/sondazhet');
-                                  }}
-                                  className="relative flex min-h-11 w-full items-center justify-between overflow-hidden rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-left text-xs font-bold transition hover:bg-white/20 active:scale-[0.99]"
-                                >
-                                  <span
-                                    aria-hidden="true"
-                                    className="pointer-events-none absolute inset-y-0 left-0 bg-cyan-400/20"
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                  <span className="relative truncate pr-2">{opt.text}</span>
-                                  <span className="relative shrink-0 font-mono text-cyan-200">{pct}%</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center justify-between text-xs text-blue-200/80">
-                          <span>{totalVotes.toLocaleString('sq-AL')} vota gjithsej</span>
-                          <Link
-                            to="/sondazhet"
-                            onClick={() => act('poll', p.id)}
-                            className="font-black text-amber-300 underline"
-                          >
-                            Hap sondazhin e plotë →
-                          </Link>
-                        </div>
-                      </article>
-                    );
-                  }
-
-                  const c = item.cause;
-                  return (
-                    <article
-                      key={item.id}
-                      data-pulse-card-id={item.id}
-                      data-pulse-index={idx}
-                      className="pulse-snap-card relative flex h-full w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-rose-950 via-slate-900 to-slate-950 p-5 text-white sm:p-7"
-                    >
-                      {c.mediaType === 'image' && c.mediaUrl && (
-                        <>
-                          <img
-                            src={c.mediaUrl}
-                            alt={c.title}
-                            loading="lazy"
-                            decoding="async"
-                            className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-40"
-                          />
-                          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-rose-950/75 via-slate-950/55 to-slate-950/95" />
-                        </>
-                      )}
-
-                      <div className="relative z-10 flex items-center justify-between">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/25 px-3 py-1 text-xs font-black uppercase tracking-wider text-rose-200">
-                          <Heart className="h-3.5 w-3.5 text-rose-400" /> Solidaritet i Verifikuar
-                        </span>
-                        {c.municipality && (
-                          <span className="rounded-full bg-white/15 px-2.5 py-1 text-xs font-bold">
-                            {c.municipality}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="relative z-10 mt-auto space-y-3">
-                        <h2 className="text-xl font-black leading-tight sm:text-2xl">{c.title}</h2>
-                        <p className="line-clamp-3 text-xs leading-relaxed text-slate-200 sm:text-sm">
-                          {c.description}
-                        </p>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          <Link
-                            to="/donacion"
-                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-xs font-black text-white shadow-lg transition hover:bg-rose-500 active:scale-[0.98]"
-                          >
-                            <Heart className="h-4 w-4" /> Ndihmo ose shiko rastin
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => void handleShareItem(c.title, '/donacion', c.id)}
-                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white"
-                          >
-                            <Share2 className="h-4 w-4" /> Ndaj
-                          </button>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {/* Desktop / Quick Up-Down Stepper Pills */}
-              {deckItems.length > 1 && (
-                <div className="hidden sm:flex flex-col gap-2 absolute -right-14 top-1/2 -translate-y-1/2">
-                  <button
-                    type="button"
-                    disabled={activeIndex <= 0}
-                    onClick={() => scrollToCard(Math.max(0, activeIndex - 1))}
-                    aria-label="Kartela e mëparshme"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md disabled:opacity-35 dark:border-white/10 dark:bg-slate-900 dark:text-white"
-                  >
-                    <ChevronUp className="h-5 w-5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={activeIndex >= deckItems.length - 1}
-                    onClick={() => scrollToCard(Math.min(deckItems.length - 1, activeIndex + 1))}
-                    aria-label="Kartela tjetër"
-                    className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-md disabled:opacity-35 dark:border-white/10 dark:bg-slate-900 dark:text-white"
-                  >
-                    <ChevronDown className="h-5 w-5" />
-                  </button>
+                  })}
                 </div>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      {/* ===================================================================== */}
-      {/* MODE 2: PASAPORTA QYTETARE, SERIA 7-DITORE & MISIONET                  */}
-      {/* ===================================================================== */}
-      {tab === 'passport' && (
-        <div className="space-y-4">
-          {/* Hero Passport Card */}
-          <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 p-5 text-white shadow-xl sm:p-7 dark:border-white/10">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4">
-                <div
-                  className={cn(
-                    'flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-3xl shadow-lg ring-2 ring-white/20',
-                    rankInfo.current.accent,
-                  )}
+      {/* TAB 2: INDEKSI I 38 KOMUNAVE (LIVE ACCOUNTABILITY CHAMPIONSHIP) */}
+      {activeTab === 'league' && (
+        <div className="space-y-5">
+          {/* Top 3 Podium with Real City Photography + Official Coats of Arms */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            {league.slice(0, 3).map((m, idx) => {
+              const cityPhoto = getMunicipalityPhoto(m.municipality, 'day');
+              return (
+                <button
+                  key={m.municipality}
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setUserMunicipality(m.municipality);
+                    toast.success(`Platforma u fokusua në Komunën e ${m.municipality}`);
+                  }}
+                  className="group relative flex min-h-[190px] flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200/90 bg-slate-950 p-4 text-left text-white shadow-sm transition hover:-translate-y-0.5 dark:border-white/10"
                 >
-                  {rankInfo.current.badgeEmoji}
-                </div>
-                <div>
-                  <p className="text-[11px] font-black uppercase tracking-[0.2em] text-cyan-300">
-                    Pasaporta Qytetare · Republika e Kosovës
-                  </p>
-                  <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
-                    {rankInfo.current.title}
-                  </h1>
-                  <p className="mt-0.5 text-xs text-blue-200">
-                    {currentUser && currentUser.role !== 'guest'
-                      ? currentUser.name
-                      : 'Profili yt aktiv në këtë telefon (ruhet automatikisht)'}
-                  </p>
-                </div>
-              </div>
+                  {cityPhoto && (
+                    <img
+                      src={cityPhoto}
+                      alt={m.municipality}
+                      loading="lazy"
+                      decoding="async"
+                      className="absolute inset-0 h-full w-full object-cover opacity-45 transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
+                  <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/70 to-slate-950/30" />
 
-              <div className="grid grid-cols-3 gap-2 rounded-2xl bg-white/10 p-3 text-center">
-                <div>
-                  <div className="text-xl font-black tabular-nums text-amber-300">{totalXp}</div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Pikë XP</div>
-                </div>
-                <div>
-                  <div className="text-xl font-black tabular-nums text-orange-400">
-                    🔥 {storage.streakDays}
+                  <div className="relative z-10 flex items-center justify-between">
+                    <span className={cn(
+                      'inline-flex h-8 w-8 items-center justify-center rounded-xl font-mono text-sm font-black',
+                      idx === 0
+                        ? 'bg-[#c89b3c] text-slate-950'
+                        : idx === 1
+                          ? 'bg-slate-200 text-slate-900'
+                          : 'bg-amber-800 text-white',
+                    )}>
+                      #{m.rank}
+                    </span>
+                    <MunicipalityShield name={m.municipality} size="lg" />
                   </div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Ditë Seri</div>
-                </div>
-                <div>
-                  <div className="text-xl font-black tabular-nums text-emerald-300">
-                    {badges.filter((b) => b.unlocked).length}/{badges.length}
-                  </div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-blue-200">Medalje</div>
-                </div>
-              </div>
-            </div>
 
-            <div className="mt-5">
-              <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
-                <span className="text-cyan-200">Progresi i Gradës</span>
-                <span>
-                  {rankInfo.next
-                    ? `Edhe ${rankInfo.xpToNext} XP deri te "${rankInfo.next.title}" ${rankInfo.next.badgeEmoji}`
-                    : 'Grada më e lartë qytetare!'}
-                </span>
+                  <div className="relative z-10 mt-6">
+                    <h2 className="text-lg font-black tracking-tight text-white">{m.municipality}</h2>
+                    <div className="mt-2 grid grid-cols-3 gap-2 rounded-xl border border-white/15 bg-slate-950/70 p-2 text-center backdrop-blur-sm">
+                      <div>
+                        <span className="block font-mono text-sm font-black tabular-nums text-[#f0c75e]">{m.civicScore}</span>
+                        <span className="block text-[10px] font-bold text-slate-300">Indeksi</span>
+                      </div>
+                      <div>
+                        <span className="block font-mono text-sm font-black tabular-nums text-emerald-400">{m.resolutionRate}%</span>
+                        <span className="block text-[10px] font-bold text-slate-300">Zgjidhur</span>
+                      </div>
+                      <div>
+                        <span className="block font-mono text-sm font-black tabular-nums text-white">{m.total}</span>
+                        <span className="block text-[10px] font-bold text-slate-300">Raporte</span>
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <AdBanner
+            position="inline"
+            slotIndex={1}
+            slotLabel="Indeksi i 38 Komunave · Partner Zyrtar"
+            municipality={activeCity || undefined}
+            className="max-w-none"
+          />
+
+          {/* Full 38 Municipalities Searchable Index */}
+          <div className="rounded-[24px] border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5 dark:border-white/10 dark:bg-slate-900">
+            <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-base font-black text-slate-900 dark:text-white">
+                  Tabela Zyrtare e 38 Komunave të Republikës së Kosovës
+                </h2>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Llogaritur drejtpërdrejt nga raportet publike të pranuara, zgjidhjet dhe konfirmimet qytetare.
+                </p>
               </div>
-              <div className="h-3 w-full overflow-hidden rounded-full bg-white/15">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-400 to-emerald-400 transition-all duration-500"
-                  style={{ width: `${Math.max(6, rankInfo.progressPct)}%` }}
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={leagueSearch}
+                  onChange={(e) => setLeagueSearch(e.target.value)}
+                  placeholder="Kërko komunën..."
+                  aria-label="Kërko komunën në renditje"
+                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-bold text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
                 />
               </div>
             </div>
 
-            {/* 7-Day Streak Calendar */}
-            <div className="mt-5 grid grid-cols-7 gap-1.5">
-              {weekStrip.map((day) => (
-                <div
-                  key={day.key}
-                  className={cn(
-                    'flex flex-col items-center rounded-xl border py-2 text-xs font-black',
-                    day.active
-                      ? 'border-orange-400/60 bg-orange-500/25 text-orange-200'
-                      : day.isToday
-                        ? 'border-white/30 bg-white/10 text-white'
-                        : 'border-white/10 bg-white/5 text-slate-400',
-                  )}
-                >
-                  <span className="text-[10px] uppercase">{day.label}</span>
-                  <span className="mt-1 text-sm">{day.active ? '🔥' : day.isToday ? '•' : '—'}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Daily Missions */}
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-            <div className="mb-3 flex items-center justify-between">
-              <div>
-                <h2 className="text-base font-black text-slate-900 dark:text-white">
-                  Misionet e Ditës (+15 XP Bonus për 3/3)
-                </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Rifreskohen çdo ditë për ta mbajtur serinë tuaj aktive.
-                </p>
-              </div>
-              <span className="rounded-full bg-orange-100 px-3 py-1 text-xs font-black text-orange-700 dark:bg-orange-500/20 dark:text-orange-300">
-                {completedMissionsCount} / 3 Kryer
-              </span>
-            </div>
-
-            <div className="space-y-2.5">
-              {missions.map((m) => (
-                <div
-                  key={m.id}
-                  className={cn(
-                    'flex items-center justify-between gap-3 rounded-2xl border p-3.5',
-                    m.done
-                      ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-950/25'
-                      : 'border-slate-200/80 bg-slate-50 dark:border-white/10 dark:bg-slate-800/60',
-                  )}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    {m.done ? (
-                      <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <Zap className="h-5 w-5 shrink-0 text-orange-500" />
-                    )}
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{m.title}</p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Progresi: {m.progress}/{m.target} · Shpërblimi +{m.xpReward} XP
-                      </p>
-                    </div>
-                  </div>
-                  {!m.done && (
-                    <button
-                      type="button"
-                      data-tap-compact
-                      onClick={() => setTab('feed')}
-                      className="shrink-0 rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-black text-white"
-                    >
-                      Kryej →
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {/* Badges Grid + Global Leaderboard Button */}
-          <section className="rounded-3xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-black text-slate-900 dark:text-white">Medaljet Qytetare</h2>
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new Event('zeri:open-leaderboard'))}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-black text-white shadow-xs transition hover:bg-amber-600 active:scale-95"
-              >
-                <Trophy className="h-3.5 w-3.5" /> Tabela Kombëtare e Liderëve
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-              {badges.map((b) => (
-                <div
-                  key={b.id}
-                  className={cn(
-                    'rounded-2xl border p-3.5 transition',
-                    b.unlocked
-                      ? 'border-blue-200 bg-blue-50/60 dark:border-blue-500/30 dark:bg-blue-950/30'
-                      : 'border-slate-200/70 bg-slate-50/60 opacity-55 grayscale dark:border-white/10 dark:bg-slate-800/40',
-                  )}
-                >
-                  <div className="text-2xl">{b.emoji}</div>
-                  <p className="mt-1.5 text-xs font-black text-slate-900 dark:text-white">{b.title}</p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
-                    {b.description}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* MODE 3: GARA LIVE E 38 KOMUNAVE TË KOSOVËS                             */}
-      {/* ===================================================================== */}
-      {tab === 'league' && (
-        <div className="space-y-4">
-          <section className="rounded-3xl border border-slate-200 bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700 p-5 text-white shadow-lg sm:p-6 dark:border-white/10">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-100">
-                  Liga Qytetare në Kohë Reale
-                </p>
-                <h1 className="mt-1 text-2xl font-black tracking-tight sm:text-3xl">
-                  Gara e 38 Komunave të Kosovës
-                </h1>
-                <p className="mt-1 max-w-xl text-xs text-amber-50/90 sm:text-sm">
-                  Renditja llogaritet drejtpërdrejt nga çështjet e zgjidhura (+15p), raportimet publike (+4p) dhe mbështetjet e qytetarëve (+2p).
-                </p>
-              </div>
-              <Link
-                to={activeCity ? `/raporto?komuna=${encodeURIComponent(activeCity)}` : '/raporto'}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-black text-rose-700 shadow-md transition active:scale-95"
-              >
-                <PenSquare className="h-4 w-4" />
-                {activeCity ? `Ngrite ${activeCity}` : 'Raporto për komunën tënde'}
-              </Link>
-            </div>
-          </section>
-
-          <div className="rounded-3xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-slate-900 sm:p-5">
-            <input
-              type="search"
-              value={leagueSearch}
-              onChange={(e) => setLeagueSearch(e.target.value)}
-              placeholder="Kërko komunën tënde në tabelë..."
-              aria-label="Kërko komunën në ligë"
-              className="mb-3 w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-orange-500 dark:border-white/10 dark:bg-slate-950 dark:text-white"
-            />
-
-            <div className="space-y-2">
+            <div className="divide-y divide-slate-100 dark:divide-white/5">
               {filteredLeague.map((row) => {
-                const isMine = activeCity && row.municipality === activeCity;
-                const medal = row.rank === 1 ? '🥇' : row.rank === 2 ? '🥈' : row.rank === 3 ? '🥉' : `#${row.rank}`;
+                const isMine = activeCity === row.municipality;
                 return (
-                  <div
+                  <button
                     key={row.municipality}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setUserMunicipality(row.municipality);
+                      toast.success(`U zgjodh Komuna e ${row.municipality}`);
+                    }}
                     className={cn(
-                      'flex items-center justify-between gap-3 rounded-2xl border p-3 transition',
-                      isMine
-                        ? 'border-orange-400 bg-orange-50/70 dark:border-orange-500/50 dark:bg-orange-950/30'
-                        : 'border-slate-200/70 bg-slate-50/70 dark:border-white/10 dark:bg-slate-800/60',
+                      'flex w-full items-center justify-between gap-3 px-2 py-3 text-left transition hover:bg-slate-50 dark:hover:bg-slate-800/60',
+                      isMine && 'rounded-xl bg-blue-50/70 dark:bg-blue-950/30',
                     )}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <span className="w-8 shrink-0 text-center font-mono text-sm font-black text-slate-700 dark:text-slate-200">
-                        {medal}
+                      <span className="w-7 shrink-0 text-center font-mono text-xs font-black tabular-nums text-slate-500">
+                        #{row.rank}
                       </span>
                       <MunicipalityShield name={row.municipality} size="sm" />
                       <div className="min-w-0">
-                        <p className="flex items-center gap-1.5 truncate text-sm font-black text-slate-900 dark:text-white">
-                          <span>{row.municipality}</span>
-                          {isMine && (
-                            <span className="rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-black text-white">
-                              Komuna jote
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                          {row.total} raporte · {row.resolved} të zgjidhura ({row.resolutionRate}%) · 🔥 {row.upvotes}
-                        </p>
+                        <span className="block truncate text-sm font-black text-slate-900 dark:text-white">
+                          {row.municipality}
+                        </span>
+                        <span className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          {row.resolved} zgjidhur · {row.open} aktive · {row.upvotes} konfirmime
+                        </span>
                       </div>
                     </div>
 
-                    <div className="shrink-0 text-right">
-                      <div className="font-mono text-sm font-black text-orange-600 dark:text-orange-400">
-                        {row.civicScore} pikë
+                    <div className="flex shrink-0 items-center gap-3">
+                      <div className="hidden w-24 sm:block">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div
+                            className="h-full rounded-full bg-emerald-500"
+                            style={{ width: `${row.resolutionRate}%` }}
+                          />
+                        </div>
+                        <span className="mt-0.5 block text-right font-mono text-[10px] font-bold text-slate-500">
+                          {row.resolutionRate}% zgjidhje
+                        </span>
                       </div>
-                      <Link
-                        to={`/detailed-registry?komuna=${encodeURIComponent(row.municipality)}`}
-                        className="text-[11px] font-bold text-blue-600 hover:underline dark:text-cyan-400"
-                      >
-                        Shiko →
-                      </Link>
+                      <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-black tabular-nums text-slate-900 dark:bg-slate-800 dark:text-white">
+                        {row.civicScore}
+                      </span>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* TAB 3: KARTELA QYTETARE (OFFICIAL DIGITAL CREDENTIAL) */}
+      {activeTab === 'passport' && (
+        <div className="space-y-5">
+          {/* Official Republic-Style Digital Credential Card */}
+          <section className="relative overflow-hidden rounded-[26px] border border-blue-900/40 bg-gradient-to-br from-[#071426] via-[#0b1f3a] to-[#13325c] p-5 text-white shadow-xl sm:p-7">
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 text-white/[0.04]"
+              viewBox="0 0 200 200"
+              fill="none"
+            >
+              <circle cx="100" cy="100" r="90" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="100" cy="100" r="65" stroke="currentColor" strokeWidth="1.5" />
+              <circle cx="100" cy="100" r="40" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+
+            <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-[#c89b3c]/40 bg-white/10 text-[#f0c75e]">
+                  <CivicRankCrest rankId={rankInfo.current.id} className="h-10 w-10" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-black uppercase tracking-[0.2em] text-[#f0c75e]">
+                    Kartela Digjitale Qytetare · Zëri i Qytetarëve
+                  </p>
+                  <h2 className="mt-1 text-2xl font-black tracking-tight">
+                    {rankInfo.current.title}
+                  </h2>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
+                      {activeCity || 'Gjithë Kosova'}
+                    </span>
+                    <span>·</span>
+                    <span className="font-mono font-bold text-white">{totalXp} pikë</span>
+                    <span>·</span>
+                    <span>Rekordi: {storage.bestStreak} ditë</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event('zeri:open-leaderboard'))}
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-xs font-black text-[#0b1f3a] shadow-sm transition hover:bg-blue-50"
+              >
+                <Trophy className="h-4 w-4 text-[#c89b3c]" aria-hidden="true" />
+                Renditja Kombëtare
+              </button>
+            </div>
+
+            {/* 7-Day Activity Cadence Strip */}
+            <div className="relative mt-6 grid grid-cols-7 gap-2 rounded-2xl border border-white/10 bg-white/5 p-3">
+              {weekStrip.map((day) => (
+                <div
+                  key={day.key}
+                  className={cn(
+                    'flex flex-col items-center gap-1.5 rounded-xl py-2 text-center',
+                    day.active
+                      ? 'bg-emerald-500/20 text-emerald-200 ring-1 ring-emerald-400/40'
+                      : day.isToday
+                        ? 'bg-white/10 text-white ring-1 ring-white/25'
+                        : 'text-slate-400',
+                  )}
+                >
+                  <span className="text-[10px] font-bold uppercase">{day.label}</span>
+                  <span className={cn(
+                    'h-2.5 w-2.5 rounded-full',
+                    day.active ? 'bg-emerald-400' : day.isToday ? 'bg-[#f0c75e]' : 'bg-white/15',
+                  )} />
+                </div>
+              ))}
+            </div>
+
+            {/* Rank Ladder */}
+            <div className="relative mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {CIVIC_RANKS.map((r) => {
+                const reached = totalXp >= r.minXp;
+                return (
+                  <div
+                    key={r.id}
+                    className={cn(
+                      'rounded-xl border p-2.5 text-center',
+                      reached
+                        ? 'border-[#c89b3c]/50 bg-white/10 text-white'
+                        : 'border-white/10 bg-white/[0.03] text-slate-400',
+                    )}
+                  >
+                    <CivicRankCrest rankId={r.id} className={cn('mx-auto h-6 w-6', reached ? 'text-[#f0c75e]' : 'text-slate-500')} />
+                    <span className="mt-1 block truncate text-[11px] font-black">{r.title}</span>
+                    <span className="block font-mono text-[10px] opacity-75">{r.minXp}+ pikë</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Daily Objectives & 6 Engraved Civic Seals */}
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <section className="rounded-[22px] border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Objektivat e Ditës</h3>
+                <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono text-xs font-black text-slate-800 dark:bg-slate-800 dark:text-white">
+                  {completedMissionsCount} / 3
+                </span>
+              </div>
+              <div className="space-y-2.5">
+                {missions.map((m) => (
+                  <div
+                    key={m.id}
+                    className={cn(
+                      'flex items-center justify-between gap-3 rounded-xl border p-3',
+                      m.done
+                        ? 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-950/25'
+                        : 'border-slate-200/80 bg-slate-50/70 dark:border-white/10 dark:bg-slate-800/50',
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <CheckCircle2 className={cn('h-4 w-4 shrink-0', m.done ? 'text-emerald-600' : 'text-slate-400')} aria-hidden="true" />
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100">{m.title}</span>
+                    </div>
+                    <span className="shrink-0 font-mono text-xs font-black tabular-nums text-slate-600 dark:text-slate-300">
+                      {m.progress}/{m.target}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            <section className="rounded-[22px] border border-slate-200/90 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-slate-900">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Vulat & Dekoratat Qytetare</h3>
+                <Award className="h-4 w-4 text-[#c89b3c]" aria-hidden="true" />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {badges.map((b) => (
+                  <div
+                    key={b.id}
+                    className={cn(
+                      'rounded-xl border p-3 text-center transition',
+                      b.unlocked
+                        ? 'border-blue-200 bg-blue-50/60 dark:border-blue-500/30 dark:bg-blue-950/30'
+                        : 'border-slate-200/70 bg-slate-50/60 opacity-55 dark:border-white/10 dark:bg-slate-800/40',
+                    )}
+                  >
+                    <CivicMedalGlyph
+                      badgeId={b.id}
+                      className={cn('mx-auto h-6 w-6', b.unlocked ? 'text-blue-700 dark:text-cyan-400' : 'text-slate-400')}
+                    />
+                    <span className="mt-1.5 block text-xs font-black text-slate-900 dark:text-white">{b.title}</span>
+                    <span className="mt-0.5 block text-[11px] leading-tight text-slate-600 dark:text-slate-400">
+                      {b.description}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          <AdBanner
+            position="banner"
+            slotIndex={2}
+            slotLabel="Kartela Qytetare · Partner Lokal"
+            municipality={activeCity || undefined}
+            className="max-w-none"
+          />
         </div>
       )}
 

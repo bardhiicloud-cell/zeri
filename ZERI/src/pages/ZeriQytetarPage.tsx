@@ -5,6 +5,7 @@ import { usePageMeta } from '../lib/usePageMeta';
 import { useHeritageLang } from '../lib/heritage/useLang';
 import { BrandMark } from '../components/BrandLogo';
 import { Crumbs } from '../components/heritage/Atoms';
+import AdBanner from '../components/AdBanner.tsx';
 
 interface Pillar {
   id: string; icon: LucideIcon; tint: string; to: string;
@@ -102,6 +103,11 @@ export default function ZeriQytetarPage() {
           </div>
           <Link to="/raporto" className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-xl px-5 text-sm font-black" style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}>{sq ? 'Fillo me një raport' : 'Start with a report'}<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </section>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Zëri Qytetar" className="max-w-none" />
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner Lokal" className="max-w-none" />
+          <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Mbështetës" className="max-w-none" />
+        </div>
       </div>
     </div>
   );

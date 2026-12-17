@@ -343,11 +343,29 @@ export default function TransparencyPage() {
         </div>
       )}
 
-      <AdBanner
-        position="banner"
-        municipality={filters.municipality || undefined}
-        className="mt-8 print:hidden"
-      />
+      <div className="mt-8 grid grid-cols-1 gap-3 md:grid-cols-3 print:hidden">
+        <AdBanner
+          position="top"
+          slotIndex={0}
+          slotLabel="Pozicioni 1 · Transparenca"
+          municipality={filters.municipality || undefined}
+          className="max-w-none"
+        />
+        <AdBanner
+          position="inline"
+          slotIndex={1}
+          slotLabel="Pozicioni 2 · Partner Komunal"
+          municipality={filters.municipality || undefined}
+          className="max-w-none"
+        />
+        <AdBanner
+          position="banner"
+          slotIndex={2}
+          slotLabel="Pozicioni 3 · Mbështetës Zyrtar"
+          municipality={filters.municipality || undefined}
+          className="max-w-none"
+        />
+      </div>
     </div>
   );
 }
