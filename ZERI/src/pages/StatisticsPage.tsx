@@ -8,7 +8,7 @@ import {
   TrendingUp, Users, CheckCircle2,
   AlertCircle, Activity, Filter, MapPin, Download, CheckSquare, Clock, FileText,
   Sparkles, ArrowUpRight, ArrowDownRight, RefreshCw, Radio, Search, X,
-  BarChart3, ShieldCheck, Printer, Scale, Layers, Camera, ThumbsUp, RotateCcw, ExternalLink, FileSpreadsheet, Braces
+  BarChart3, ShieldCheck, Printer, Scale, Layers, Camera, ThumbsUp, RotateCcw, ExternalLink, FileSpreadsheet, Braces, Copy, Check, Info
 } from 'lucide-react';
 import {
   AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -179,6 +179,8 @@ export default function StatisticsPage() {
 
   // Official server-wide telemetry (entire Firestore aggregate via /api/v1/public/transparency)
   const [serverTelemetry, setServerTelemetry] = useState<TransparencyData | null>(null);
+  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [showMethodology, setShowMethodology] = useState(false);
 
   useEffect(() => {
     setSelectedMunicipality(isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : 'Të gjitha');
@@ -954,7 +956,7 @@ export default function StatisticsPage() {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:border-emerald-300 hover:bg-emerald-50/60 active:scale-95 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
               {dt('Eksporto CSV')}
@@ -962,20 +964,107 @@ export default function StatisticsPage() {
             <button
               type="button"
               onClick={handleExportJson}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 transition hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:border-blue-300 hover:bg-blue-50/60 active:scale-95 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Braces className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
               {dt('Open Data JSON')}
             </button>
             <button
               type="button"
+              onClick={async () => {
+                const summaryText = [
+                  `Zëri Qytetarëve — Përmbledhje Statistikore (${selectedMunicipality})`,
+                  `Data: ${new Date().toLocaleDateString('sq-AL')}`,
+                  `• Gjithsej raportime: ${stats.totalReports}`,
+                  `• Të zgjidhura: ${stats.resolvedReports} (${stats.rate}%)`,
+                  `• Në trajtim aktiv: ${stats.inProgressReports} | Në shqyrtim: ${stats.pendingReports}`,
+                  `• Koha mesatare e trajtimit: ${stats.avgDays} (Mediana: ${stats.medianDays})`,
+                  `• Komuna aktive: ${stats.activeMuniCount}/38`,
+                  `Burimi i hapur: ${window.location.origin}/statistikat`,
+                ].join('\n');
+                try {
+                  await navigator.clipboard.writeText(summaryText);
+                  setCopiedSummary(true);
+                  toast.success('Përmbledhja zyrtare u kopjua në clipboard.');
+                  window.setTimeout(() => setCopiedSummary(false), 2400);
+                } catch {
+                  toast.error('Nuk u kopjua automatikisht. Provoni eksportin CSV/JSON.');
+                }
+              }}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-800 transition hover:border-slate-300 hover:bg-slate-100 active:scale-95 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              {copiedSummary ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              ) : (
+                <Copy className="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" aria-hidden="true" />
+              )}
+              <span>{copiedSummary ? 'U kopjua' : 'Kopjo Përmbledhjen'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-black text-white transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-xs font-black text-white transition hover:bg-blue-700 active:scale-95 dark:bg-white dark:text-slate-900 dark:hover:bg-blue-50"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
               {dt('Printo / PDF')}
             </button>
           </div>
+        </div>
+
+        {/* 2B. TRANSPARENCY & METHODOLOGY BAR (PLAIN ALBANIAN) */}
+        <div className="mb-5 overflow-hidden rounded-[22px] border border-slate-200/80 bg-white/95 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-slate-900/90 print:hidden">
+          <button
+            type="button"
+            onClick={() => setShowMethodology((prev) => !prev)}
+            aria-expanded={showMethodology}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50/80 sm:px-5 dark:hover:bg-white/[0.03]"
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
+                <Info className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-black text-slate-900 dark:text-white">
+                  Transparencë e Plotë Metodologjike · Të Dhëna të Hapura (Open Data)
+                </p>
+                <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  Kliko për të parë formulat e sakta të llogaritjes dhe garancinë e privatësisë në çdo eksport CSV/JSON/PDF.
+                </p>
+              </div>
+            </div>
+            <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-bold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+              {showMethodology ? 'Fshih formulat' : 'Shiko formulat'}
+            </span>
+          </button>
+
+          {showMethodology && (
+            <div className="grid grid-cols-1 gap-3 border-t border-slate-100 bg-slate-50/60 p-4 sm:grid-cols-3 sm:p-5 dark:border-white/10 dark:bg-white/[0.02]">
+              <div className="rounded-2xl border border-slate-200/75 bg-white p-3.5 dark:border-white/10 dark:bg-slate-900">
+                <p className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-300">
+                  1. Shkalla e Zgjidhjes (%)
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Llogaritet si raporti i rasteve me status <strong>Të Zgjidhura / Mbyllura</strong> ndaj totalit të raportimeve publike të verifikuara në filtrin aktiv.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200/75 bg-white p-3.5 dark:border-white/10 dark:bg-slate-900">
+                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                  2. Koha Mesatare & Mediana
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Matet saktësisht në ditë nga momenti i regjistrimit të raportit deri në datën e konfirmimit të zgjidhjes nga komuna ose administratori.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-slate-200/75 bg-white p-3.5 dark:border-white/10 dark:bg-slate-900">
+                <p className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                  3. Privatësia në Eksporte
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  Skedarët CSV, JSON dhe PDF nuk përmbajnë kurrë email, telefon, IP apo metadata GPS personale (EXIF) të sinjalizuesve.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 3. MULTI-DIMENSIONAL FILTER COMMAND BAR */}

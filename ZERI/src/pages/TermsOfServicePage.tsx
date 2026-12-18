@@ -4,7 +4,7 @@ import { AuraHero, AuraOrbit } from '../components/aura/Aura';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2, Scale, ShieldCheck, UserCheck,
-  AlertTriangle, Sparkles
+  AlertTriangle, Sparkles, Printer
 } from 'lucide-react';
 import { usePageMeta } from '../lib/usePageMeta';
 import { CookiePreferencesButton } from '../components/CookieConsentBanner';
@@ -33,7 +33,7 @@ const CLAUSES: Clause[] = [
     title: 'Qëllimi i Platformës dhe kufijtë e saj',
     body: [
       'Platforma shërben për: raportimin qytetar të problemeve publike; përcjelljen transparente të statusit dhe afateve të zgjidhjes; pjesëmarrjen në diskutime dhe konsultime; matjen e qëndrueshmërisë së shërbimeve komunale; dhe qasjen në informacione zyrtare të institucioneve.',
-      'Platforma nuk zëvendëson kanalet zyrtare të emergjencës dhe nuk zëvendëson procedurat administrative të njëjtësisë, të regjistrimit apo të gjykatave.',
+      'Platforma nuk zëvendëson kanalet zyrtare të emergjencës dhe nuk zëvendëson procedurat administrative të identifikimit, të regjistrimit apo të gjykatave.',
       'Të dhënat e shfaqura janë me natyrë vetëraportuese dhe mund të jenë të paplotësuara ose të pavërteta. Ato nuk janë akt zyrtar dhe nuk zëvendësojnë verifikimin zyrtar të institucioneve përkatëse.',
     ],
     note: {
@@ -57,7 +57,7 @@ const CLAUSES: Clause[] = [
     body: [
       'Ju mbani të drejtat mbi materialin që ngarkoni. Duke e dërguar në Platformë, ju akordoni një licencë joekskluzive, globale, të parevokueshme dhe falas për ta ruajtur, përpunuar, shfaqur, përshtatur dhe shpërndarë materialin vetëm për ofrimin e Shërbimeve.',
       'Raportet dhe diskutimet mund të shfaqen publikisht. Ju keni një opsion për të postuar në mënyrë anonime: në këtë rast autori nuk lidhet me emrin tuaj, por përgjegjësia juaj ligjore mbetet e njëjtë.',
-      'Ndalohet publikimi i: akuza të pavërteta ose të qëllimshme të padrejëta; spam, reklama mashtruese ose phishing; kërcënime, ngacmime, përndjekje ose diskriminim; përmbajtje pornografike ose të dëmtimshme për fëmijë; të dhëna personale të një personi tjetër pa arsye të ligjshme; dhe çdo material që shkel të drejtat e autorit.',
+      'Ndalohet publikimi i: akuzave të pavërteta ose të qëllimshme të padrejta; spam, reklama mashtruese ose phishing; kërcënime, ngacmime, përndjekje ose diskriminim; përmbajtje pornografike ose të dëmshme për fëmijë; të dhëna personale të një personi tjetër pa arsye të ligjshme; dhe çdo material që shkel të drejtat e autorit.',
       'Shmangni futjen në raporte të fjalëkalimeve, numra dokumentesh, të dhënash bankare ose të dhënash shëndetësore që nuk janë të nevojshme për kërkesën tuaj.',
     ],
   },
@@ -118,7 +118,7 @@ const CLAUSES: Clause[] = [
     title: 'Pronësia intelektuale dhe licencat',
     body: [
       'Logotipa, kodi dhe materialet e dizajnit të Platformës i përkasin Platformës dhe janë të mbrojtura nga e drejta e autorit dhe pronësia intelektuale.',
-      'Përmbajtja që postoni mbetet jote. Ne nuk e përdorim për qëllime të tjera përveç atyre që janë të nevojshme për ofrimin e Shërbimeve, siç përshkruhet në këtë faqe dhe në Politikën e Privatësisë.',
+      'Përmbajtja që postoni mbetet juaja. Ne nuk e përdorim për qëllime të tjera përveç atyre që janë të nevojshme për ofrimin e Shërbimeve, siç përshkruhet në këtë faqe dhe në Politikën e Privatësisë.',
       'YouTube, Google Maps dhe OpenStreetMap ofrojnë përmbajtje sipas licencave të tyre të veçanta, që zbatohen për përdorimin e tyre brenda Platformës.',
     ],
   },
@@ -126,7 +126,7 @@ const CLAUSES: Clause[] = [
     n: '11',
     title: 'Ndryshimet e këtyre Kushteve',
     body: [
-      'Këto Kushte mund të ndryshohen. Ndryshime materiale do të shpallet të paktën 15 ditë para hyrjes në fuqi, me njoftim të dukshëm në Platformë dhe, kur është e mundur, me email.',
+      'Këto Kushte mund të ndryshohen. Ndryshimet materiale do të shpallen të paktën 15 ditë para hyrjes në fuqi, me njoftim të dukshëm në Platformë dhe, kur është e mundur, me email.',
       'Versioni i fundit gjithmonë i disponueshëm në këtë faqe, me datën e fundit të përditësimit. Vazhdimi i përdorimit pas hyrjes në fuqi të ndryshimeve do të konsiderohet si pranim.',
       'Ne do të ruajim një version të mëparshëm të Kushteve nëse keni kontakt të mbetur, për t\'ju ndihmuar të kuptoni ndryshimin.',
     ],
@@ -154,7 +154,21 @@ export default function TermsOfServicePage() {
           <AuraHero tone="slate" eyebrow={dt('Dokument ligjor')} icon={Scale} visual={<AuraOrbit core={Scale} />}
             title={dt('Kushtet e Përdorimit')}
             subtitle={dt('Rregullat që përcaktojnë përdorimin e sigurt, të drejtë dhe transparent të platformës Zëri Qytetarëve.')}
-            aside={<p className="rounded-xl bg-white/10 px-3 py-2.5 text-[12px] leading-snug text-white/75">{dt('Versioni 2.0 · Përditësuar më 19 shtator 2026 · Në fuqi nga 1 tetor 2026')}</p>} />
+            aside={
+              <div className="flex flex-col gap-2">
+                <p className="rounded-xl bg-white/10 px-3 py-2 text-[12px] leading-snug text-white/85">
+                  {dt('Versioni 2.0 · Përditësuar më 19 shtator 2026 · Në fuqi nga 1 tetor 2026')}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25 print:hidden"
+                >
+                  <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                  Printo / Ruaj PDF
+                </button>
+              </div>
+            } />
         </div>
 
         <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">

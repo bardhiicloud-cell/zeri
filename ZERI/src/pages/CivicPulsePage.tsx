@@ -680,7 +680,7 @@ export default function CivicPulsePage() {
                                   onClick={() => {
                                     triggerHaptic('success');
                                     setUserMunicipality(m.municipality);
-                                    act('select_city', m.municipality);
+                                    act('scope', m.municipality);
                                     toast.success(`Fokusi u kalua në Komunën e ${m.municipality}`);
                                   }}
                                   className="group flex flex-col justify-between rounded-2xl border border-white/15 bg-white/[0.08] p-4 text-left transition hover:border-cyan-300/50 hover:bg-white/[0.13] active:scale-[0.985]"
@@ -694,7 +694,7 @@ export default function CivicPulsePage() {
                                   <div className="mt-3">
                                     <p className="text-base font-black text-white">{m.municipality}</p>
                                     <p className="mt-0.5 font-mono text-xs font-bold text-cyan-200">
-                                      {m.resolutionRate}% të zgjidhura · {m.score} pikë
+                                      {m.resolutionRate}% të zgjidhura · {m.civicScore} pikë
                                     </p>
                                   </div>
                                   <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-slate-300 group-hover:text-white">

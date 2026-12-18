@@ -61,7 +61,7 @@ const NEIGHBOR_RIVAL: Record<string, string> = {
   Suharekë: 'Prizren',
   Rahovec: 'Gjakovë',
   Lipjan: 'Ferizaj',
-  Fushë Kosovë: 'Prishtinë',
+  'Fushë Kosovë': 'Prishtinë',
 };
 
 function daysSince(iso?: string): number {

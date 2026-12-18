@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { useMap } from 'react-leaflet';
+import { useMap, useMapEvents } from 'react-leaflet';
 
-const FLY_DURATION_SECONDS = 1.2;
+const FLY_DURATION_SECONDS = 0.85;
 const RESIZE_SETTLE_MS = 650;
 
 interface MapUpdaterProps {
@@ -13,14 +13,21 @@ interface MapUpdaterProps {
    * or tiles end up blank/offset.
    */
   resizeKey: string;
+  onMapClick?: () => void;
 }
 
 /** Keeps the imperative Leaflet instance in sync with the React state of the page. */
-export function MapUpdater({ center, zoom, resizeKey }: MapUpdaterProps) {
+export function MapUpdater({ center, zoom, resizeKey, onMapClick }: MapUpdaterProps) {
   const map = useMap();
 
+  useMapEvents({
+    click: () => {
+      onMapClick?.();
+    },
+  });
+
   useEffect(() => {
-    map.flyTo(center, zoom, { duration: FLY_DURATION_SECONDS });
+    map.flyTo(center, zoom, { animate: true, duration: FLY_DURATION_SECONDS, easeLinearity: 0.22 });
   }, [center, map, zoom]);
 
   useEffect(() => {

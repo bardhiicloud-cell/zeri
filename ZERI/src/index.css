@@ -229,26 +229,26 @@ html.dark input:-webkit-autofill:focus {
   --color-warning: var(--color-brand-accent);
   --color-info: #0284C7;
 
-  --color-page: #F0F7FF;
+  --color-page: #F5F7FA;
   --color-surface: #FFFFFF;
-  --color-surface-elevated: #FAFCFF;
-  --color-surface-subtle: #EFF7FF;
+  --color-surface-elevated: #FAFBFD;
+  --color-surface-subtle: #F1F5F9;
   /** Canonical interactive-surface tints: what a row/card turns into on hover/press. */
-  --color-surface-hover: #EEF4FB;
-  --color-surface-active: #E2ECF8;
+  --color-surface-hover: #EDF2F8;
+  --color-surface-active: #E2EAF4;
   --color-surface-dark: #0F2A44;
-  --color-border-soft: #D1E4F2;
-  --color-brand-navy: #1E40AF;
-  --color-action-report: #2563EB;
-  --color-action-report-hover: #1D4ED8;
-  --color-sponsor-surface: #E0F2FE;
-  --color-text: #0F1E2E;
+  --color-border-soft: #E2E8F0;
+  --color-brand-navy: #0B1F3A;
+  --color-action-report: #0066FF;
+  --color-action-report-hover: #0052CC;
+  --color-sponsor-surface: #F0F6FF;
+  --color-text: #0F172A;
   --color-text-muted: #64748B;
 
-  /* Elevation */
-  --shadow-control: 0 1px 3px rgba(15, 23, 42, 0.10);
-  --shadow-surface: 0 14px 30px -16px rgba(30, 64, 175, 0.45);
-  --shadow-floating: 0 20px 40px -18px rgba(15, 23, 42, 0.28);
+  /* Elevation — Apple subtle ambient shadows */
+  --shadow-control: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-surface: 0 10px 30px -14px rgba(15, 23, 42, 0.14);
+  --shadow-floating: 0 22px 48px -16px rgba(15, 23, 42, 0.22);
 
   /* Typography Tokens */
   --text-xs: 12px;

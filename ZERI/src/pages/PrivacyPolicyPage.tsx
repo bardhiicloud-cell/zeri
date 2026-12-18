@@ -1,7 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import { AuraHero, AuraOrbit } from '../components/aura/Aura';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Scale, MapPin, Clock, Trash2, Building2, Mail, Eye, Cookie, AlertTriangle } from 'lucide-react';
+import { ShieldCheck, Scale, MapPin, Clock, Trash2, Building2, Mail, Eye, Cookie, AlertTriangle, Lock, Printer, UserCheck } from 'lucide-react';
 import { CookiePreferencesButton } from '../components/CookieConsentBanner';
 
 const SECTIONS = [
@@ -23,8 +23,63 @@ export default function PrivacyPolicyPage() {
           <AuraHero tone="blue" eyebrow={dt('Ligji Nr. 06/L-082')} icon={ShieldCheck} visual={<AuraOrbit core={ShieldCheck} />}
             title={dt('Politika e Privatësisë')}
             subtitle={dt('Si mbledhim, përdorim, ruajmë dhe mbrojmë të dhënat tuaja personale në Platformën Zëri Qytetarëve, në përputhje me Ligjin për Mbrojtjen e të Dhënave Personale.')}
-            aside={<p className="rounded-xl bg-white/10 px-3 py-2.5 text-[12px] leading-snug text-white/75">{dt('Versioni i fundit:')} 1.0 · {dt('Në fuqi nga:')} 01.01.2025</p>} />
+            aside={
+              <div className="flex flex-col gap-2">
+                <p className="rounded-xl bg-white/10 px-3 py-2 text-[12px] leading-snug text-white/85">
+                  Versioni 2.0 · Përditësuar 2026 · Ligji Nr. 06/L-082 &amp; GDPR
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/25 print:hidden"
+                >
+                  <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+                  Printo / Ruaj PDF
+                </button>
+              </div>
+            } />
         </div>
+
+        {/* Apple-Clean 4-Point Executive Privacy Summary */}
+        <section aria-label="Përmbledhje e shpejtë e privatësisë" className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              icon: Lock,
+              title: 'Fshirje e EXIF & GPS',
+              desc: 'Fotot e ngarkuara pastrohen nga metadata e pajisjes dhe koordinatat e shtëpisë para ruajtjes.',
+              tone: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300',
+            },
+            {
+              icon: UserCheck,
+              title: 'Raportim 100% Anonim',
+              desc: 'Mund të raportoni probleme dhe keqpërdorime pa krijuar llogari dhe pa publikuar emrin.',
+              tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+            },
+            {
+              icon: ShieldCheck,
+              title: 'Zero Shitje të Dhënash',
+              desc: 'Nuk shesim, nuk japim me qira dhe nuk profilizojmë qytetarët për palë të treta.',
+              tone: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+            },
+            {
+              icon: Trash2,
+              title: 'Kontroll i Plotë & Fshirje',
+              desc: 'Mund të shkarkoni ose fshini plotësisht llogarinë dhe të dhënat tuaja në çdo moment.',
+              tone: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+            },
+          ].map((card) => (
+            <div
+              key={card.title}
+              className="rounded-[20px] border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-slate-900"
+            >
+              <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl ${card.tone}`}>
+                <card.icon className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <h2 className="mt-2.5 text-xs font-black text-slate-900 dark:text-white">{card.title}</h2>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{card.desc}</p>
+            </div>
+          ))}
+        </section>
 
         <nav aria-label={dt('Përmbajtja e politikës')} className="luxury-card mb-8 rounded-[20px] p-3">
           <ul className="grid gap-1 sm:grid-cols-2">
