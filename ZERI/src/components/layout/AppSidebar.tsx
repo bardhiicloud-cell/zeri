@@ -213,7 +213,7 @@ export function AppSidebar({ onNavigate }: { onNavigate?: () => void }) {
                     {!collapsed && (
                       <>
                         <span className="flex-1 truncate leading-none">{item.label}</span>
-                        <span className={cn('font-mono text-[10px] font-black opacity-75', item.tone)}>{item.badge}</span>
+                        <span className={cn('font-mono text-[10px] font-black', item.tone)}>{item.badge}</span>
                       </>
                     )}
                   </Link>

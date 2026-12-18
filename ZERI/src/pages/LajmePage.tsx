@@ -726,7 +726,7 @@ export default function LajmePage() {
                   {[0, 1].map(copy => (
                     <div key={copy} className="flex shrink-0 items-center gap-10 pr-10" aria-hidden={copy === 1 ? true : undefined}>
                       {tickerItems.map((item, index) => (
-                        <button key={`ticker-${copy}-${index}-${item.id}`} type="button" tabIndex={copy === 1 ? -1 : 0} onClick={() => openArticle(item)} className="shrink-0 whitespace-nowrap text-xs font-bold text-slate-700 transition hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300">
+                        <button key={`ticker-${copy}-${index}-${item.id}`} type="button" tabIndex={copy === 1 ? -1 : 0} onClick={() => openArticle(item)} className="inline-flex min-h-6 shrink-0 items-center whitespace-nowrap py-1 text-xs font-bold text-slate-700 transition hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-300">
                           {item.title}
                           <span className="ml-2 font-medium text-slate-600 dark:text-slate-400">· {item.municipality}</span>
                         </button>

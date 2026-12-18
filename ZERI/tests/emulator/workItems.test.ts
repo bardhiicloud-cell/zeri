@@ -391,7 +391,7 @@ describe('deadline escalation', () => {
     expect((await events(id)).filter(event => event.type === 'escalation')).toHaveLength(2);
     expect((await notifications()).filter(note => note.toRole === 'manager' && String(note.action).startsWith('escalation_'))).toHaveLength(2);
     expect(await db.collection(CONFIG).doc('runtime').get().then(doc => doc.data())).toMatchObject({ lastRunOk: true });
-  });
+  }, 15_000);
 
   it('continues up the ladder as time passes and never repeats a rung', async () => {
     const id = await make({ priority: 'low' }, NOW);

@@ -22,7 +22,11 @@ import { useLanguage } from '../lib/LanguageContext';
 import toast from 'react-hot-toast';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import { getMunicipalityHeroImage } from '../lib/municipalityHeroImages';
-import { getMunicipalityPhoto } from '../lib/municipalityPhotos';
+import {
+  getMunicipalityPhoto,
+  getMunicipalityPhotoGrade,
+  getMunicipalityPhotoPosition,
+} from '../lib/municipalityPhotos';
 import { ALL_SCOPE, isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
 import AdBanner from '../components/AdBanner.tsx';
 import { QuickAccessGrid } from '../components/dashboard/QuickAccessGrid';
@@ -113,10 +117,12 @@ export default function Dashboard() {
   const activeMunicipality = isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '';
   const heroMunicipality = activeMunicipality || 'Prishtinë';
   const fallbackHero = getMunicipalityHeroImage(heroMunicipality);
-  // "Gjithë Kosova" (no municipality selected) gets the dedicated national hero.
+  const [heroPhotoOverride, setHeroPhotoOverride] = useState<'auto' | 'day' | 'night'>('auto');
   const isNationalScope = !activeMunicipality;
   const heroImageDay = getMunicipalityPhoto(heroMunicipality, 'day') ?? fallbackHero;
   const heroImageNight = getMunicipalityPhoto(heroMunicipality, 'night') ?? fallbackHero;
+  const heroDayPos = getMunicipalityPhotoPosition(heroMunicipality, 'day');
+  const heroNightPos = getMunicipalityPhotoPosition(heroMunicipality, 'night');
   const handleMunicipalityChange = (municipality: string) => {
     // The store setter persists; the page no longer writes localStorage itself.
     setUserMunicipality(municipality || ALL_SCOPE);
@@ -257,26 +263,76 @@ export default function Dashboard() {
             onViewReports={() => document.getElementById('recent-reports-table')?.scrollIntoView({ behavior: 'smooth' })}
           />
         ) : (
-        <div className="luxury-hero relative w-full min-h-[210px] sm:min-h-[230px] lg:min-h-[250px] rounded-[28px] overflow-hidden text-white flex flex-col justify-start p-4 sm:p-5 lg:p-6">
+        <div className="luxury-hero relative w-full min-h-[240px] sm:min-h-[268px] lg:min-h-[292px] rounded-[28px] overflow-hidden text-white flex flex-col justify-between p-4 sm:p-6 lg:p-7 shadow-[0_20px_50px_-24px_rgba(7,19,40,0.65)]">
 
-          {/* Municipality panorama with a deep navy overlay for readable content. */}
-          <div
-            className="dark:hidden absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
-            style={{ backgroundImage: `url(${heroImageDay})` }}
+          {/* Crisp real municipality Day & Night photography with smart skyline framing */}
+          <img
+            src={heroImageDay}
+            alt={`Pamje e ditës — Komuna e ${heroMunicipality}`}
+            loading="eager"
+            decoding="async"
+            className={cn(
+              'absolute inset-0 h-full w-full object-cover transition-opacity duration-700',
+              heroDayPos,
+              getMunicipalityPhotoGrade('day'),
+              heroPhotoOverride === 'day'
+                ? 'opacity-100'
+                : heroPhotoOverride === 'night'
+                  ? 'opacity-0'
+                  : 'opacity-100 dark:opacity-0',
+            )}
           />
-          <div
-            className="hidden dark:block absolute inset-0 bg-cover bg-center transition-transform duration-1000 scale-105"
-            style={{ backgroundImage: `url(${heroImageNight})` }}
+          <img
+            src={heroImageNight}
+            alt={`Pamje e natës — Komuna e ${heroMunicipality}`}
+            loading="eager"
+            decoding="async"
+            className={cn(
+              'absolute inset-0 h-full w-full object-cover transition-opacity duration-700',
+              heroNightPos,
+              getMunicipalityPhotoGrade('night'),
+              heroPhotoOverride === 'night'
+                ? 'opacity-100'
+                : heroPhotoOverride === 'day'
+                  ? 'opacity-0'
+                  : 'opacity-0 dark:opacity-100',
+            )}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#071328]/80 via-[#0b1d3a]/55 to-[#071328]/30 dark:from-[#071328]/75 dark:via-[#0b1d3a]/40 dark:to-[#071328]/10" />
+          {/* Directional Apple scrim: crisp readability on left, clear open city panorama on right */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061124]/82 via-[#091830]/44 to-[#061124]/12 dark:from-[#061124]/84 dark:via-[#091830]/40 dark:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#061124]/55 via-transparent to-[#061124]/15" />
 
-          {/* Subtle Ambient Glow */}
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
-
-          {/* Top Badge inside Hero */}
-          <div className="relative z-10 mb-1">
-            <div className="luxury-pill inline-flex items-center gap-1.5 px-3 py-1 text-blue-200 text-xs sm:text-xs font-black rounded-full uppercase tracking-[0.16em]">
+          {/* Top Bar inside Hero: Badge + Day/Night City Switcher */}
+          <div className="relative z-10 mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="luxury-pill inline-flex items-center gap-1.5 px-3 py-1 text-blue-100 text-xs font-black rounded-full uppercase tracking-[0.16em] backdrop-blur-md">
               <span>{dt('Shërbime për qytetarët')}</span>
+            </div>
+            <div
+              role="group"
+              aria-label="Pamja e qytetit ditë ose natë"
+              className="inline-flex items-center gap-0.5 rounded-full border border-white/20 bg-slate-950/45 p-0.5 text-[11px] font-bold backdrop-blur-md"
+            >
+              {([
+                { id: 'day', label: 'Ditë' },
+                { id: 'night', label: 'Natë' },
+              ] as const).map((m) => {
+                const isSelected = heroPhotoOverride === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setHeroPhotoOverride((cur) => (cur === m.id ? 'auto' : m.id))}
+                    className={cn(
+                      'rounded-full px-2.5 py-1 transition',
+                      isSelected
+                        ? 'bg-white text-slate-950 shadow-xs'
+                        : 'text-white/80 hover:text-white',
+                    )}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -514,7 +570,7 @@ export default function Dashboard() {
               </div>
 
               {/* Mobile card list (320px–639px): crisp tap-ready rows without horizontal overflow */}
-              <div className="space-y-2 sm:hidden" role="list" aria-label={dt('Tabela e raportimeve')}>
+              <div className="space-y-2 sm:hidden" role="region" aria-label={dt('Tabela e raportimeve')}>
                 {combinedRecentReports.length === 0 && (
                   <p className="py-6 text-center text-xs font-semibold text-slate-600 dark:text-slate-400">
                     {countsUnavailable ? dt('Raportet po ngarkohen.') : dt('Nuk ka ende raporte publike për këtë zonë.')}

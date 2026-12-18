@@ -37,7 +37,8 @@ test('Albanian needs no translation table', async ({ page }) => {
   expect(requests.filter((url) => /\/locales\/[a-z]+\.json|\/(en|de|sr|tr)-[\w-]{8}\.js/.test(url))).toEqual([]);
 });
 
-test('the age gate blocks a first-time visitor until an age is given', async ({ page }) => {
+test('a first-time visitor reaches the platform directly without a blocking age gate', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByText('Sa vjeç jeni?')).toBeVisible();
+  await expect(page.locator('#root')).not.toBeEmpty();
+  await expect(page.getByText('Sa vjeç jeni?')).toHaveCount(0);
 });

@@ -9,7 +9,12 @@ import { MunicipalityShield } from '../components/MunicipalityShield';
 import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
-import { getMunicipalityPhoto, getMunicipalitySlug } from '../lib/municipalityPhotos';
+import {
+  getMunicipalityPhoto,
+  getMunicipalityPhotoGrade,
+  getMunicipalityPhotoPosition,
+  getMunicipalitySlug,
+} from '../lib/municipalityPhotos';
 import { MUNICIPALITY_PHOTO_CREDITS } from '../lib/municipalityPhotoCredits';
 
 import { dt } from '@/src/lib/dt';
@@ -298,6 +303,7 @@ export default function KomunatPage() {
   const navigate = useNavigate();
   const reports = useStore((state) => state.reports || []);
   const [searchQuery, setSearchQuery] = useState('');
+  const [photoViewMode, setPhotoViewMode] = useState<'auto' | 'day' | 'night'>('auto');
     const [expandedMuni, setExpandedMuni] = useState<string | null>(null);
 
   // Add all other 18 municipalities dynamically if not present in detailed array
@@ -373,8 +379,8 @@ export default function KomunatPage() {
         </p>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-5">
-          {/* Search & Filter Toolbar */}
-          <div className="flex flex-col sm:flex-row gap-4">
+          {/* Search & Day/Night Gallery Mode Toolbar */}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <input
                 type="text"
@@ -386,6 +392,30 @@ export default function KomunatPage() {
               <Search className="w-4 h-4 text-slate-600 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             </div>
 
+            <div
+              role="group"
+              aria-label="Pamja e fotove të 38 komunave"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 p-1 text-xs font-bold dark:border-white/10 dark:bg-slate-800/80"
+            >
+              {([
+                { id: 'auto', label: 'Auto' },
+                { id: 'day', label: 'Ditë (38)' },
+                { id: 'night', label: 'Natë (38)' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPhotoViewMode(opt.id)}
+                  className={
+                    photoViewMode === opt.id
+                      ? 'rounded-full bg-white px-3.5 py-1.5 text-slate-950 shadow-2xs transition dark:bg-slate-900 dark:text-white'
+                      : 'rounded-full px-3.5 py-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                  }
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -404,15 +434,21 @@ export default function KomunatPage() {
                 className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-white/10 shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition duration-300 flex flex-col justify-between overflow-hidden group"
               >
                 <div>
-                  {/* Photo header: real daytime photo in light mode, night photo in dark mode */}
-                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-200 dark:bg-slate-800">
+                  {/* Photo header: crisp real daytime & nighttime photography with smooth crossfade */}
+                  <div className="relative aspect-[16/10] overflow-hidden bg-slate-900">
                     {muni.photoDay && (
                       <img
                         src={muni.photoDay}
                         alt={`${muni.name} – pamje nga dita`}
                         loading="lazy"
                         decoding="async"
-                        className="dark:hidden absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 group-hover:scale-105 ${getMunicipalityPhotoPosition(muni.name, 'day')} ${getMunicipalityPhotoGrade('day')} ${
+                          photoViewMode === 'day'
+                            ? 'opacity-100'
+                            : photoViewMode === 'night'
+                              ? 'opacity-0'
+                              : 'opacity-100 dark:opacity-0'
+                        }`}
                       />
                     )}
                     {muni.photoNight && (
@@ -421,12 +457,22 @@ export default function KomunatPage() {
                         alt={`${muni.name} – pamje nga nata`}
                         loading="lazy"
                         decoding="async"
-                        className="hidden dark:block absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        className={`absolute inset-0 h-full w-full object-cover transition-all duration-700 group-hover:scale-105 ${getMunicipalityPhotoPosition(muni.name, 'night')} ${getMunicipalityPhotoGrade('night')} ${
+                          photoViewMode === 'night'
+                            ? 'opacity-100'
+                            : photoViewMode === 'day'
+                              ? 'opacity-0'
+                              : 'opacity-0 dark:opacity-100'
+                        }`}
                       />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/15 to-transparent dark:from-slate-950/90 dark:via-slate-950/25" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/78 via-slate-950/12 to-transparent" />
 
-                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-md text-[11px] font-mono font-bold bg-white/90 dark:bg-slate-900/75 text-blue-700 dark:text-blue-300 backdrop-blur-sm border border-white/60 dark:border-white/10">
+                    <span className="absolute top-3 left-3 rounded-full border border-white/20 bg-slate-950/50 px-2.5 py-0.5 text-[10px] font-bold text-white/90 backdrop-blur-md">
+                      {photoViewMode === 'night' ? 'Natë' : photoViewMode === 'day' ? 'Ditë' : 'Ditë · Natë'}
+                    </span>
+
+                    <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-white/90 dark:bg-slate-900/80 text-blue-700 dark:text-cyan-300 backdrop-blur-md border border-white/60 dark:border-white/10">
                       {muni.code}
                     </span>
 

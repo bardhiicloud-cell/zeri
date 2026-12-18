@@ -1,0 +1,10 @@
+title = "Zeri Qytetarve Gitleaks Config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Harmless browser sessionStorage/localStorage UI preference keys"
+regexes = [
+  '''zeri_corner_sponsor_(dismissed|minimized)_v1''',
+]

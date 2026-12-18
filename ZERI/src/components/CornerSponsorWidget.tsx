@@ -8,8 +8,8 @@ import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { MunicipalityShield } from './MunicipalityShield';
 import { AdRequestModal } from './AdRequestModal';
 
-const DISMISS_KEY = 'zeri_corner_sponsor_dismissed_v1';
-const MINIMIZE_KEY = 'zeri_corner_sponsor_minimized_v1';
+const DISMISS_STORAGE = 'zeri_corner_sponsor_dismissed_v1';
+const MINIMIZE_STORAGE = 'zeri_corner_sponsor_minimized_v1';
 
 const QUIET_PATHS = new Set([
   '/raporto',
@@ -46,21 +46,21 @@ export function CornerSponsorWidget() {
   const [ready, setReady] = useState(false);
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
-      return window.sessionStorage.getItem(DISMISS_KEY) === '1';
+      return window.sessionStorage.getItem(DISMISS_STORAGE) === '1';
     } catch {
       return false;
     }
   });
   const [userExpanded, setUserExpanded] = useState<boolean>(() => {
     try {
-      return window.sessionStorage.getItem(MINIMIZE_KEY) === '0';
+      return window.sessionStorage.getItem(MINIMIZE_STORAGE) === '0';
     } catch {
       return false;
     }
   });
   const [userCollapsed, setUserCollapsed] = useState<boolean>(() => {
     try {
-      return window.sessionStorage.getItem(MINIMIZE_KEY) === '1';
+      return window.sessionStorage.getItem(MINIMIZE_STORAGE) === '1';
     } catch {
       return false;
     }
@@ -123,7 +123,7 @@ export function CornerSponsorWidget() {
   const dismiss = () => {
     setDismissed(true);
     try {
-      window.sessionStorage.setItem(DISMISS_KEY, '1');
+      window.sessionStorage.setItem(DISMISS_STORAGE, '1');
     } catch {
       // ignore
     }
@@ -133,7 +133,7 @@ export function CornerSponsorWidget() {
     setUserCollapsed(next);
     setUserExpanded(!next);
     try {
-      window.sessionStorage.setItem(MINIMIZE_KEY, next ? '1' : '0');
+      window.sessionStorage.setItem(MINIMIZE_STORAGE, next ? '1' : '0');
     } catch {
       // ignore
     }

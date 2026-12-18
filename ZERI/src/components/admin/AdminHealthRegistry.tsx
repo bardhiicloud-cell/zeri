@@ -101,7 +101,7 @@ export default function AdminHealthRegistry() {
         (c.needs || []).some(n => (n || '').toLowerCase().includes(searchQuery.toLowerCase()));
       return matchMuni && matchCat && matchUrg && matchStatus && matchSearch;
     });
-  }, [cases, selectedMunicipality, selectedCategory, selectedUrgency, selectedStatus, searchQuery]);
+  }, [cases, forcedMunicipality, selectedMunicipality, selectedCategory, selectedUrgency, selectedStatus, searchQuery]);
 
   // Statistics
   const totalCount = filteredCases.length;
