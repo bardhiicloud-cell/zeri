@@ -298,9 +298,9 @@ export default function Dashboard() {
                   : 'opacity-0 dark:opacity-100',
             )}
           />
-          {/* Directional Apple scrim: crisp readability on left, clear open city panorama on right */}
-          <div className="absolute inset-0 bg-gradient-to-r from-[#061124]/82 via-[#091830]/44 to-[#061124]/12 dark:from-[#061124]/84 dark:via-[#091830]/40 dark:to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#061124]/55 via-transparent to-[#061124]/15" />
+          {/* Directional Apple scrim: crisp readability on left, vibrant full-clarity city panorama on right */}
+          <div className="absolute inset-0 bg-gradient-to-r from-[#061124]/72 via-[#091830]/28 to-transparent dark:from-[#061124]/76 dark:via-[#091830]/30 dark:to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#061124]/42 via-transparent to-transparent" />
 
           {/* Top Bar inside Hero: Badge + Day/Night City Switcher */}
           <div className="relative z-10 mb-2 flex flex-wrap items-center justify-between gap-2">

@@ -281,9 +281,9 @@ function CopyId({ id }: { id: string }) {
 function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () => void }) {
   const plain = plainStatus(report.status);
   const response = report.officialResponses[report.officialResponses.length - 1];
-  const photos = report.evidence.published
-    ? report.evidence.items.filter((m) => m.type === 'image').slice(0, 4)
-    : [];
+  const mediaItems = report.evidence.items || [];
+  const photos = mediaItems.filter((m) => m.type === 'image');
+  const videos = mediaItems.filter((m) => m.type === 'video');
   const rejected = report.status === 'Rejected';
 
   return (
@@ -409,18 +409,61 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
           </div>
         )}
 
-        {photos.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {photos.map((p) => (
-              <a key={p.url} href={p.url} target="_blank" rel="noreferrer">
-                <img
-                  src={p.url}
-                  alt=""
-                  loading="lazy"
-                  className="aspect-square w-full rounded-xl object-cover ring-1 ring-slate-200 dark:ring-white/10"
-                />
-              </a>
-            ))}
+        {/* Full Reported Evidence: Photos, Videos & Media Verification Notice */}
+        {(photos.length > 0 || videos.length > 0 || report.evidence.totalCount > 0) && (
+          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-slate-800/35">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                Dëshmitë e Raportuara ({Math.max(report.evidence.totalCount, photos.length + videos.length)})
+              </p>
+              {!report.evidence.published && report.evidence.totalCount > 0 && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                  Në verifikim privat
+                </span>
+              )}
+            </div>
+
+            {photos.length > 0 && (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                {photos.map((p, idx) => (
+                  <a
+                    key={`${p.url}-${idx}`}
+                    href={p.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="group relative overflow-hidden rounded-xl ring-1 ring-slate-200 dark:ring-white/10"
+                  >
+                    <img
+                      src={p.url}
+                      alt={`Dëshmia foto ${idx + 1}`}
+                      loading="lazy"
+                      className="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {videos.length > 0 && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {videos.map((v, idx) => (
+                  <video
+                    key={`${v.url}-${idx}`}
+                    src={v.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="max-h-64 w-full rounded-xl bg-slate-950 ring-1 ring-slate-200 dark:ring-white/10"
+                  />
+                ))}
+              </div>
+            )}
+
+            {photos.length === 0 && videos.length === 0 && report.evidence.totalCount > 0 && (
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Keni bashkëngjitur {report.evidence.totalCount} skedar(ë) dëshmie. Ato ruhen të mbrojtura dhe shfaqen publikisht sapo raportimi të miratohet nga moderatori.
+              </p>
+            )}
           </div>
         )}
       </div>

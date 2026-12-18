@@ -126,13 +126,21 @@ const norm = (s: string) => s.toLocaleLowerCase('sq-AL');
 
 export default function CitizenHelpCenterPage() {
   const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('Të gjitha');
   const [openId, setOpenId] = useState<string | null>('submit');
+
+  const categories = useMemo(
+    () => ['Të gjitha', ...Array.from(new Set(ARTICLES.map((a) => a.category)))],
+    [],
+  );
 
   const results = useMemo(() => {
     const q = norm(query.trim());
-    return ARTICLES.filter(a =>
-      (!q || norm(`${a.title} ${a.body ?? ''} ${(a.steps ?? []).join(' ')}`).includes(q)));
-  }, [query]);
+    return ARTICLES.filter((a) => {
+      if (selectedCategory !== 'Të gjitha' && a.category !== selectedCategory) return false;
+      return !q || norm(`${a.title} ${a.body ?? ''} ${(a.steps ?? []).join(' ')}`).includes(q);
+    });
+  }, [query, selectedCategory]);
 
   return (
     <AuraPage>
@@ -161,6 +169,78 @@ export default function CitizenHelpCenterPage() {
       />
 
       <AdBanner position="top" slotIndex={0} slotLabel="Ndihma · Krye" className="max-w-none" />
+
+      {/* Warm Apple-Support Quick Action Cards */}
+      <section aria-label="Veprime të shpejta të ndihmës" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            to: '/raporto',
+            icon: FileText,
+            title: 'Raporto në 15 sekonda',
+            desc: 'Foto, lokacion dhe Track ID pa formularë të komplikuar.',
+            tone: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300',
+          },
+          {
+            to: '/raportet-e-mia',
+            icon: Search,
+            title: 'Gjurmo me Track ID',
+            desc: 'Shiko fotot, videot, statusin dhe përgjigjet e komunës.',
+            tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+          },
+          {
+            to: '/privatesia',
+            icon: ShieldCheck,
+            title: 'Mbrojtja e Anonimitetit',
+            desc: 'Fshirje automatike e EXIF/GPS dhe raportim 100% privat.',
+            tone: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+          },
+          {
+            to: '/kontakt',
+            icon: MessagesSquare,
+            title: 'Fol me Ekipin Tonë',
+            desc: 'Na shkruaj direkt nëse ke nevojë për asistencë personale.',
+            tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+          },
+        ].map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className="group flex flex-col justify-between rounded-[22px] border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
+          >
+            <div>
+              <span className={cn('inline-flex h-10 w-10 items-center justify-center rounded-2xl', item.tone)}>
+                <item.icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <h2 className="mt-3 text-sm font-black text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">
+                {item.title}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{item.desc}</p>
+            </div>
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-blue-700 dark:text-cyan-300">
+              Hap <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      {/* Topic Category Filter Pills */}
+      <div className="hide-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setSelectedCategory(cat)}
+            className={cn(
+              'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition active:scale-95',
+              selectedCategory === cat
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-950'
+                : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300',
+            )}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
 
       {/* Emergency */}
       <section aria-labelledby="emergency-help" className="au-tile flex flex-wrap items-center justify-between gap-3 p-4">

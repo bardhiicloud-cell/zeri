@@ -267,8 +267,8 @@ export default function GuidedTour() {
       className={`fixed z-[90] transition-all duration-200 ${
         shiftedToTop
           ? 'top-[calc(3.5rem+env(safe-area-inset-top))] right-3 left-auto bottom-auto'
-          : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3 md:bottom-5 md:left-[262px]'
-      } lg:top-auto lg:bottom-6 lg:left-auto lg:right-24 ${touring ? 'pointer-events-none' : ''}`}
+          : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3 md:bottom-5 md:left-[264px]'
+      } ${touring ? 'pointer-events-none' : ''}`}
     >
       {menuOpen && !touring && (
         <div
@@ -278,7 +278,7 @@ export default function GuidedTour() {
             shiftedToTop
               ? 'top-full right-0 mt-2'
               : 'bottom-full left-0 mb-2'
-          } w-72 max-w-[calc(100vw-1.5rem)] lg:top-auto lg:bottom-full lg:left-auto lg:right-0 lg:mb-2 lg:mt-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-white/10 dark:bg-slate-900`}
+          } w-72 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl dark:border-white/10 dark:bg-slate-900`}
         >
           {!onHome && (
             <button type="button" role="menuitem" onClick={() => start(available)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-left transition-colors hover:bg-blue-50 dark:hover:bg-slate-800">
@@ -314,10 +314,10 @@ export default function GuidedTour() {
         aria-label={dt('Udhëzues: ') + dt(available.label)}
         title={dt('Udhëzues')}
         className={`relative flex ${
-          shiftedToTop ? 'h-9 w-9 opacity-90' : 'h-10 w-10 sm:h-11 sm:w-11'
-        } items-center justify-center rounded-full bg-[#0b1f3a] text-white shadow-lg ring-2 ring-white/90 transition-all active:scale-95 dark:bg-blue-700 dark:ring-slate-900`}
+          shiftedToTop ? 'h-9 w-9 opacity-90' : 'h-10 w-10'
+        } items-center justify-center rounded-full border border-slate-200/90 bg-white/95 text-slate-700 shadow-[0_8px_24px_rgba(15,23,42,0.12)] backdrop-blur-md transition-all hover:border-blue-300 hover:text-blue-700 active:scale-95 dark:border-white/15 dark:bg-slate-900/95 dark:text-slate-100 dark:hover:border-cyan-400/50`}
       >
-        <HelpCircle className={`relative ${shiftedToTop ? 'h-4 w-4' : 'h-5 w-5 sm:h-6 sm:w-6'}`} aria-hidden="true" />
+        <HelpCircle className={`relative ${shiftedToTop ? 'h-4 w-4' : 'h-5 w-5'}`} aria-hidden="true" />
       </button>
     </div>
   );

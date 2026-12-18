@@ -560,9 +560,16 @@ export default function MapPage() {
         </button>
       )}
 
+      {/* Bounded Interactive Map Viewport: all HUDs, Legend & Action Buttons stay strictly inside */}
+      <div
+        className={cn(
+          'relative w-full overflow-hidden bg-slate-900',
+          isFullscreen ? 'flex-1 h-full' : 'h-[72dvh] min-h-[560px] max-h-[820px]',
+        )}
+      >
       {/* Mobile Floating Search Bar - Improved styling and functionality */}
       {!isFullscreen && (
-        <div data-tour="map-search" className="lg:hidden absolute top-4 left-4 right-4 z-[2000] pointer-events-none">
+        <div data-tour="map-search" className="lg:hidden absolute top-3 left-3 right-3 z-[2000] pointer-events-none">
           <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 flex items-center p-1.5 pointer-events-auto text-slate-900 dark:text-white">
             <div className="w-10 h-10 flex items-center justify-center text-slate-400 shrink-0">
               <Search className="w-5 h-5" />
@@ -599,11 +606,11 @@ export default function MapPage() {
 
       {/* Desktop HUD Container */}
       <div className={cn(
-        "hidden lg:flex absolute z-[1000] flex-col gap-4 pointer-events-none transition-all duration-500",
+        "hidden lg:flex absolute z-[1000] flex-col gap-3 pointer-events-none transition-all duration-500 max-h-[calc(100%-2rem)]",
         selectedReportId && "hidden",
         isHudOpen 
-          ? "top-6 left-6 w-[360px]" 
-          : "top-6 -left-[320px] w-[360px]"
+          ? "top-4 left-4 w-[330px]" 
+          : "top-4 -left-[310px] w-[330px]"
       )}>
         
         {/* Toggle Button for Desktop */}
@@ -614,8 +621,8 @@ export default function MapPage() {
           className={cn(
             "absolute z-[1001] transition-all duration-500 pointer-events-auto flex items-center justify-center shadow-xl backdrop-blur-md",
             isHudOpen 
-              ? "top-4 -right-14 bg-slate-900/90 text-white p-3 rounded-2xl border border-white/25 hover:bg-slate-800"
-              : "top-4 left-[340px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3.5 rounded-2xl border border-slate-200 dark:border-white/10 shadow-sm dark:shadow-none hover:scale-110"
+              ? "top-3 -right-12 bg-slate-900/90 text-white p-2.5 rounded-2xl border border-white/25 hover:bg-slate-800"
+              : "top-3 left-[326px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-md hover:scale-105"
           )}
         >
           {isHudOpen ? <X className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
@@ -876,61 +883,59 @@ export default function MapPage() {
         </div>
       </div>
 
-      {/* Floating Action Buttons Area (Mobile & Desktop) */}
-      <div className={cn(
-        "absolute right-4 z-[1500] flex flex-col gap-3 pointer-events-none transition-all duration-300",
-        isFullscreen 
-          ? "bottom-6"
-          : isHudOpen
-            ? "bottom-[52%] lg:bottom-24"
-            : "bottom-28 lg:bottom-24"
-      )}>
+      {/* Floating Action Buttons Area (Strictly inside map canvas, top-right) */}
+      <div
+        className={cn(
+          'absolute right-3.5 z-[1500] flex flex-col gap-2 pointer-events-none transition-all duration-300',
+          isFullscreen ? 'top-20' : 'top-20 lg:top-4',
+        )}
+      >
         <button
           type="button"
           onClick={() => setShowMobileLegend((prev) => !prev)}
           aria-label="Legjenda e ngjyrave të hartës"
           className={cn(
-            "md:hidden w-14 h-14 border rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] flex items-center justify-center pointer-events-auto active:scale-95 transition-all",
+            'md:hidden flex h-11 w-11 items-center justify-center rounded-full border shadow-lg pointer-events-auto active:scale-95 transition-all',
             showMobileLegend
-              ? "bg-blue-600 border-blue-600 text-white"
-              : "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200 dark:border-white/10 text-slate-900 dark:text-white",
+              ? 'bg-blue-600 border-blue-600 text-white'
+              : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200 dark:border-white/15 text-slate-900 dark:text-white',
           )}
           title="Legjenda e ngjyrave"
         >
-          <Info className="w-6 h-6" />
+          <Info className="h-5 w-5" />
         </button>
         <button 
           onClick={handleMyLocation}
           aria-label={t('map_my_location')}
-          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 shadow-lg backdrop-blur-md pointer-events-auto transition-all hover:bg-slate-100 active:scale-95 dark:border-white/15 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-800"
           title={t('map_my_location')}
         >
-          <LocateFixed className="w-7 h-7 md:w-6 md:h-6" />
+          <LocateFixed className="h-5 w-5" />
         </button>
         <button 
           onClick={() => setIsHeatmapView(!isHeatmapView)}
           aria-label={t('map_heatmap')}
           aria-pressed={isHeatmapView}
           className={cn(
-            "w-14 h-14 md:w-12 md:h-12 border rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center pointer-events-auto active:scale-95 transition-all mt-3",
-            isHeatmapView ? "bg-rose-600 border-rose-600 text-white shadow-rose-600/30" : "bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200/60 dark:border-white/10 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+            'flex h-11 w-11 items-center justify-center rounded-full border shadow-lg pointer-events-auto transition-all active:scale-95',
+            isHeatmapView ? 'bg-rose-600 border-rose-600 text-white' : 'bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-slate-200 dark:border-white/15 text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
           )}
           title={t('map_heatmap')}
         >
-          <Activity className="w-7 h-7 md:w-6 md:h-6" />
+          <Activity className="h-5 w-5" />
         </button>
         <button 
           onClick={handleResetMap}
           aria-label={t('map_reset')}
-          className="w-14 h-14 md:w-12 md:h-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200/60 dark:border-white/10 rounded-full shadow-[0_8px_30px_rgb(0,0,0,0.12)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.16)] flex items-center justify-center text-slate-900 dark:text-white pointer-events-auto hover:bg-slate-100 dark:hover:bg-slate-800 active:scale-95 transition-all mt-3"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white/95 text-slate-900 shadow-lg backdrop-blur-md pointer-events-auto transition-all hover:bg-slate-100 active:scale-95 dark:border-white/15 dark:bg-slate-900/95 dark:text-white dark:hover:bg-slate-800"
           title={t('map_reset')}
         >
-          <RotateCcw className="w-7 h-7 md:w-6 md:h-6" />
+          <RotateCcw className="h-5 w-5" />
         </button>
       </div>
 
       {/* Map Content */}
-      <div data-tour="map-canvas" className="flex-1 w-full bg-slate-900 z-0 relative min-h-[60vh] md:min-h-[500px]">
+      <div data-tour="map-canvas" className="relative h-full w-full bg-slate-900 z-0">
         <div className="absolute inset-0">
           <MapContainer
             center={mapCenter}
@@ -1158,14 +1163,14 @@ export default function MapPage() {
           })()}
         </AnimatePresence>
 
-        {/* Apple-Glass Interactive Color Legend (Desktop always visible; Mobile toggleable) */}
+        {/* Apple-Glass Interactive Color Legend (Bottom-Right clear of Navigatori & ZoomControl) */}
         <div
           className={cn(
-            'absolute bottom-6 left-4 z-[1000] flex-col gap-2 rounded-[22px] border border-slate-200/85 bg-white/92 p-4 text-slate-900 shadow-[0_20px_50px_-14px_rgba(15,23,42,0.22)] backdrop-blur-xl transition-all duration-300 md:left-6 md:min-w-[265px] dark:border-white/15 dark:bg-slate-900/92 dark:text-white',
-            selectedReportId
+            'absolute bottom-4 left-3 z-[1000] flex-col gap-1.5 rounded-[20px] border border-slate-200/85 bg-white/94 p-3.5 text-slate-900 shadow-[0_18px_44px_-14px_rgba(15,23,42,0.22)] backdrop-blur-xl transition-all duration-300 md:left-auto md:right-16 md:w-[255px] dark:border-white/15 dark:bg-slate-900/94 dark:text-white',
+            selectedReportId || activePreviewReport
               ? 'hidden'
               : showMobileLegend
-                ? 'flex max-w-[290px]'
+                ? 'flex max-w-[275px]'
                 : 'hidden md:flex',
           )}
         >
@@ -1237,6 +1242,7 @@ export default function MapPage() {
           </div>
         </div>
         </div>
+      </div>
       </div>
 
       {!isFullscreen && (

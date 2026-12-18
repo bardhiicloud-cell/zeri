@@ -512,7 +512,7 @@ export default function DonationsPage() {
             },
           ].map((item) => (
             <div key={item.step} className="flex items-start gap-3 p-4">
-              <span className="au-ico shrink-0">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-50 to-amber-50 text-rose-600 ring-1 ring-rose-200/70 dark:from-rose-500/15 dark:to-amber-500/10 dark:text-rose-300 dark:ring-rose-500/25">
                 <item.icon className="h-[18px] w-[18px]" aria-hidden="true" />
               </span>
               <div className="min-w-0">
@@ -524,6 +524,43 @@ export default function DonationsPage() {
               </div>
             </div>
           ))}
+        </section>
+
+        {/* Warm Humanitarian Solidarity & Zero-Commission Trust Card */}
+        <section
+          aria-label="Premtimi ynë humanitar"
+          className="mb-6 overflow-hidden rounded-[26px] border border-rose-200/75 bg-gradient-to-br from-rose-50/90 via-amber-50/55 to-white p-5 shadow-[0_12px_36px_-18px_rgba(225,29,72,0.16)] sm:p-6 dark:border-rose-500/20 dark:from-rose-950/30 dark:via-amber-950/15 dark:to-slate-900"
+        >
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-md shadow-rose-600/20">
+                <Heart className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div className="space-y-1">
+                <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
+                  Solidaritet i Drejtpërdrejtë · 0% Komision
+                </span>
+                <h2 className="text-base font-black tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                  Çdo euro shkon 100% te familja ose fushata e verifikuar — pa asnjë ndërmjetës
+                </h2>
+                <p className="max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                  Zëri Qytetarëve nuk mban asnjë përqindje dhe nuk prek fondet. Ne verifikojmë çdo kauzë me kujdes njerëzor dhe kontroll AI që bamirësia juaj të arrijë pikërisht aty ku ka më shumë nevojë.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {['0% Komision', 'Verifikim AI + Staf', 'Lidhje Direkte'].map((pill) => (
+                <span
+                  key={pill}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-rose-900 shadow-2xs dark:border-rose-500/25 dark:bg-slate-900/80 dark:text-rose-200"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                  {pill}
+                </span>
+              ))}
+            </div>
+          </div>
         </section>
 
         <AdBanner position="inline" slotIndex={1} slotLabel="Donacionet · Mes" className="mb-6 max-w-none" />
