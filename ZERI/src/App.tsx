@@ -19,7 +19,7 @@ import DialogHost from './components/DialogHost';
 import { AppLayout } from './components/layout/AppLayout.tsx';
 import CookieConsentBanner from './components/CookieConsentBanner.tsx';
 const FloatingSupportBot = React.lazy(() => import('./components/FloatingSupportBot'));
-import Dashboard from './pages/Dashboard.tsx';
+const Dashboard = React.lazy(() => import('./pages/Dashboard.tsx'));
 const DetailedRegistryPage = React.lazy(() => import('./pages/DetailedRegistryPage.tsx'));
 const TrackIdPage = React.lazy(() => import('./pages/TrackIdPage'));
 const ReportsHubPage = React.lazy(() => import('./pages/ReportsHubPage'));

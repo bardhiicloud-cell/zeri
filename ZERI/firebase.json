@@ -25,8 +25,12 @@
       { "source": "/@(pulsi|raporto|raportet-e-mia|trackid|detailed-registry|regjistri|registry|harta|lajme|lajmet|lajmero|komunat|statistikat|transparenca|shendetesia|semundjet|sondazhet|sondazhe|sherbimet|Idea|idea|projektet|donacion|partneret|zeri-qytetar|kosova|historia-e-uck|kontakt|kontakte|kontakt-numrat|ndihma|rreth-projektit|rreth-nesh|privatesia|politika-e-priveritetit|politika-e-cookies|kushtet-e-perdorimit|terms|verifikimi|moderimi-im)/**", "destination": "/index.html" },
       { "source": "/@(login|register|admin|approvals|agent|menagjer|monitorim|moderim|komuna|komuna-panel|debatwp|debatiwp)", "destination": "/index.html" },
       { "source": "/@(login|register|admin|approvals|agent|menagjer|monitorim|moderim|komuna|komuna-panel|debatwp|debatiwp)/**", "destination": "/index.html" },
-      { "source": "/@(en|de|bs|ar|tr|sr|fr|it|pt|ch|mk|sl|hr|sv|nb|nl|ja|ko|pl|bg|ca|au)", "destination": "/index.html" },
-      { "source": "/@(en|de|bs|ar|tr|sr|fr|it|pt|ch|mk|sl|hr|sv|nb|nl|ja|ko|pl|bg|ca|au)/**", "destination": "/index.html" }
+      { "source": "/@(en|de|sr|bs|tr)", "destination": "/index.html" },
+      { "source": "/@(en|de|sr|bs|tr)/**", "destination": "/index.html" }
+    ],
+    "redirects": [
+      { "source": "/@(ar|bg|fr|it|pt|ch|mk|sl|hr|sv|nb|nl|ja|ko|pl|ca|au)", "destination": "/", "type": 301 },
+      { "source": "/@(ar|bg|fr|it|pt|ch|mk|sl|hr|sv|nb|nl|ja|ko|pl|ca|au)/**", "destination": "/", "type": 301 }
     ],
     "headers": [
       {

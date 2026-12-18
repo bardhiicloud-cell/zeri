@@ -154,7 +154,7 @@ export function CornerSponsorWidget() {
               <button
                 type="button"
                 onClick={() => toggleMinimize(false)}
-                className="flex items-center gap-1.5 pr-1.5 text-xs font-bold"
+                className="flex min-h-7 items-center gap-1.5 py-0.5 pr-1.5 text-xs font-bold"
               >
                 <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
                 <span>{campaign ? 'Partner i Zgjedhur' : `Partnerët · ${activeCity || 'Kosova'}`}</span>

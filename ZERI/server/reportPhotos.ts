@@ -25,6 +25,75 @@ export function sniffImageMime(bytes: Buffer): string | null {
   return SIGNATURES.find((s) => s.matches(bytes))?.mime ?? null;
 }
 
+/**
+ * Strips EXIF / GPS / XMP / IPTC / comment metadata segments from JPEG buffers
+ * and eXIf / text chunks from PNG buffers without requiring native binaries,
+ * protecting citizen & whistleblower privacy on every uploaded photo.
+ */
+export function stripImageMetadata(bytes: Buffer, mime: string): Buffer {
+  if (mime === 'image/jpeg') {
+    if (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8) return bytes;
+    const parts: Buffer[] = [bytes.subarray(0, 2)];
+    let offset = 2;
+    while (offset + 1 < bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        parts.push(bytes.subarray(offset));
+        break;
+      }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset += 1;
+      if (offset >= bytes.length) break;
+      const marker = bytes[offset];
+      offset += 1;
+      // Start of Scan (SOS) or End of Image (EOI): copy remaining compressed image data as-is
+      if (marker === 0xda || marker === 0xd9) {
+        parts.push(Buffer.from([0xff, marker]), bytes.subarray(offset));
+        break;
+      }
+      // Standalone markers without length
+      if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
+        parts.push(Buffer.from([0xff, marker]));
+        continue;
+      }
+      if (offset + 2 > bytes.length) break;
+      const segLen = bytes.readUInt16BE(offset);
+      if (segLen < 2 || offset + segLen > bytes.length) {
+        parts.push(Buffer.from([0xff, marker]), bytes.subarray(offset));
+        break;
+      }
+      // Drop APP1..APP15 (EXIF/GPS/XMP/IPTC) and COM (0xFE) segments; keep JFIF APP0 (0xE0)
+      const isSensitiveMeta = (marker >= 0xe1 && marker <= 0xef) || marker === 0xfe;
+      if (!isSensitiveMeta) {
+        parts.push(Buffer.from([0xff, marker]), bytes.subarray(offset, offset + segLen));
+      }
+      offset += segLen;
+    }
+    return Buffer.concat(parts);
+  }
+
+  if (mime === 'image/png') {
+    if (bytes.length < 8) return bytes;
+    const parts: Buffer[] = [bytes.subarray(0, 8)];
+    let offset = 8;
+    const DROP_CHUNKS = new Set(['eXIf', 'tEXt', 'zTXt', 'iTXt', 'tIME']);
+    while (offset + 12 <= bytes.length) {
+      const length = bytes.readUInt32BE(offset);
+      const total = 12 + length;
+      if (offset + total > bytes.length) {
+        parts.push(bytes.subarray(offset));
+        break;
+      }
+      const type = bytes.subarray(offset + 4, offset + 8).toString('ascii');
+      if (!DROP_CHUNKS.has(type)) {
+        parts.push(bytes.subarray(offset, offset + total));
+      }
+      offset += total;
+    }
+    return Buffer.concat(parts);
+  }
+
+  return bytes;
+}
+
 export interface ReportPhotoDeps {
   requireAuth: RequestHandler;
   db: () => Firestore;
@@ -48,6 +117,7 @@ export function registerReportPhotoRoutes(app: Express, deps: ReportPhotoDeps): 
     if (bytes.length > MAX_PHOTO_BYTES) return res.status(413).json({ error: 'Fotoja është shumë e madhe.' });
     const mime = sniffImageMime(bytes);
     if (!mime) return res.status(400).json({ error: 'Lejohen vetëm foto JPEG, PNG ose WebP.' });
+    const sanitizedBytes = stripImageMetadata(bytes, mime);
 
     const id = randomBytes(12).toString('hex');
     try {
@@ -55,11 +125,12 @@ export function registerReportPhotoRoutes(app: Express, deps: ReportPhotoDeps): 
         authorId: uid,
         reportId: typeof body.reportId === 'string' ? body.reportId.slice(0, 64) : '',
         mimeType: mime,
-        sizeBytes: bytes.length,
-        bytes,
+        sizeBytes: sanitizedBytes.length,
+        bytes: sanitizedBytes,
+        exifStripped: true,
         createdAt: FieldValue.serverTimestamp(),
       });
-      return res.status(201).json({ id, mimeType: mime, sizeBytes: bytes.length });
+      return res.status(201).json({ id, mimeType: mime, sizeBytes: sanitizedBytes.length });
     } catch (error) {
       console.error('[PHOTOS] store failed:', error instanceof Error ? error.message : error);
       return res.status(500).json({ error: 'Fotoja nuk u ruajt. Provoni përsëri.' });

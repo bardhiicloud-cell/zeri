@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Download,
   ExternalLink,
   Flame,
   Heart,
@@ -1034,6 +1035,32 @@ export default function CivicPulsePage() {
                               className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-slate-950/75 text-white backdrop-blur-sm transition active:scale-90"
                             >
                               <Share2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                triggerHaptic('light');
+                                void import('../lib/storyCardGenerator')
+                                  .then(({ shareOrDownloadStoryCard }) => shareOrDownloadStoryCard(report, totalVotes))
+                                  .then((mode) => {
+                                    act('share', `${report.id}:story`);
+                                    toast.success(
+                                      mode === 'shared'
+                                        ? 'Kartela Story 9:16 u shpërnda!'
+                                        : 'Kartela Story 9:16 u shkarkua — gati për Instagram/Facebook!',
+                                    );
+                                  })
+                                  .catch(() => {
+                                    toast.error('Kartela Story nuk u gjenerua.');
+                                  });
+                              }}
+                              aria-label="Shkarko kartelën Story 9:16"
+                              title="Kartela Story 9:16"
+                              className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/20 bg-slate-950/75 text-cyan-200 backdrop-blur-sm transition hover:bg-slate-900 active:scale-90"
+                            >
+                              <Download className="h-4 w-4" aria-hidden="true" />
                             </button>
                           </div>
                         </div>

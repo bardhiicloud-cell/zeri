@@ -1,7 +1,7 @@
 import express from 'express';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { MAX_PHOTO_BYTES, registerReportPhotoRoutes, sniffImageMime } from '../../server/reportPhotos';
+import { MAX_PHOTO_BYTES, registerReportPhotoRoutes, sniffImageMime, stripImageMetadata } from '../../server/reportPhotos';
 
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46]);
 
@@ -39,6 +39,39 @@ describe('sniffImageMime', () => {
     expect(sniffImageMime(JPEG)).toBe('image/jpeg');
     expect(sniffImageMime(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBeNull();
     expect(sniffImageMime(Buffer.from('GIF89a......'))).toBeNull();
+  });
+
+  it('strips EXIF/GPS APP1 segments from JPEG and eXIf/tEXt chunks from PNG', () => {
+    const exifPayload = Buffer.from('Exif\0\0GPS_SECRET_HOME_COORDS');
+    const app1Len = Buffer.alloc(2);
+    app1Len.writeUInt16BE(exifPayload.length + 2, 0);
+    const jpegWithExif = Buffer.concat([
+      Buffer.from([0xff, 0xd8]),
+      Buffer.from([0xff, 0xe1]),
+      app1Len,
+      exifPayload,
+      Buffer.from([0xff, 0xda, 0x00, 0x08, 0x01, 0x02, 0x03, 0xff, 0xd9]),
+    ]);
+    const cleanedJpeg = stripImageMetadata(jpegWithExif, 'image/jpeg');
+    expect(cleanedJpeg.toString('latin1')).not.toContain('GPS_SECRET_HOME_COORDS');
+    expect(cleanedJpeg[0]).toBe(0xff);
+    expect(cleanedJpeg[1]).toBe(0xd8);
+
+    const textData = Buffer.from('Author\0Whistleblower');
+    const textLen = Buffer.alloc(4);
+    textLen.writeUInt32BE(textData.length, 0);
+    const iend = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82]);
+    const pngWithText = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      textLen,
+      Buffer.from('tEXt'),
+      textData,
+      Buffer.from([0, 0, 0, 0]),
+      iend,
+    ]);
+    const cleanedPng = stripImageMetadata(pngWithText, 'image/png');
+    expect(cleanedPng.toString('latin1')).not.toContain('Whistleblower');
+    expect(cleanedPng.toString('latin1')).toContain('IEND');
   });
 });
 

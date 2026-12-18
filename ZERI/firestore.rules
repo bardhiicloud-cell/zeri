@@ -1052,7 +1052,7 @@ service cloud.firestore {
         request.resource.data.contactVisibility == 'admin_only'
       ) || (
         (!isAuthenticated() || isGuest()) &&
-        (!isAuthenticated() || !isBanned()) &&
+        (!isAuthenticated() || !exists(/databases/$(database)/documents/users/$(request.auth.uid)) || !isBanned()) &&
         request.resource.data.keys().hasOnly([
           'trackingId', 'expiresAt', 'fullName', 'age', 'gender', 'municipality',
           'neighborhood', 'category', 'diagnosis', 'healthCondition',
