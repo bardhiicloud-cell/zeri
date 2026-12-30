@@ -42,12 +42,6 @@ export function DashboardEngagementBlock(_props: { municipality?: string }) {
           aria-label={dt('Gjurmimi i raportimit')}
           className="relative overflow-hidden rounded-3xl border border-blue-900/40 bg-gradient-to-br from-blue-950 via-slate-900 to-slate-950 p-6"
         >
-          {/* Decorative glow; purely presentational. */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-blue-600/20 blur-3xl"
-          />
-
           <div className="relative">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold text-blue-200 backdrop-blur-sm">
               <FileText className="h-3 w-3" aria-hidden="true" />

@@ -14,6 +14,7 @@ import { statusLabel } from '../lib/reportStatus';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
 import { StatePanel } from '../components/ui/StatePanel.tsx';
 import AdBanner from '../components/AdBanner.tsx';
+import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 import { AdvancedFilterDrawer } from '../components/registry/AdvancedFilterDrawer.tsx';
 import { FilterChip } from '../components/registry/FilterChip';
 import { RegistryRow } from '../components/registry/RegistryRow';
@@ -397,9 +398,10 @@ export default function DetailedRegistryPage() {
         />
       )}
 
-      <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Regjistri" className="max-w-none" municipality={selectedMunicipality || undefined} />
+      <CitizenRightsStrip context="registry" />
 
-      <section id="registry-results" aria-labelledby="registry-results-title" className="scroll-mt-24 space-y-5">
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <section id="registry-results" aria-labelledby="registry-results-title" className="min-w-0 scroll-mt-24 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="registry-results-title" className="font-serif text-2xl font-black text-slate-950 dark:text-white">{dt('Raportimet')}</h2>
@@ -431,7 +433,93 @@ export default function DetailedRegistryPage() {
           <StatePanel icon={<WifiOff className="h-7 w-7" aria-hidden="true" />} title={dt('Raportimet nuk mund të ngarkohen')} description={reportsError || dt('Kontrolloni lidhjen ose lejet e qasjes dhe provoni përsëri.')} actionLabel={dt('Provo përsëri')} onAction={() => window.location.reload()} tone="error"
             secondaryAction={<Link to="/" className="inline-flex min-h-11 items-center rounded-lg px-3 py-2 text-sm font-bold text-blue-700 hover:underline">{dt('Kthehu në ballinë')}</Link>} />
         ) : visibleReports.length === 0 ? (
-          <StatePanel icon={<FilePlus2 className="h-7 w-7" aria-hidden="true" />} title={dt('Nuk ka ende raportime publike')} description={dt('Raportimet e miratuara do të shfaqen këtu sapo të publikohen.')} actionLabel={dt('Raporto një problem')} onAction={() => navigate('/raporto')} tone="info" />
+          <div className="space-y-5 rounded-[28px] border border-slate-200/85 bg-white p-6 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-8">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-5 dark:border-white/10">
+              <div className="flex items-start gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300">
+                  <FilePlus2 className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900 dark:text-white">
+                    {selectedMunicipality
+                      ? `Nis raportimin e parë publik në Komunën e ${selectedMunicipality}`
+                      : dt('Nuk ka ende raportime publike')}
+                  </h3>
+                  <p className="mt-1 max-w-2xl text-xs sm:text-sm text-slate-600 dark:text-slate-400">
+                    Zgjidh një nga temat kryesore më poshtë për të hapur formularin 15-sekondësh me lokacion GPS, foto/video dhe fshirje automatike të EXIF metadata-ve.
+                  </p>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Link
+                  to="/raportet-e-mia"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-extrabold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  Raportet e Mia
+                </Link>
+                <Link
+                  to={selectedMunicipality ? `/raporto?komuna=${encodeURIComponent(selectedMunicipality)}` : '/raporto'}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-black text-white shadow-xs hover:bg-blue-700"
+                >
+                  <span>{dt('Raporto një problem')}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Clear 4-Step Civic Registry Process */}
+            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+              {[
+                { step: '01', title: 'Dërgohet në 15s', desc: 'Me foto, video ose zë dhe lokacion të saktë.' },
+                { step: '02', title: 'Verifikohet', desc: 'Hiqen metadata private (EXIF) dhe verifikohet rasti.' },
+                { step: '03', title: 'Publikohet Live', desc: 'Shfaqet në Regjistër, Hartë dhe Pulsin Qytetar.' },
+                { step: '04', title: 'Ndiqet deri në Zgjidhje', desc: 'Komuna njoftohet dhe qytetari konfirmon zgjidhjen.' },
+              ].map((s) => (
+                <div
+                  key={s.step}
+                  className="rounded-2xl border border-slate-200/75 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-slate-800/40"
+                >
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600/10 font-mono text-[11px] font-black text-blue-700 dark:bg-blue-500/20 dark:text-cyan-300">
+                    {s.step}
+                  </span>
+                  <h4 className="mt-2 text-xs font-black text-slate-900 dark:text-white">{s.title}</h4>
+                  <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-400">{s.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <p className="mb-3 text-[11px] font-black uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                Zgjidh kategorinë dhe hap formularin menjëherë
+              </p>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                {REPORT_TOPICS.slice(0, 8).map((topic, idx) => (
+                  <button
+                    key={topic.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        `/raporto?topic=${encodeURIComponent(topic.id)}${
+                          selectedMunicipality ? `&komuna=${encodeURIComponent(selectedMunicipality)}` : ''
+                        }`,
+                      )
+                    }
+                    className="group flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/60 dark:hover:border-blue-500/40 dark:hover:bg-slate-800"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 font-mono text-[11px] font-black text-slate-700 transition group-hover:bg-blue-600 group-hover:text-white dark:bg-slate-900 dark:text-slate-300">
+                        0{idx + 1}
+                      </span>
+                      <span className="truncate text-xs font-extrabold text-slate-900 dark:text-slate-100">
+                        {topic.label}
+                      </span>
+                    </div>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         ) : filteredReports.length === 0 ? (
           <StatePanel icon={<Filter className="h-7 w-7" aria-hidden="true" />} title={dt('Nuk u gjetën raportime për filtrat e zgjedhur')} description={dt('Ndryshoni kërkimin ose pastroni komunën, datën dhe statusin për të parë më shumë rezultate.')} actionLabel={dt('Pastro të gjithë filtrat')} onAction={resetFilters} />
         ) : view === 'list' ? (
@@ -445,12 +533,22 @@ export default function DetailedRegistryPage() {
             <div className="grid gap-5 sm:grid-cols-2 lg:hidden">{pageReports.map(report => <RegistryCard key={report.id} report={report} dt={dt} onOpen={() => setSelectedReportId(report.id)} onShare={share} />)}</div>
           </>
         ) : (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {pageReports.map(report => <RegistryCard key={report.id} report={report} dt={dt} onOpen={() => setSelectedReportId(report.id)} onShare={share} />)}
+          <div className="grid gap-5 sm:grid-cols-2">
+            {pageReports.map((report, idx) => (
+              <React.Fragment key={report.id}>
+                <RegistryCard report={report} dt={dt} onOpen={() => setSelectedReportId(report.id)} onShare={share} />
+                {idx === 1 && (
+                  <AdBanner
+                    position="native-card"
+                    slotIndex={0}
+                    slotLabel="Kartë Native · Regjistri"
+                    municipality={selectedMunicipality || undefined}
+                  />
+                )}
+              </React.Fragment>
+            ))}
           </div>
         )}
-
-        {!loading && filteredReports.length > 0 && <AdBanner position="feed" slotIndex={1} slotLabel="Pozicioni 2 · Mes Raportimeve" className="max-w-none" municipality={selectedMunicipality || undefined} />}
 
         {totalPages > 1 && !loading && (
           <nav aria-label={dt('Faqet e regjistrit')} className="flex flex-wrap items-center justify-center gap-2 pt-2">
@@ -469,7 +567,47 @@ export default function DetailedRegistryPage() {
         )}
       </section>
 
-      <div className="pt-2"><AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Regjistri" className="max-w-none" municipality={selectedMunicipality || undefined} /></div>
+      {/* Desktop Sticky Right Side-Rail: Non-Intrusive Partner Card + Quick Civic Actions */}
+      <aside aria-label="Shtylla anësore e regjistrit" className="hidden space-y-4 xl:sticky xl:top-24 xl:block">
+        <AdBanner
+          position="sidebar"
+          slotIndex={1}
+          slotLabel="Shtylla Anësore · Regjistri"
+          municipality={selectedMunicipality || undefined}
+        />
+
+        <div className="rounded-[22px] border border-slate-200/85 bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-slate-900">
+          <p className="text-[10.5px] font-black uppercase tracking-[0.14em] text-blue-700 dark:text-cyan-400">
+            Veprim i Shpejtë · 38 Komunat
+          </p>
+          <h3 className="mt-1 text-sm font-black text-slate-950 dark:text-white">
+            Ke parë një problem në lagjen tënde?
+          </h3>
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+            Raportoje në 15 sekonda me foto, GPS dhe mbrojtje automatike të privatësisë.
+          </p>
+          <div className="mt-3 flex flex-col gap-2">
+            <Link
+              to={selectedMunicipality ? `/raporto?komuna=${encodeURIComponent(selectedMunicipality)}` : '/raporto'}
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+            >
+              <span>Raporto Tani</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/harta"
+              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 transition hover:border-blue-300 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+            >
+              <span>Hap Hartën Interaktive</span>
+            </Link>
+          </div>
+        </div>
+      </aside>
+      </div>
+
+      {visibleReports.length > 0 && (
+        <div className="pt-2"><AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Regjistri" className="max-w-none" municipality={selectedMunicipality || undefined} /></div>
+      )}
 
       {selectedReportId && selectedReport && <ReportDetailModal report={selectedReport} onClose={() => setSelectedReportId(null)} />}
       {selectedReportId && !selectedReport && !loading && (

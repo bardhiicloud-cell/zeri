@@ -44,7 +44,7 @@ import { MunicipalitySwitcher } from './MunicipalitySwitcher';
  * 56px of chrome is exactly the duplication this removes.
  */
 const SIDEBAR_SUPPRESSED_HREFS: ReadonlySet<string> = new Set([
-  ...TOP_NAV_HREFS,
+  ...[...TOP_NAV_HREFS].filter((h) => h !== '/debati'),
   '/raporto',
   '/trackid',
   '/kosova',
@@ -56,7 +56,7 @@ const HERITAGE_MISSION_LINKS = [
     label: 'Kosova · Historia',
     badge: '01',
     tourMenu: '/kosova',
-    emblem: '/heritage/stema-kosoves.png',
+    emblem: '/heritage/stema-kosoves.svg',
     tone: 'text-blue-700 dark:text-blue-300',
   },
   {
@@ -79,7 +79,7 @@ const GROUP_SPECS: { id: string; title: string; hrefs: string[] }[] = [
   {
     id: 'primary',
     title: 'Kryesore',
-    hrefs: ['/', '/raporto', '/harta', '/detailed-registry', '/trackid'],
+    hrefs: ['/', '/debati', '/raporto', '/harta', '/detailed-registry', '/trackid'],
   },
   {
     id: 'participate',

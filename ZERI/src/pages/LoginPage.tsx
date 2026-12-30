@@ -17,13 +17,20 @@ import { homeForRole } from '../lib/roleHome';
 import SubmissionOverlay from '../components/SubmissionOverlay';
 
 export default function LoginPage() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   usePageMeta('Hyrja', 'Hyr në platformën Zëri Qytetarëve me email dhe fjalëkalim ose me Google.');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<'login' | 'forgot' | 'reset-success'>('login');
+  const [resetCooldown, setResetCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resetCooldown <= 0) return;
+    const timer = window.setTimeout(() => setResetCooldown(v => v - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resetCooldown]);
 
   const currentUser = useStore(state => state.currentUser);
   const login = useStore(state => state.login);
@@ -162,28 +169,47 @@ export default function LoginPage() {
       }
       setLoading(false);
     } else if (view === 'forgot') {
+      const cleanEmail = email.trim();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        setError('Ju lutem shkruani një adresë email të vlefshme.');
+        return;
+      }
       setLoading(true);
       setError('');
 
       try {
-        await sendPasswordResetEmail(auth, email);
+        const apiRes = await fetch('/api/v1/auth/request-password-reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: cleanEmail, lang: language }),
+        });
+        const apiData = (await apiRes.json().catch(() => ({}))) as { ok?: boolean; sentViaBrandMail?: boolean; fallbackToClient?: boolean; error?: string };
+
+        if (apiRes.status === 429 && apiData.error) {
+          setError(apiData.error);
+          setLoading(false);
+          return;
+        }
+
+        if (!apiData.sentViaBrandMail) {
+          await sendPasswordResetEmail(auth, cleanEmail, {
+            url: `${window.location.origin}/login`,
+            handleCodeInApp: false,
+          });
+        }
+        setResetCooldown(60);
         setView('reset-success');
-
-        // Auto-trigger the support bot with /agent
-        setTimeout(() => {
-          useStore.getState().openBot("/agent Përshëndetje, unë kam harruar fjalëkalimin dhe kam nevojë për ndihmë.");
-        }, 1000);
-
-      } catch(err: any) {
-        /**
-         * The reset request is acknowledged either way, so a caller cannot use
-         * this endpoint to learn which addresses have accounts. The support bot
-         * is started in both cases as the fallback path.
-         */
-        setTimeout(() => {
-          useStore.getState().openBot("/agent Përshëndetje, unë kam harruar fjalëkalimin dhe kam nevojë për ndihmë.");
-        }, 1000);
-        setError("Kontrolloni emailin tuaj, ose prisni derisa agjenti t'ju përgjigjet.");
+        toast.success('Lidhja për rivendosjen e fjalëkalimit u dërgua në email.');
+      } catch (err: any) {
+        if (err?.code === 'auth/too-many-requests') {
+          setError('Shumë kërkesa të njëpasnjëshme. Ju lutem prisni disa minuta para se të provoni përsëri.');
+        } else if (err?.code === 'auth/invalid-email') {
+          setError('Adresa e email-it nuk është e vlefshme.');
+        } else {
+          // Do not reveal whether the email exists — confirm cleanly
+          setResetCooldown(60);
+          setView('reset-success');
+        }
       }
       setLoading(false);
     }
@@ -270,17 +296,52 @@ export default function LoginPage() {
       subtitle={isLogin ? dt('Identifikohuni për të vazhduar në platformë.') : view === 'reset-success' ? undefined : dt('Do t\'ju dërgojmë një lidhje të sigurt për fjalëkalimin e ri.')}
       onBack={view !== 'login' ? () => setView('login') : undefined}
       backLabel={t('login_back')}
-      footer={isLogin ? <>{dt(`Nuk keni llogari?`)} <Link to="/register" className="ml-1 font-bold text-cyan-300 hover:text-cyan-200">{dt(`Krijoni llogari`)}</Link></> : undefined}
+      footer={isLogin ? <>{dt(`Nuk keni llogari?`)} <Link to="/register" className="ml-1 font-bold text-blue-600 hover:underline dark:text-cyan-400">{dt(`Krijoni llogari`)}</Link></> : undefined}
     >
       {error && <AuthError>{error}</AuthError>}
 
       {view === 'reset-success' ? (
-        <div className="flex flex-col items-center gap-5 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-500/10">
-            <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 text-emerald-600 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-400">
+            <CheckCircle2 className="h-8 w-8" />
           </div>
-          <p className="text-sm leading-relaxed text-slate-300">{dt(`Ju kemi dërguar një email me lidhjen e sigurtë për të ndryshuar fjalëkalimin tuaj.`)}</p>
-          <button type="button" onClick={() => setView('login')} className={authGhostBtn}>{dt(`Kthehu tek Hyrja`)}</button>
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold leading-relaxed text-slate-700 dark:text-slate-200">
+              {dt(`Ju kemi dërguar një email me lidhjen e sigurtë për të ndryshuar fjalëkalimin tuaj.`)}
+            </p>
+            <p className="font-mono text-xs font-black text-blue-700 dark:text-cyan-400">{email.trim()}</p>
+          </div>
+          <p className="w-full rounded-xl bg-slate-50 px-3.5 py-2.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+            Hapni email-in dhe klikoni lidhjen për të vendosur fjalëkalimin e ri. Nëse nuk e shihni brenda 1 minute, kontrolloni edhe dosjen Spam/Junk.
+          </p>
+          <div className="flex w-full flex-col gap-2 pt-1">
+            <button
+              type="button"
+              disabled={resetCooldown > 0 || loading}
+              onClick={async () => {
+                if (resetCooldown > 0) return;
+                setLoading(true);
+                try {
+                  await sendPasswordResetEmail(auth, email.trim(), {
+                    url: `${window.location.origin}/login`,
+                    handleCodeInApp: false,
+                  });
+                  setResetCooldown(60);
+                  toast.success('Lidhja u ridërgua në email.');
+                } catch {
+                  setResetCooldown(60);
+                } finally {
+                  setLoading(false);
+                }
+              }}
+              className="text-xs font-bold text-blue-600 hover:underline disabled:cursor-not-allowed disabled:text-slate-400 dark:text-cyan-400"
+            >
+              {resetCooldown > 0 ? `Ridërgo lidhjen pas ${resetCooldown}s` : 'Nuk e morët email-in? Ridërgo lidhjen'}
+            </button>
+            <button type="button" onClick={() => { setError(''); setView('login'); }} className={authGhostBtn}>
+              {dt(`Kthehu tek Hyrja`)}
+            </button>
+          </div>
         </div>
       ) : (
         <form onSubmit={handleLogin} className="space-y-4">
@@ -304,7 +365,7 @@ export default function LoginPage() {
               value={password}
               onChange={e => setPassword(e.target.value)}
               placeholder="••••••••"
-              action={<button type="button" onClick={() => setView('forgot')} className="text-xs font-bold text-cyan-300 hover:text-cyan-200">{dt(`Keni harruar?`)}</button>}
+              action={<button type="button" onClick={() => setView('forgot')} className="text-xs font-bold text-blue-600 hover:underline dark:text-cyan-400">{dt(`Keni harruar?`)}</button>}
             />
           )}
 

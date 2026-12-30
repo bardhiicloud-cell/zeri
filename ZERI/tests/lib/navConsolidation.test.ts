@@ -38,10 +38,27 @@ describe('roles that cannot open the parent keep the module in their own sidebar
     expect(sidebarSections(visibleFor('monitor')).map(section => section.id)).toContain('monitorim');
   });
 
-  it('an agent still sees the debate moderation and its own panel', () => {
+  it('an agent sees its own operational panel and reports, never CEO dashboard or other departments', () => {
     const ids = sidebarSections(visibleFor('agent')).map(section => section.id);
-    expect(ids).toContain('forum');
     expect(ids).toContain('agentpanel');
+    expect(ids).toContain('reports');
+    expect(ids).not.toContain('dashboard');
+    expect(ids).not.toContain('ads');
+    expect(ids).not.toContain('news');
+    expect(ids).not.toContain('settings');
+  });
+
+  it('strict department isolation: ads, municipality, news and debate roles never see CEO dashboard', () => {
+    for (const role of ['adsadmin', 'municipality', 'newsadmin', 'debatwp', 'approver', 'monitor']) {
+      const ids = visibleFor(role).map((s) => s.id);
+      expect(ids).not.toContain('dashboard');
+    }
+    expect(visibleFor('adsadmin').map((s) => s.id)).toContain('ads');
+    expect(visibleFor('adsadmin').map((s) => s.id)).not.toContain('reports');
+    expect(visibleFor('debatwp').map((s) => s.id)).toContain('debate');
+    expect(visibleFor('debatwp').map((s) => s.id)).not.toContain('ads');
+    expect(visibleFor('municipality').map((s) => s.id)).toContain('reports');
+    expect(visibleFor('municipality').map((s) => s.id)).not.toContain('agents');
   });
 
   it('a news editor still sees videos only if the newsroom is not open to them, else as a newsroom tab', () => {

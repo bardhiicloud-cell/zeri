@@ -5,9 +5,8 @@ import { lookupDonationDirect } from '../lib/directSubmissions';
 import { Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  AlertTriangle, ArrowRight, BadgeCheck, Building2, Calendar, Camera, CheckCircle2, ChevronDown, ChevronUp, Clock3,
-  Copy, FileSearch, Hourglass, Link2, Loader2, Lock, MapPin, MessageSquareText, Search, ShieldCheck, ShieldOff,
-  Sparkles, Tag, Timer, Trash2, WifiOff, XCircle,
+  AlertTriangle, ArrowRight, BadgeCheck, Building2, Calendar, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Clock3,
+  Copy, Download, Eye, FileSearch, Film, Hourglass, Link2, Loader2, Lock, MapPin, MessageSquareText, Search, ShieldCheck, ShieldOff, Tag, Timer, Trash2, WifiOff, X, XCircle,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { statusLabel, statusMeta, TONE_CLASSES } from '../lib/reportStatus';
@@ -37,11 +36,25 @@ function formatDate(iso: string | null | undefined, withTime = false): string {
 
 const DESCRIPTION_PREVIEW = 520;
 
-/** Donations (DN-), health cases (HC-) and news tips (LJ-) share the Track-ID: the public sees the stage only. */
-interface SectorStatus { kind: 'news' | 'donation' | 'health'; reference: string; stage: string; rejected: boolean; updatedAt: string | null; createdAt: string | null }
-// Health cases carry two parts (HC-<time>-<random>); the old one-part pattern sent them to the report lookup.
-const SECTOR_PREFIX = /^(LJ|DN|HC)-[A-Z0-9]{4,12}(-[A-Z0-9]{2,8})?$/;
-const SECTOR_LABEL: Record<SectorStatus['kind'], string> = { news: 'Lajmi i dërguar', donation: 'Kërkesa për donacion', health: 'Rasti në regjistrin shëndetësor' };
+/** Non-report submissions (LJ-, DN-, HC-, SH-, ID-, PP-, FB-) share the Track-ID lookup: the public sees the stage only. */
+interface SectorStatus {
+  kind: 'news' | 'donation' | 'health' | 'shortage' | 'idea' | 'poll' | 'feedback';
+  reference: string;
+  stage: string;
+  rejected: boolean;
+  updatedAt: string | null;
+  createdAt: string | null;
+}
+const SECTOR_PREFIX = /^(LJ|DN|HC|SH|ID|PP|FB)-[A-Z0-9]{4,12}(-[A-Z0-9]{2,8})?$/;
+const SECTOR_LABEL: Record<SectorStatus['kind'], string> = {
+  news: 'Lajmi i dërguar',
+  donation: 'Kërkesa për donacion',
+  health: 'Rasti në regjistrin shëndetësor',
+  shortage: 'Raportim i mungesës së barnave',
+  idea: 'Ideja e propozuar qytetare',
+  poll: 'Propozimi për sondazh publik',
+  feedback: 'Vlerësimi për platformën',
+};
 
 function SectorCard({ status }: { status: SectorStatus }) {
   return (
@@ -233,7 +246,7 @@ export default function TrackIdPage() {
             >
               {scanningPhoto ? <Loader2 className="h-4 w-4 animate-spin text-indigo-600" /> : <Camera className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />}
               <span>{scanningPhoto ? dt('Skanim me AI...') : dt('Skano Foto / Dokument')}</span>
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+              <CheckCircle2 className="h-3.5 w-3.5 text-amber-500" />
             </button>
           </div>
           {fieldError ? (
@@ -265,8 +278,6 @@ export default function TrackIdPage() {
           )}
         </form>
 
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Gjurmimi" className="max-w-none" />
-
         <div ref={resultRef} className="scroll-mt-24" aria-live="polite">
           {phase.kind === 'idle' && <IdleState />}
           {phase.kind === 'loading' && <LoadingState />}
@@ -275,23 +286,15 @@ export default function TrackIdPage() {
           {phase.kind === 'sector' && <SectorCard status={phase.status} />}
         </div>
 
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Partner i Verifikuar Lokal" className="max-w-none" />
-
-        <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 shadow-2xs sm:flex-row sm:items-center sm:p-6 dark:border-white/10 dark:bg-slate-900">
-          <div className="space-y-1">
-            <p className="text-xs font-black uppercase tracking-[0.16em] text-blue-700 dark:text-blue-300">Keni dërguar disa raste nga kjo pajisje?</p>
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Hapni panelin <strong>Raportimet e mia</strong> për t’i parë të gjitha kodet ZQ, LJ, HC dhe DN në një listë të vetme me progres vizual.
-            </p>
-          </div>
-          <Link
-            to="/raportet-e-mia"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl bg-[#0b1f3a] px-5 text-xs font-black text-white transition hover:bg-blue-900 dark:bg-blue-600 dark:hover:bg-blue-500"
-          >
-            Hap Raportimet e mia
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs dark:border-white/10 dark:bg-slate-900">
+          <Link to="/raportet-e-mia" className="inline-flex items-center gap-1.5 font-black text-blue-700 hover:underline dark:text-cyan-400">
+            <span>← Të gjitha raportimet e mia</span>
           </Link>
-        </section>
+          <Link to="/raporto" className="inline-flex items-center gap-1 font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">
+            <span>+ Raporto problem të ri</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
 
         <AdBanner position="banner" slotIndex={2} slotLabel="Pozicioni 3 · Fund Gjurmimi" className="max-w-none" />
       </div>
@@ -386,85 +389,467 @@ function copy(text: string, success: string) {
   );
 }
 
+function phaseDescription(step: JourneyStep, report: PublicTrackView): string {
+  if (step.id === 'submitted') return 'Raportimi u regjistrua në sistem me Track ID unik dhe skedarët e bashkëngjitur u ruajtën.';
+  if (step.id === 'review') return 'Ekipi i moderimit po verifikon të dhënat, lokacionin dhe provat vizuale para publikimit.';
+  if (step.id === 'rejected') return report.rejection?.reason ? `Arsyeja e refuzimit: ${report.rejection.reason}` : 'Raportimi nuk kaloi verifikimin e moderimit.';
+  if (step.id === 'approved') return 'Raportimi u miratua, u publikua në hartë dhe në regjistrin publik.';
+  if (step.id === 'assigned') return `Rasti u dërgua zyrtarisht te: ${report.institution.name || 'institucioni përgjegjës'}.`;
+  if (step.id === 'progress') return 'Institucioni ka nisur trajtimin e problemit në terren.';
+  if (step.id === 'response') return 'Institucioni ka publikuar përgjigje zyrtare (shiko skedën Përgjigjet).';
+  if (step.id === 'resolved') return 'Problemi është raportuar si i zgjidhur dhe pret konfirmimin përfundimtar.';
+  return 'Faza përfundimtare e verifikimit dhe mbylljes së rastit nga platforma.';
+}
+
 function ReportView({ report }: { report: PublicTrackView }) {
+  const [activeTab, setActiveTab] = useState<'overview' | 'responses' | 'history'>('overview');
   const meta = statusMeta(report.status);
   const tone = TONE_CLASSES[meta.tone];
   const journey = buildJourney(report);
-  const current = journey.find(step => step.state === 'current' || step.state === 'rejected') ?? journey[journey.length - 1];
+  const currentIdx = Math.max(
+    0,
+    journey.findIndex((step) => step.state === 'current' || step.state === 'rejected'),
+  );
+  const [selectedPhaseIdx, setSelectedPhaseIdx] = useState<number>(currentIdx);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+
+  useEffect(() => {
+    setSelectedPhaseIdx(currentIdx);
+    setLightboxIdx(null);
+  }, [report.trackingId, currentIdx]);
+
+  const current = journey[currentIdx] ?? journey[journey.length - 1];
+  const activePhase = journey[selectedPhaseIdx] ?? current;
   const link = `${window.location.origin}/trackid/detaje?id=${encodeURIComponent(report.trackingId)}`;
 
+  // Merge server evidence with any locally saved citizen uploads for this Track ID
+  const mediaItems = React.useMemo(() => {
+    const seen = new Set<string>();
+    const list: Array<{ url: string; type: 'image' | 'video'; name?: string }> = [];
+    for (const m of report.evidence.items ?? []) {
+      if ((m.type === 'image' || m.type === 'video') && m.url && !seen.has(m.url)) {
+        seen.add(m.url);
+        list.push({ url: m.url, type: m.type });
+      }
+    }
+    const localMatch = getGuestReportHistory().find(
+      (h) => normalizeTrackingId(h.trackingId || '') === normalizeTrackingId(report.trackingId),
+    );
+    if (localMatch) {
+      for (const m of localMatch.media ?? []) {
+        if ((m.type === 'image' || m.type === 'video') && m.url && !seen.has(m.url)) {
+          seen.add(m.url);
+          list.push({ url: m.url, type: m.type, name: m.name });
+        }
+      }
+      for (const imgUrl of localMatch.images ?? []) {
+        if (imgUrl && !seen.has(imgUrl)) {
+          seen.add(imgUrl);
+          list.push({ url: imgUrl, type: 'image' });
+        }
+      }
+    }
+    return list;
+  }, [report.evidence.items, report.trackingId]);
+
+  useEffect(() => {
+    if (lightboxIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIdx(null);
+      if (e.key === 'ArrowLeft') setLightboxIdx((i) => (i === null ? null : (i - 1 + mediaItems.length) % mediaItems.length));
+      if (e.key === 'ArrowRight') setLightboxIdx((i) => (i === null ? null : (i + 1) % mediaItems.length));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxIdx, mediaItems.length]);
+
+  const hasMedia = mediaItems.length > 0;
+  const responsesCount = report.officialResponses?.length ?? 0;
+  const historyCount = report.timeline?.length ?? 0;
+  const isRejected = report.status === 'Rejected';
+  const activeLightboxItem = lightboxIdx !== null ? mediaItems[lightboxIdx] : null;
+
   return (
-    <div className="space-y-6">
-      {/* Identity + status */}
-      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
-        <div className="flex flex-col gap-5 p-5 sm:p-7 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-black uppercase tracking-[0.2em] text-blue-700 dark:text-blue-300">{dt('Track ID')}</span>
-              <button
-                type="button"
-                onClick={() => copy(report.trackingId, dt('Track ID u kopjua.'))}
-                className="inline-flex min-h-8 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 font-mono text-sm font-black text-slate-900 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-white"
-                aria-label={dt('Kopjo Track ID')}
-              >
-                {report.trackingId} <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => copy(link, dt('Lidhja u kopjua.'))}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-slate-500 transition hover:text-blue-700 dark:text-slate-400"
-              >
-                <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> {dt('Kopjo lidhjen')}
-              </button>
-            </div>
-            <h2 className="mt-3 font-serif text-2xl font-black leading-tight tracking-tight text-slate-950 dark:text-white sm:text-3xl">{report.title}</h2>
-            <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
-              {report.category && <Chip icon={Tag}>{report.category}</Chip>}
-              {report.municipality && <Chip icon={MapPin}>{dt('Komuna e')} {report.municipality}</Chip>}
-              {report.urgency && <Chip icon={AlertTriangle}>{dt('Urgjenca')}: {report.urgency}</Chip>}
-            </div>
+    <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-slate-900">
+      {/* 1. Compact Header: Track ID + Status + Title */}
+      <div className="space-y-3 border-b border-slate-100 p-4 sm:p-6 dark:border-white/10">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => copy(report.trackingId, dt('Track ID u kopjua.'))}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 font-mono text-xs font-black text-slate-900 transition hover:border-blue-400 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+              aria-label={dt('Kopjo Track ID')}
+            >
+              <span>{report.trackingId}</span>
+              <Copy className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => copy(link, dt('Lidhja u kopjua.'))}
+              className="inline-flex min-h-8 items-center gap-1 rounded-lg px-2 text-xs font-bold text-slate-500 hover:text-blue-700 dark:text-slate-400"
+            >
+              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">{dt('Kopjo lidhjen')}</span>
+            </button>
           </div>
-          <div className="flex shrink-0 flex-col items-start gap-3 lg:items-end">
-            <span className={cn('inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-black', tone.badge)}>
-              <span className={cn('h-2 w-2 rounded-full', tone.dot)} aria-hidden="true" /> {statusLabel(report.status)}
-            </span>
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs lg:text-right">
-              <dt className="font-bold text-slate-600 dark:text-slate-400">{dt('Dërguar')}</dt>
-              <dd className="font-black text-slate-800 dark:text-slate-100">{formatDate(report.createdAt)}</dd>
-              <dt className="font-bold text-slate-600 dark:text-slate-400">{dt('Përditësuar')}</dt>
-              <dd className="font-black text-slate-800 dark:text-slate-100">{formatDate(report.lastUpdate, true)}</dd>
-            </dl>
-          </div>
+          <span className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-black', tone.badge)}>
+            <span className={cn('h-2 w-2 rounded-full', tone.dot)} aria-hidden="true" />
+            {statusLabel(report.status)}
+          </span>
         </div>
 
-        <Journey steps={journey} current={current} />
-      </section>
+        <h2 className="font-serif text-xl font-black leading-snug tracking-tight text-slate-950 sm:text-2xl dark:text-white">
+          {report.title}
+        </h2>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <CitizenCaseCard
-            trackingId={report.trackingId}
-            status={report.status}
-            municipality={report.municipality}
-            late={Boolean(report.institution.responseDueAt) && Date.parse(report.institution.responseDueAt as string) < Date.now() && !['Resolved', 'Closed', 'Rejected'].includes(report.status)}
-          />
-          <DescriptionCard report={report} />
-          <EvidenceCard report={report} />
-          <ResolutionCard report={report} />
-          <OfficialResponses report={report} />
-          <History report={report} />
+        {/* Interactive Clickable Phases Bar (tap any phase in order!) */}
+        <div className="space-y-2 pt-1">
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <span>{dt('Faza aktuale')}: <strong className="text-slate-900 dark:text-white">{dt(current.label)}</strong></span>
+            <span>{formatDate(report.createdAt)}</span>
+          </div>
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${journey.length}, minmax(0, 1fr))` }}>
+            {journey.map((step, idx) => {
+              const selected = idx === selectedPhaseIdx;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => setSelectedPhaseIdx(idx)}
+                  className={cn(
+                    'group rounded-xl border p-2 text-left transition',
+                    selected
+                      ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500/40 dark:border-blue-400 dark:bg-blue-950/40'
+                      : 'border-slate-200/70 bg-slate-50/60 hover:border-blue-300 dark:border-white/10 dark:bg-slate-800/40',
+                  )}
+                >
+                  <span
+                    className={cn(
+                      'block h-1.5 rounded-full',
+                      step.state === 'done' && 'bg-emerald-500',
+                      step.state === 'current' && 'bg-blue-600',
+                      step.state === 'rejected' && 'bg-rose-600',
+                      step.state === 'upcoming' && 'bg-slate-300 dark:bg-white/15',
+                    )}
+                  />
+                  <span className="mt-1.5 block truncate text-[10.5px] font-extrabold text-slate-800 dark:text-slate-100">
+                    {idx + 1}. {dt(step.label)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Selected Phase Detail Card with Para / Pas stepping */}
+          {activePhase && (
+            <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 sm:flex-row sm:items-center dark:border-white/10 dark:bg-slate-800/50">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-md bg-blue-600 px-2 py-0.5 text-[10px] font-black text-white">
+                    Faza {selectedPhaseIdx + 1} / {journey.length}
+                  </span>
+                  <span className="text-xs font-black text-slate-900 dark:text-white">
+                    {dt(activePhase.label)}
+                  </span>
+                  {activePhase.date && (
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      · {formatDate(activePhase.date, true)}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {phaseDescription(activePhase, report)}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={selectedPhaseIdx <= 0}
+                  onClick={() => setSelectedPhaseIdx((i) => Math.max(0, i - 1))}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <span>Para</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={selectedPhaseIdx >= journey.length - 1}
+                  onClick={() => setSelectedPhaseIdx((i) => Math.min(journey.length - 1, i + 1))}
+                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                >
+                  <span>Pas</span>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <InstitutionCard report={report} />
-          <PrivacyCard report={report} />
-          <p className="px-1 text-center text-xs text-slate-600 dark:text-slate-400">
-            {dt('Keni një problem tjetër?')}{' '}
-            <Link to="/raporto" className="font-bold text-blue-700 hover:underline dark:text-blue-300">{dt('Raporto një problem')}</Link>
-          </p>
-        </aside>
+        {/* Concise Rejection Banner if rejected */}
+        {isRejected && report.rejection?.reason && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-900 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+            <p className="font-black">Arsyeja e refuzimit: <span className="font-semibold">{report.rejection.reason}</span></p>
+            {report.rejection.deleteAt && (
+              <p className="mt-1 text-[11px] opacity-80">
+                Fshirje automatike e skedarëve: {formatDate(report.rejection.deleteAt, true)}
+              </p>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+
+      {/* 2. Photos & Videos Gallery with 1-Click "Shiko (View)" + Fullscreen Para / Pas Lightbox */}
+      {hasMedia && (
+        <div className="border-b border-slate-100 bg-slate-50/60 p-4 sm:px-6 dark:border-white/10 dark:bg-slate-950/40">
+          <div className="mb-2.5 flex items-center justify-between">
+            <p className="text-xs font-black text-slate-800 dark:text-white">
+              Fotot dhe videot e ngarkuara ({mediaItems.length})
+            </p>
+            <button
+              type="button"
+              onClick={() => setLightboxIdx(0)}
+              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-black text-white shadow-xs hover:bg-blue-700"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Shiko të gjitha</span>
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            {mediaItems.map((item, idx) => (
+              <button
+                key={`${item.url}-${idx}`}
+                type="button"
+                onClick={() => setLightboxIdx(idx)}
+                className="group relative aspect-square overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 text-left shadow-2xs transition hover:border-blue-500 dark:border-white/10"
+              >
+                {item.type === 'image' ? (
+                  <img
+                    src={item.url}
+                    alt={`Foto ${idx + 1}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  />
+                ) : (
+                  <div className="relative flex h-full w-full items-center justify-center bg-slate-950">
+                    <video
+                      src={item.url}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="h-full w-full object-cover opacity-80"
+                    />
+                    <span className="absolute flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-slate-950 shadow-md">
+                      <Film className="h-5 w-5" />
+                    </span>
+                  </div>
+                )}
+                <span className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/40 to-transparent px-2.5 py-2 text-[11px] font-black text-white">
+                  <span>{item.type === 'video' ? `Video ${idx + 1}` : `Foto ${idx + 1}`}</span>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-white/20 px-1.5 py-0.5 backdrop-blur-sm">
+                    <Eye className="h-3 w-3" />
+                    <span>View</span>
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Lightbox Viewer with Para / Pas Navigation */}
+      {activeLightboxItem && lightboxIdx !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Shikuesi i fotove dhe videove"
+          className="fixed inset-0 z-[10050] flex flex-col bg-slate-950/95 p-4 text-white backdrop-blur-md"
+          onClick={() => setLightboxIdx(null)}
+        >
+          {/* Top Bar */}
+          <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-2 pb-3" onClick={(e) => e.stopPropagation()}>
+            <span className="rounded-full bg-white/10 px-3 py-1 font-mono text-xs font-black">
+              {lightboxIdx + 1} / {mediaItems.length} · {activeLightboxItem.type === 'video' ? 'Video' : 'Foto'}
+            </span>
+            <div className="flex items-center gap-2">
+              <a
+                href={activeLightboxItem.url}
+                download
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-white/10 px-3 text-xs font-bold hover:bg-white/20"
+              >
+                <Download className="h-4 w-4" />
+                <span>Shkarko</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setLightboxIdx(null)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20"
+                aria-label="Mbyll"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Center Media + Para / Pas Buttons */}
+          <div
+            className="relative mx-auto flex min-h-0 w-full max-w-5xl flex-1 items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {mediaItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setLightboxIdx((lightboxIdx - 1 + mediaItems.length) % mediaItems.length)}
+                className="absolute left-1 z-10 inline-flex items-center gap-1 rounded-2xl bg-black/65 px-3 py-2.5 text-xs font-black text-white ring-1 ring-white/20 transition hover:bg-black/85 sm:left-3"
+              >
+                <ChevronLeft className="h-5 w-5" />
+                <span className="hidden sm:inline">Para</span>
+              </button>
+            )}
+
+            {activeLightboxItem.type === 'image' ? (
+              <img
+                src={activeLightboxItem.url}
+                alt={`Media ${lightboxIdx + 1}`}
+                className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-2xl"
+              />
+            ) : (
+              <video
+                key={activeLightboxItem.url}
+                src={activeLightboxItem.url}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[75vh] max-w-full rounded-2xl bg-black shadow-2xl"
+              />
+            )}
+
+            {mediaItems.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setLightboxIdx((lightboxIdx + 1) % mediaItems.length)}
+                className="absolute right-1 z-10 inline-flex items-center gap-1 rounded-2xl bg-black/65 px-3 py-2.5 text-xs font-black text-white ring-1 ring-white/20 transition hover:bg-black/85 sm:right-3"
+              >
+                <span className="hidden sm:inline">Pas</span>
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            )}
+          </div>
+
+          {/* Bottom Thumbnail Strip */}
+          {mediaItems.length > 1 && (
+            <div
+              className="mx-auto mt-3 flex max-w-full items-center gap-2 overflow-x-auto pb-1"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {mediaItems.map((m, idx) => (
+                <button
+                  key={`${m.url}-thumb-${idx}`}
+                  type="button"
+                  onClick={() => setLightboxIdx(idx)}
+                  className={cn(
+                    'h-12 w-12 shrink-0 overflow-hidden rounded-xl border-2 transition',
+                    idx === lightboxIdx ? 'border-blue-400 opacity-100' : 'border-transparent opacity-55 hover:opacity-90',
+                  )}
+                >
+                  {m.type === 'image' ? (
+                    <img src={m.url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-slate-800">
+                      <Film className="h-4 w-4 text-white" />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. Clean 3-Tab Switcher inside the SAME card */}
+      <nav
+        role="tablist"
+        aria-label="Detajet e raportimit"
+        className="flex items-center gap-1 border-b border-slate-100 bg-slate-50/70 px-4 py-2 sm:px-6 dark:border-white/10 dark:bg-slate-950/50"
+      >
+        {([
+          ['overview', 'Përmbledhja'],
+          ['responses', `Përgjigjet (${responsesCount})`],
+          ['history', `Historiku (${historyCount})`],
+        ] as const).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={cn(
+              'min-h-9 flex-1 rounded-xl px-3 text-xs font-extrabold transition sm:flex-none',
+              activeTab === id
+                ? 'bg-blue-600 text-white shadow-xs'
+                : 'text-slate-600 hover:bg-white hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800',
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      {/* 4. Tab Body — Everything fits cleanly on 1 phone screen! */}
+      <div className="p-4 sm:p-6">
+        {activeTab === 'overview' && (
+          <div className="space-y-4">
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+              {report.description || 'Nuk ka përshkrim shtesë.'}
+            </p>
+            <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+              <Detail icon={MapPin} label={dt('Vendndodhja')} value={[report.municipality, report.address].filter(Boolean).join(' · ') || '—'} />
+              <Detail icon={Building2} label={dt('Institucioni')} value={report.institution.name || 'Në caktim'} />
+              <Detail icon={Tag} label={dt('Kategoria')} value={report.category || '—'} />
+              <Detail icon={Clock3} label={dt('Përditësimi i fundit')} value={formatDate(report.lastUpdate, true)} />
+            </dl>
+            {!hasMedia && report.evidence.totalCount > 0 && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                Keni bashkëngjitur {report.evidence.totalCount} media — shfaqen publikisht sapo raportimi të miratohet.
+              </p>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'responses' && (
+          <div className="space-y-3">
+            {responsesCount === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-500 dark:border-white/10 dark:text-slate-400">
+                Ende nuk është publikuar asnjë përgjigje zyrtare nga institucioni.
+              </p>
+            ) : (
+              report.officialResponses.map((r, i) => (
+                <div key={i} className="rounded-2xl border border-blue-200/80 bg-blue-50/50 p-3.5 dark:border-blue-500/25 dark:bg-blue-950/25">
+                  <p className="text-xs font-black text-blue-900 dark:text-blue-200">
+                    {r.institution || report.institution.name || 'Institucioni'} · {formatDate(r.date, true)}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm text-slate-800 dark:text-slate-100">{r.text}</p>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {activeTab === 'history' && (
+          <ol className="space-y-2.5 border-l-2 border-slate-200 pl-3.5 dark:border-white/10">
+            {report.timeline.slice().reverse().map((ev, i) => (
+              <li key={i} className="text-xs">
+                <p className="font-black text-slate-900 dark:text-white">{statusLabel(ev.status)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{formatDate(ev.date, true)}</p>
+                {ev.comment && <p className="mt-0.5 text-slate-700 dark:text-slate-300">{ev.comment}</p>}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -578,7 +963,7 @@ function DescriptionCard({ report }: { report: PublicTrackView }) {
           {expanded ? dt('Shfaq më pak') : dt('Lexo përshkrimin e plotë')}
         </button>
       )}
-      <dl className="mt-6 grid gap-3 border-t border-slate-100 pt-5 text-sm dark:border-white/10 sm:grid-cols-2">
+      <dl className="mt-4 grid grid-cols-2 gap-2 border-t border-slate-100 pt-4 text-xs sm:text-sm dark:border-white/10">
         <Detail icon={MapPin} label={dt('Vendndodhja')} value={[report.address, report.municipality].filter(Boolean).join(', ') || dt('Nuk është dhënë')} />
         <Detail icon={Calendar} label={dt('Data e dërgimit')} value={formatDate(report.createdAt, true)} />
         <Detail icon={Tag} label={dt('Kategoria')} value={[report.category, report.topic].filter(Boolean).join(' · ') || '—'} />
@@ -590,11 +975,11 @@ function DescriptionCard({ report }: { report: PublicTrackView }) {
 
 function Detail({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
   return (
-    <div className="flex gap-3 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/60">
-      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+    <div className="flex items-start gap-2 rounded-xl bg-slate-50 p-2.5 sm:p-3 dark:bg-slate-800/60">
+      <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-blue-700 dark:text-blue-300" />
       <div className="min-w-0">
-        <dt className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</dt>
-        <dd className="mt-0.5 break-words font-bold text-slate-800 dark:text-slate-100">{value}</dd>
+        <dt className="text-[10px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</dt>
+        <dd className="mt-0.5 break-words text-xs font-bold leading-snug text-slate-800 sm:text-sm dark:text-slate-100">{value}</dd>
       </div>
     </div>
   );

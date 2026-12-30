@@ -390,6 +390,19 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
             </button>
           )}
 
+          {String(currentUser.email ?? '').trim().toLowerCase() === 'bardhiicloud@gmail.com' && (
+            <button
+              type="button"
+              onClick={() => {
+                selectSection('dashboard');
+                setTimeout(() => document.getElementById('ceo-intelligence')?.scrollIntoView({ behavior: 'smooth' }), 120);
+              }}
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-black text-amber-400 shadow-xs transition hover:bg-slate-800 dark:bg-amber-500 dark:text-slate-950"
+            >
+              <span>CEO Intelligence</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => setIsPaletteOpen(true)}
@@ -463,7 +476,7 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
                   <span className="text-xs font-semibold">{dt('Duke ngarkuar seksionin...')}</span>
                 </div>
               }>
-              {activeTab === 'inbox' && <AdminInbox onOpen={(section, params) => selectSection(section, params)} />}
+              {activeTab === 'inbox' && <AdminInbox viewer={viewer} onOpen={(section, params) => selectSection(section, params)} />}
               {activeTab === 'dashboard' && <AdminDashboard onTabChange={selectSection} />}
               {activeTab === 'updates' && <AdminUpdates onTabChange={(t: string) => selectSection(t as AdminSection)} />}
               {activeTab === 'reports' && <ReportsSection openReportId={linkParams.open} />}
@@ -493,7 +506,7 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
               {activeTab === 'news' && <AdminNews />}
               {activeTab === 'heritage' && <AdminHeritage />}
               {activeTab === 'work' && <ReportTasksPanel />}
-              {activeTab === 'workflow' && <WorkflowCenter />}
+              {activeTab === 'workflow' && <WorkflowCenter viewer={viewer} />}
               {activeTab === 'security' && <AdminSecurity />}
               {activeTab === 'settings' && <AdminSettings />}
               {activeTab === 'categories' && <AdminGIS />}
@@ -506,7 +519,7 @@ function AdminPanelShell({ variant }: { variant: ConsoleVariant }) {
       {isGuideOpen && (
         <SectionGuidePanel
           sectionId={activeTab}
-          role={currentUser.role}
+          role={viewer.role}
           onClose={() => setIsGuideOpen(false)}
           onGo={id => selectSection(id)}
           openable={new Set(visibleSections.map(section => section.id))}

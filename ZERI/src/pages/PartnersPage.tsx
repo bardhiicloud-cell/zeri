@@ -28,7 +28,6 @@ import {
   ShieldCheck,
   Sidebar,
   Smartphone,
-  Sparkles,
   Store,
   Upload,
   Users,
@@ -304,7 +303,7 @@ export default function PartnersPage() {
               onClick={() => openReservation()}
               className="inline-flex min-h-10 shrink-0 items-center gap-2 self-start rounded-xl bg-[#0b1f3a] px-4 text-xs font-black text-white shadow-xs transition hover:bg-blue-900 sm:self-auto dark:bg-blue-600"
             >
-              <Sparkles className="h-3.5 w-3.5 text-[#f0c75e]" aria-hidden="true" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[#f0c75e]" aria-hidden="true" />
               Shto biznesin tënd këtu
             </button>
           </div>

@@ -29,10 +29,10 @@ const SPECS: Record<OverlayKind, Spec> = {
   contact: { motion: 'travel', Icon: Mail, title: 'Po dërgohet mesazhi', from: 'Po përgatitet mesazhi', to: 'Ekipi i Zërit Qytetar', tone: 'from-sky-500 to-blue-600', stroke: '#0ea5e9' },
   health: { motion: 'travel', Icon: HeartPulse, title: 'Po regjistrohet rasti', from: 'Po përgatitet rasti', to: 'Regjistri shëndetësor', tone: 'from-rose-500 to-red-600', stroke: '#f43f5e' },
   idea: { motion: 'glow', Icon: Lightbulb, title: 'Po dërgohet ideja', from: 'Ideja po merr formë', to: 'Banka e ideve', tone: 'from-amber-400 to-orange-500', stroke: '#f59e0b' },
-  donation: { motion: 'glow', Icon: Wallet, title: 'Po dërgohet aplikimi', from: 'Aplikimi po përgatitet', to: 'Qendra e ndihmës', tone: 'from-indigo-500 to-violet-600', stroke: '#6366f1' },
+  donation: { motion: 'glow', Icon: Wallet, title: 'Po dërgohet aplikimi', from: 'Aplikimi po përgatitet', to: 'Qendra e ndihmës', tone: 'from-blue-600 to-blue-700', stroke: '#2563eb' },
   verify: { motion: 'glow', Icon: ShieldCheck, title: 'Po dërgohet kërkesa', from: 'Kërkesa po përgatitet', to: 'Ekipi i verifikimit', tone: 'from-cyan-500 to-blue-600', stroke: '#06b6d4' },
   login: { motion: 'ring', Icon: KeyRound, title: 'Po hyni në llogari', from: 'Po verifikohet identiteti', to: 'Llogaria juaj', tone: 'from-blue-500 to-indigo-600', stroke: '#3b82f6' },
-  register: { motion: 'ring', Icon: ShieldCheck, title: 'Po krijohet llogaria', from: 'Po ruhen të dhënat', to: 'Llogaria juaj', tone: 'from-violet-500 to-fuchsia-600', stroke: '#8b5cf6' },
+  register: { motion: 'ring', Icon: ShieldCheck, title: 'Po krijohet llogaria', from: 'Po ruhen të dhënat', to: 'Llogaria juaj', tone: 'from-blue-600 to-blue-700', stroke: '#2563eb' },
 };
 
 function useProgress(busy: boolean) {
@@ -68,7 +68,7 @@ export default function SubmissionOverlay({ busy, kind }: { busy: boolean; kind:
       <div className="absolute left-0 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-2xl bg-white shadow-lg"><BrandMark className="h-9 w-9" /></div>
       <div className={`absolute right-0 top-1/2 flex h-14 w-14 -translate-y-1/2 items-center justify-center rounded-2xl bg-gradient-to-br ${spec.tone} text-white shadow-lg`}><Icon className="h-7 w-7" aria-hidden /></div>
       <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-300" style={{ left: `calc(1.75rem + (100% - 3.5rem) * ${value / 100})` }}>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${spec.tone} text-white shadow-xl motion-safe:animate-bounce`}>
+        <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br ${spec.tone} text-white shadow-sm`}>
           {value < 25 ? <BrandMark className="h-8 w-8" /> : <Icon className="h-5 w-5" aria-hidden />}
         </div>
       </div>
@@ -88,7 +88,7 @@ export default function SubmissionOverlay({ busy, kind }: { busy: boolean; kind:
       <span className={`absolute inset-0 rounded-full bg-gradient-to-br ${spec.tone} opacity-25 motion-safe:animate-ping`} />
       <span className={`absolute inset-3 rounded-full bg-gradient-to-br ${spec.tone} opacity-40 motion-safe:animate-pulse`} />
       <div className="relative flex h-20 w-20 items-center justify-center rounded-3xl bg-white shadow-xl"><BrandMark className="h-12 w-12" /></div>
-      <div className={`absolute -right-1 -top-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${spec.tone} text-white shadow-lg motion-safe:animate-bounce`}><Icon className="h-5 w-5" aria-hidden /></div>
+      <div className={`absolute -right-1 -top-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br ${spec.tone} text-white shadow-sm`}><Icon className="h-5 w-5" aria-hidden /></div>
     </div>
   );
 

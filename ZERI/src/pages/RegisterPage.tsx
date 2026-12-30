@@ -1,9 +1,10 @@
 import { dt } from '@/src/lib/dt';
 import { AuthShell, AuthField, AuthError, AuthDivider, GoogleIcon, authPrimaryBtn, authGoogleBtn } from '@/src/components/auth/AuthShell';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import { useStore } from '../lib/store';
-import { Phone, Mail, Lock, User, Calendar } from 'lucide-react';
+import { Phone, Mail, Lock, User, Calendar, Loader2 } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import { usePageMeta } from '../lib/usePageMeta';
 import { auth, signInWithGoogle, readGoogleRedirectResult } from '../lib/firebase';
@@ -33,9 +34,14 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [step, setStep] = useState<1 | 2>(1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   /** Every client-side rule is also enforced by Firebase Auth server-side. */
   const [touched, setTouched] = useState({ name: false, dob: false, email: false, phone: false, password: false });
   /** "Ridërgo emailin" cooldown so the button cannot be spammed. */
@@ -53,10 +59,14 @@ export default function RegisterPage() {
     password: touched.password && !passwordCheck.ok
       ? passwordCheck.problems[0] ?? 'Fjalëkalimi nuk është i mjaftueshëm.'
       : '',
+    confirmPassword: touched.password && confirmPassword.length > 0 && confirmPassword !== password
+      ? 'Fjalëkalimet nuk përputhen.'
+      : '',
   };
 
+  const isStep1Valid = validateName(name) && validateDateOfBirth(dateOfBirth) && validateEmailShape(email);
   const isFormValid =
-    validateName(name) && validateDateOfBirth(dateOfBirth) && validateEmailShape(email) && validatePhone(phone) && passwordCheck.ok;
+    isStep1Valid && validatePhone(phone) && passwordCheck.ok && confirmPassword === password;
 
   /** 60-second countdown after each resend so Firebase's rate limit is respected. */
   useEffect(() => {
@@ -65,12 +75,136 @@ export default function RegisterPage() {
     return () => clearTimeout(timer);
   }, [resendIn]);
 
+  const completeVerifiedRegistration = useCallback(() => {
+    const cur = useStore.getState().currentUser;
+    if (cur) {
+      useStore.getState().setCurrentUser({ ...cur, isVerified: true });
+    }
+    toast.success('Email-i u verifikua! Mirë se erdhe në Zërin e Qytetarëve.');
+    navigate('/profili');
+  }, [navigate]);
+
+  /** Background auto-check: if citizen clicks the verification link in email, accept automatically. */
+  useEffect(() => {
+    if (!isVerifyingOtp) return;
+    const interval = window.setInterval(async () => {
+      try {
+        const user = auth.currentUser;
+        if (!user) return;
+        await user.reload();
+        if (user.emailVerified) {
+          window.clearInterval(interval);
+          completeVerifiedRegistration();
+        }
+      } catch {
+        /* ignore transient reload errors */
+      }
+    }, 3000);
+    return () => window.clearInterval(interval);
+  }, [isVerifyingOtp, completeVerifiedRegistration]);
+
+  const sendOtpCode = async () => {
+    try {
+      const user = auth.currentUser;
+      if (!user) return;
+      const token = await user.getIdToken();
+      await fetch('/api/v1/auth/send-otp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+    } catch {
+      /* Firebase email verification link still sent as fallback */
+    }
+  };
+
+  const verifyOtpCode = async (fullCode: string) => {
+    if (otpBusy || fullCode.length !== 6) return;
+    setOtpBusy(true);
+    setError('');
+    try {
+      const user = auth.currentUser;
+      if (!user) {
+        setError('Sesioni skadoi. Ju lutem hyni përsëri.');
+        return;
+      }
+      const token = await user.getIdToken();
+      const res = await fetch('/api/v1/auth/verify-otp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ code: fullCode }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !body.ok) {
+        setError(body.error || 'Kodi është i pasaktë. Provoni përsëri.');
+        setOtpDigits(['', '', '', '', '', '']);
+        otpRefs.current[0]?.focus();
+        return;
+      }
+      await user.reload().catch(() => {});
+      completeVerifiedRegistration();
+    } catch {
+      setError('Verifikimi dështoi. Kontrolloni lidhjen dhe provoni përsëri.');
+    } finally {
+      setOtpBusy(false);
+    }
+  };
+
+  const handleOtpChange = (index: number, raw: string) => {
+    const cleaned = raw.replace(/\D/g, '');
+    if (!cleaned) {
+      setOtpDigits((prev) => {
+        const next = [...prev];
+        next[index] = '';
+        return next;
+      });
+      return;
+    }
+    // Support pasting full 6-digit code
+    if (cleaned.length > 1) {
+      const pasted = cleaned.slice(0, 6).split('');
+      const next = ['', '', '', '', '', ''];
+      pasted.forEach((d, i) => { next[i] = d; });
+      setOtpDigits(next);
+      if (pasted.length === 6) {
+        void verifyOtpCode(next.join(''));
+      } else {
+        otpRefs.current[pasted.length]?.focus();
+      }
+      return;
+    }
+    const next = [...otpDigits];
+    next[index] = cleaned;
+    setOtpDigits(next);
+    if (index < 5) {
+      otpRefs.current[index + 1]?.focus();
+    }
+    const joined = next.join('');
+    if (joined.length === 6) {
+      void verifyOtpCode(joined);
+    }
+  };
+
+  const handleOtpKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[index] && index > 0) {
+      otpRefs.current[index - 1]?.focus();
+    }
+  };
+
   const handleResendVerification = async () => {
     if (resendIn > 0) return;
     try {
+      await sendOtpCode();
       const user = auth.currentUser;
-      if (user) await sendEmailVerification(user);
+      if (user) await sendEmailVerification(user).catch(() => {});
       setResendIn(60);
+      toast.success('Kodi i ri u dërgua në email.');
     } catch (e) {
       console.warn('resend failed:', e);
     }
@@ -119,11 +253,10 @@ export default function RegisterPage() {
       }
 
       try {
-        await sendEmailVerification(user);
+        await sendOtpCode();
+        await sendEmailVerification(user).catch(() => {});
         setResendIn(60);
       } catch (e) {
-        // A sandbox project may have email delivery disabled. The account still
-        // works; the banner in-app tells the citizen the address is unverified.
         console.warn("sendEmailVerification unavailable:", e);
       }
 
@@ -240,119 +373,223 @@ export default function RegisterPage() {
       subtitle={isVerifyingOtp ? dt('Ndiqni udhëzimet e dërguara në email.') : dt("Plotësoni të dhënat për t'u bërë pjesë e platformës.")}
       onBack={() => navigate('/login')}
       backLabel={t('login_back')}
-      footer={<>{dt(`Keni llogari?`)} <Link to="/login" className="ml-1 font-bold text-cyan-300 hover:text-cyan-200">{dt(`Identifikohu`)}</Link></>}
+      footer={<>{dt(`Keni llogari?`)} <Link to="/login" className="ml-1 font-bold text-blue-600 hover:underline dark:text-cyan-400">{dt(`Identifikohu`)}</Link></>}
     >
       {error && <AuthError>{error}</AuthError>}
 
       {isVerifyingOtp ? (
         <div className="flex flex-col items-center gap-5 text-center">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-400/10 text-cyan-300">
-            <Mail className="h-8 w-8" />
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-cyan-300">
+            <Mail className="h-7 w-7" />
           </div>
-          <p className="text-sm leading-relaxed text-slate-300">{dt(`Kemi dërguar një email me lidhjen (linkun) e verifikimit në adresën:`)}<br />
-            <strong className="mt-2 inline-block break-all text-white">{email}</strong>
+          <div>
+            <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+              Dërguam kodin 6-shifror në email-in tuaj:
+            </p>
+            <strong className="mt-1 inline-block break-all text-sm font-black text-slate-900 dark:text-white">{email}</strong>
+          </div>
+
+          {/* 6-Digit Auto-Accept OTP Boxes */}
+          <div className="w-full space-y-2">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Shkruani kodin 6-shifror (pranohet automatikisht)
+            </p>
+            <div className="flex justify-center gap-2">
+              {otpDigits.map((digit, idx) => (
+                <input
+                  key={idx}
+                  ref={(el) => { otpRefs.current[idx] = el; }}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                  maxLength={6}
+                  value={digit}
+                  disabled={otpBusy}
+                  onChange={(e) => handleOtpChange(idx, e.target.value)}
+                  onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                  aria-label={`Shifra ${idx + 1}`}
+                  className="h-12 w-11 rounded-xl border border-slate-200 bg-slate-50 text-center font-mono text-lg font-black text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-4 focus:ring-blue-500/15 dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                />
+              ))}
+            </div>
+            {otpBusy && (
+              <p className="inline-flex items-center gap-1.5 pt-1 text-xs font-bold text-blue-600 dark:text-cyan-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span>Duke verifikuar kodin...</span>
+              </p>
+            )}
+          </div>
+
+          <p className="rounded-xl bg-slate-50 px-3.5 py-2 text-[11px] font-semibold text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+            Mund ta shkruani kodin 6-shifror ose të klikoni lidhjen në email — sistemi ju fut automatikisht si i regjistruar.
           </p>
-          <p className="rounded-xl border border-cyan-400/20 bg-cyan-400/10 px-4 py-2 text-xs font-semibold text-cyan-200">{dt(`Ju lutem klikoni lidhjen në email për të aktivizuar llogarinë tuaj.`)}</p>
+
           <button
             type="button"
             onClick={handleResendVerification}
             disabled={resendIn > 0}
-            className="text-xs font-bold text-cyan-300 underline underline-offset-4 hover:text-cyan-200 disabled:cursor-not-allowed disabled:text-slate-500"
+            className="text-xs font-bold text-blue-600 underline underline-offset-4 hover:text-blue-700 disabled:cursor-not-allowed disabled:text-slate-400 dark:text-cyan-400"
           >
-            {resendIn > 0 ? dt(`Ridërgo emailin (${resendIn}s)`) : dt(`Nuk e mori emailin? Ridërgoje`)}
+            {resendIn > 0 ? `Ridërgo kodin (${resendIn}s)` : 'Nuk e morët kodin? Ridërgoje'}
           </button>
-          <button type="button" onClick={() => navigate('/login')} className={authPrimaryBtn}>{dt(`Kthehu te Hyrja`)}</button>
         </div>
       ) : (
         <form onSubmit={handleRegister} className="space-y-4" noValidate>
-          <AuthField
-            label={t('register_name')}
-            icon={User}
-            type="text"
-            required
-            autoComplete="name"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            onBlur={() => setTouched(v => ({ ...v, name: true }))}
-            error={fieldErrors.name}
-            placeholder={dt(`Emri dhe mbiemri`)}
-          />
-          <AuthField
-            label={dt(`Data e lindjes`)}
-            icon={Calendar}
-            type="date"
-            required
-            autoComplete="bday"
-            max={new Date().toISOString().slice(0, 10)}
-            value={dateOfBirth}
-            onChange={e => setDateOfBirth(e.target.value)}
-            onBlur={() => setTouched(v => ({ ...v, dob: true }))}
-            error={fieldErrors.dob}
-          />
-          <AuthField
-            label={dt(`Adresa e Emailit`)}
-            icon={Mail}
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={e => setEmail(e.target.value)}
-            onBlur={() => setTouched(v => ({ ...v, email: true }))}
-            error={fieldErrors.email}
-            placeholder={dt(`email@shembull.com`)}
-          />
-          <AuthField
-            label={dt(`Numri i telefonit`)}
-            icon={Phone}
-            type="tel"
-            required
-            autoComplete="tel"
-            inputMode="tel"
-            value={phone}
-            onChange={e => setPhone(e.target.value)}
-            onBlur={() => setTouched(v => ({ ...v, phone: true }))}
-            error={fieldErrors.phone}
-            placeholder={dt(`+383 44 XXX XXX`)}
-          />
-          <AuthField
-            label={dt(`Fjalëkalimi`)}
-            icon={Lock}
-            type="password"
-            required
-            autoComplete="new-password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            onBlur={() => setTouched(v => ({ ...v, password: true }))}
-            error={fieldErrors.password}
-            placeholder="••••••••"
-            hint={password.length > 0 ? (
-              /* Strength meter: shows which property is missing so a citizen does not settle for something weaker. */
-              <div id="pwd-meter" className="mt-2 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <div className="flex flex-1 gap-1" role="img" aria-label={`Fuqia e fjalëkalimit: ${passwordCheck.label}`}>
-                    {[0, 1, 2, 3].map((index) => (
-                      <div key={index} className={cn('h-1 flex-1 rounded-full transition-colors', index < passwordCheck.score ? strengthColor : 'bg-white/10')} />
+          {/* Visual 3-Phase Registration Progress Bar */}
+          <div className="mb-2 flex items-center gap-2">
+            {[
+              { id: 1, label: '1. Identiteti' },
+              { id: 2, label: '2. Siguria' },
+              { id: 3, label: '3. Verifikimi' },
+            ].map((s) => (
+              <div key={s.id} className="flex-1">
+                <div
+                  className={cn(
+                    'h-1.5 rounded-full transition-colors',
+                    s.id <= step ? 'bg-blue-600' : 'bg-slate-200 dark:bg-slate-700',
+                  )}
+                />
+                <span
+                  className={cn(
+                    'mt-1 block text-[10px] font-extrabold',
+                    s.id === step ? 'text-blue-700 dark:text-cyan-400' : 'text-slate-400',
+                  )}
+                >
+                  {s.label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {step === 1 ? (
+            <>
+              <AuthField
+                label={t('register_name')}
+                icon={User}
+                type="text"
+                required
+                autoComplete="name"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, name: true }))}
+                error={fieldErrors.name}
+                placeholder={dt(`Emri dhe mbiemri`)}
+              />
+              <AuthField
+                label={dt(`Adresa e Emailit`)}
+                icon={Mail}
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, email: true }))}
+                error={fieldErrors.email}
+                placeholder={dt(`email@shembull.com`)}
+              />
+              <AuthField
+                label={dt(`Data e lindjes`)}
+                icon={Calendar}
+                type="date"
+                required
+                autoComplete="bday"
+                max={new Date().toISOString().slice(0, 10)}
+                value={dateOfBirth}
+                onChange={e => setDateOfBirth(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, dob: true }))}
+                error={fieldErrors.dob}
+              />
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTouched(v => ({ ...v, name: true, email: true, dob: true }));
+                  if (isStep1Valid) {
+                    setError('');
+                    setStep(2);
+                  }
+                }}
+                className={`${authPrimaryBtn} mt-2`}
+              >
+                <span>Vazhdo te Hapi 2 →</span>
+              </button>
+
+              <AuthDivider>{dt('Ose')}</AuthDivider>
+              <button type="button" onClick={handleGoogle} disabled={loading} className={authGoogleBtn}>
+                <GoogleIcon /><span>{dt(`Regjistrohu me Google`)}</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <AuthField
+                label={dt(`Numri i telefonit`)}
+                icon={Phone}
+                type="tel"
+                required
+                autoComplete="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={e => setPhone(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, phone: true }))}
+                error={fieldErrors.phone}
+                placeholder={dt(`+383 44 XXX XXX`)}
+              />
+              <AuthField
+                label={dt(`Fjalëkalimi`)}
+                icon={Lock}
+                type="password"
+                required
+                autoComplete="new-password"
+                value={password}
+                onChange={e => setPassword(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, password: true }))}
+                error={fieldErrors.password}
+                placeholder="••••••••"
+                hint={password.length > 0 ? (
+                  <div id="pwd-meter" className="mt-2 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <div className="flex flex-1 gap-1" role="img" aria-label={`Fuqia e fjalëkalimit: ${passwordCheck.label}`}>
+                        {[0, 1, 2, 3].map((index) => (
+                          <div key={index} className={cn('h-1.5 flex-1 rounded-full transition-colors', index < passwordCheck.score ? strengthColor : 'bg-slate-200 dark:bg-white/10')} />
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">{passwordCheck.label}</span>
+                    </div>
+                    {[...passwordCheck.problems, ...passwordCheck.suggestions].slice(0, 2).map((line) => (
+                      <p key={line} className="flex items-start gap-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                        <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-blue-600 dark:text-cyan-300" aria-hidden="true" />{line}
+                      </p>
                     ))}
                   </div>
-                  <span className="text-xs font-black uppercase tracking-wider text-slate-300">{passwordCheck.label}</span>
-                </div>
-                {[...passwordCheck.problems, ...passwordCheck.suggestions].slice(0, 2).map((line) => (
-                  <p key={line} className="flex items-start gap-1.5 text-xs leading-relaxed text-slate-400">
-                    <CheckIcon className="mt-0.5 h-3 w-3 shrink-0 text-cyan-300" aria-hidden="true" />{line}
-                  </p>
-                ))}
+                ) : undefined}
+              />
+              <AuthField
+                label="Konfirmo Fjalëkalimin"
+                icon={Lock}
+                type="password"
+                required
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={e => setConfirmPassword(e.target.value)}
+                onBlur={() => setTouched(v => ({ ...v, password: true }))}
+                error={fieldErrors.confirmPassword}
+                placeholder="••••••••"
+              />
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="flex h-12 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-4 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  ← Prapa
+                </button>
+                <button type="submit" disabled={loading} className={`${authPrimaryBtn} flex-1`}>
+                  {loading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <span>Krijo Llogarinë</span>}
+                </button>
               </div>
-            ) : undefined}
-          />
-
-          <button type="submit" disabled={loading} className={`${authPrimaryBtn} mt-2`}>
-            {loading ? <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" /> : <span>{t('register_submit')}</span>}
-          </button>
-
-          <AuthDivider>{dt('Ose')}</AuthDivider>
-          <button type="button" onClick={handleGoogle} disabled={loading} className={authGoogleBtn}>
-            <GoogleIcon /><span>{dt(`Regjistrohu me Google`)}</span>
-          </button>
+            </>
+          )}
         </form>
       )}
     </AuthShell>

@@ -8,14 +8,15 @@
  *    because VERSION is stamped with the build SHA by vite.config.ts;
  *  - unhashed root icons/images/fonts use stale-while-revalidate so updates propagate.
  */
-const VERSION = 'zeri-v2';
+const VERSION = 'zeri-v4';
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const OFFLINE_URL = '/offline.html';
+const OFFLINE_JS_URL = '/offline.js';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL).then((cache) => cache.addAll([OFFLINE_URL, '/icon-192.png'])).then(() => self.skipWaiting())
+    caches.open(SHELL).then((cache) => cache.addAll([OFFLINE_URL, OFFLINE_JS_URL, '/icon-192.png'])).then(() => self.skipWaiting())
   );
 });
 
@@ -46,6 +47,13 @@ self.addEventListener('fetch', (event) => {
           })
         );
       })
+    );
+    return;
+  }
+
+  if (url.pathname === OFFLINE_JS_URL) {
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req))
     );
     return;
   }

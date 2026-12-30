@@ -30,7 +30,7 @@ html.dark {
   --color-surface-subtle: #1e2f47;
   --color-surface-hover: #1b2a41;
   --color-surface-active: #223450;
-  --color-border-soft: #475569;
+  --color-border-soft: #2c3e58;
   --color-text: #f8fafc;
   --color-text-muted: #cbd5e1;
   --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.35);
@@ -40,6 +40,12 @@ html.dark {
 
 html:not(.dark) {
   color-scheme: light;
+}
+
+/* 120fps / high-refresh-rate offscreen rendering optimization for long civic feeds */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
 }
 
 /*
@@ -70,7 +76,7 @@ html:not(.dark) {
 html.dark select,
 html.dark option,
 html.dark optgroup {
-  background-color: #1e293b;
+  background-color: #17253a;
   color: #F8FAFC;
 }
 
@@ -188,7 +194,7 @@ html.dark input:-webkit-autofill,
 html.dark input:-webkit-autofill:hover,
 html.dark input:-webkit-autofill:focus {
   -webkit-text-fill-color: #F8FAFC;
-  -webkit-box-shadow: 0 0 0 1000px #343a40 inset;
+  -webkit-box-shadow: 0 0 0 1000px #17253a inset;
   caret-color: #F8FAFC;
 }
 

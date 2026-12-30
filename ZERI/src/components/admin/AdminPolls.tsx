@@ -1,7 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import React, { useState, useMemo, useEffect } from 'react';
 import { useStore } from '../../lib/store';
-import { Plus, Trash2, Calendar, MapPin, Edit3, X, Search, Vote, CheckSquare, Square, ShieldCheck, CheckCircle2, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Calendar, MapPin, Edit3, X, Search, Vote, CheckSquare, Square, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { collection, doc, limit, onSnapshot, orderBy, query, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import { db } from '../../lib/firebase';
@@ -259,7 +259,7 @@ export default function AdminPolls() {
               : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300',
           )}
         >
-          <Sparkles className="h-3.5 w-3.5" />
+          <Vote className="h-3.5 w-3.5" />
           Propozimet e Qytetarëve
           {pendingProposals.length > 0 && (
             <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white">
@@ -403,7 +403,7 @@ export default function AdminPolls() {
                 <div className="space-y-3 bg-slate-50 dark:bg-slate-800 p-4 border border-slate-200/60 dark:border-white/10 rounded-xl mb-4">
                   {newPoll.options.map((opt, i) => (
                     <div key={i} className="flex gap-3 relative group">
-                      <input type="text" placeholder={dt(`Ikonë (psh 🚀)`)} value={opt.icon || ''} onChange={e => {
+                      <input type="text" placeholder="Etiketë e shkurtër (opsionale)" value={opt.icon || ''} onChange={e => {
                         const newOptions = [...newPoll.options]; 
                         newOptions[i] = { ...newOptions[i], icon: e.target.value }; 
                         setNewPoll({...newPoll, options: newOptions});

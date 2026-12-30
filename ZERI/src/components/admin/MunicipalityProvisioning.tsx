@@ -223,6 +223,24 @@ export default function MunicipalityProvisioning() {
         {step === 'identity' && (
           <div className="space-y-4">
             <h2 className="text-sm font-black text-slate-900 dark:text-white">{dt('Zyrtari përgjegjës')}</h2>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                Komuna / Qyteti (38 Komunat e Kosovës)
+              </span>
+              <select
+                value={draft.municipality}
+                onChange={(e) => set('municipality', e.target.value)}
+                className={`w-full rounded-lg border px-3 py-2 text-sm font-semibold outline-none dark:bg-slate-950 dark:text-white ${
+                  errors.municipality ? 'border-rose-400' : 'border-slate-200 dark:border-white/10 focus:border-blue-500'
+                }`}
+              >
+                <option value="">— Zgjidhni Komunën / Qytetin —</option>
+                {KOSOVO_MUNICIPALITIES.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              {errors.municipality && <span className="mt-1 block text-[11px] text-rose-600">{dt(errors.municipality)}</span>}
+            </label>
             {([
               ['contactName', 'Emri dhe mbiemri', 'text'],
               ['contactRole', 'Roli / pozita', 'text'],

@@ -1,6 +1,6 @@
 import { dt } from '@/src/lib/dt';
 import React from 'react';
-import { Eye, Check, Phone, Mail, MessageCircle, Building2, Sparkles, Save, Code, ArrowUpRight } from 'lucide-react';
+import { Eye, Check, Phone, Mail, MessageCircle, Building2, Save, Code, ArrowUpRight } from 'lucide-react';
 import { AD_SECTIONS } from '../../../lib/adSections';
 
 
@@ -41,7 +41,7 @@ export default function AdSettingsTab({ contactForm, setContactForm, handleSaveS
           <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="border-b border-slate-100 dark:border-white/5 pb-4">
               <div className="flex items-center gap-2 text-rose-600 text-xs font-black uppercase tracking-wider mb-1">
-                <Sparkles className="w-4 h-4" />
+                <Building2 className="w-4 h-4" />
                 <span>{dt(`Konfigurimi i Hapësirave Reklamuese të Lira`)}</span>
               </div>
               <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white title-serif tracking-tight">
@@ -115,7 +115,7 @@ export default function AdSettingsTab({ contactForm, setContactForm, handleSaveS
 
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-rose-600" />
+                  <Building2 className="w-3.5 h-3.5 text-rose-600" />
                   <span>{dt(`Slogani Promovues / Mesazhi për Bizneset e Interesuara *`)}</span>
                 </label>
                 <textarea
@@ -252,7 +252,7 @@ export default function AdSettingsTab({ contactForm, setContactForm, handleSaveS
                 <div className="relative z-10 flex flex-col gap-3 pl-2">
                   <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-950/50 dark:text-blue-300">
-                      <Sparkles className="h-4 w-4" aria-hidden="true" />
+                      <Building2 className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="mb-1 inline-flex items-center gap-1.5 rounded-md border border-blue-200/70 bg-blue-50/80 px-2 py-0.5 dark:border-blue-800/60 dark:bg-blue-950/50">
@@ -309,7 +309,7 @@ export default function AdSettingsTab({ contactForm, setContactForm, handleSaveS
             {/* Quick Tips */}
             <div className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 p-4 rounded-2xl">
               <h4 className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-600" />
+                <Building2 className="w-4 h-4 text-amber-600" />
                 <span>{dt(`Si Funksionon Shënjestrimi?`)}</span>
               </h4>
               <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed font-medium">

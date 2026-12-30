@@ -50,7 +50,6 @@ export const CONSOLE_ROUTES = [
   { path: '/agent', label: 'Agjentët', hint: 'Si e shohin punën agjentët' },
   { path: '/menagjer', label: 'Menaxheri', hint: 'Mbikëqyrja e ekipit' },
   { path: '/komuna', label: 'Komunat', hint: 'Konsola e një komune' },
-  { path: '/debatwp', label: 'Debati', hint: 'Admini i debatit publik' },
 ] as const;
 
 /**

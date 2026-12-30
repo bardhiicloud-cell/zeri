@@ -6,11 +6,12 @@ import { useStore } from '../lib/store';
 import { statusLabel, statusMeta, TONE_CLASSES } from '../lib/reportStatus';
 import { 
   Search, MapPin, Clock, ArrowRight, CheckCircle2, AlertTriangle, 
-  Layers, Heart, Share2, Sparkles, Filter, SlidersHorizontal,
+  Layers, Heart, Share2, Lightbulb, Filter, SlidersHorizontal,
   ThumbsUp, MessageCircle, Phone, ArrowUpRight, Check, Eye,
   Building2, Users, FileText, Vote, Shield, ShieldCheck,
   ChevronRight, Calendar, ArrowUp, ExternalLink, X, Activity,
-  Zap, Droplets, Leaf, PenSquare, Newspaper, Info, HeartPulse, Handshake, UserPlus
+  Zap, Droplets, Leaf, PenSquare, Newspaper, Info, HeartPulse, Handshake, UserPlus,
+  Sun, Moon, Globe2
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { cn } from '../lib/utils';
@@ -29,8 +30,10 @@ import {
 } from '../lib/municipalityPhotos';
 import { ALL_SCOPE, isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
 import AdBanner from '../components/AdBanner.tsx';
+import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 import { QuickAccessGrid } from '../components/dashboard/QuickAccessGrid';
 import { CivicPulseStrip } from '../components/dashboard/CivicPulseStrip';
+import { CIVIC_FLASH_POLLS } from '../lib/civicFlashPolls';
 import { DashboardEngagementBlock } from '../components/dashboard/DashboardEngagementBlock.tsx';
 import { SocialFollowBlock } from '../components/SocialFollowBlock';
 import { getReportTopicLabel } from '../lib/reportTopics';
@@ -162,7 +165,7 @@ export default function Dashboard() {
   const activeMunicipalitiesCount = new Set(
     dashboardReports.map(report => report.location?.municipality).filter(Boolean)
   ).size;
-  const activePollsCount = polls.filter((poll) => new Date(poll.expiresAt).getTime() > Date.now()).length;
+  const activePollsCount = polls.filter((poll) => new Date(poll.expiresAt).getTime() > Date.now()).length + CIVIC_FLASH_POLLS.length;
   const urgentReportsCount = scopedReports.filter(report => report.urgency === 'Kritike' || report.urgency === 'E lartë').length;
   const renderChange = (change: number | null) => (
     <div className={cn(
@@ -302,20 +305,32 @@ export default function Dashboard() {
           <div className="absolute inset-0 bg-gradient-to-r from-[#061124]/72 via-[#091830]/28 to-transparent dark:from-[#061124]/76 dark:via-[#091830]/30 dark:to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-t from-[#061124]/42 via-transparent to-transparent" />
 
-          {/* Top Bar inside Hero: Badge + Day/Night City Switcher */}
-          <div className="relative z-10 mb-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="luxury-pill inline-flex items-center gap-1.5 px-3 py-1 text-blue-100 text-xs font-black rounded-full uppercase tracking-[0.16em] backdrop-blur-md">
-              <span>{dt('Shërbime për qytetarët')}</span>
+          {/* Top Bar inside Hero: Badge + National Reset + Day/Night City Switcher */}
+          <div className="relative z-10 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="luxury-pill inline-flex items-center gap-1.5 px-3 py-1 text-blue-100 text-xs font-black rounded-full uppercase tracking-[0.16em] backdrop-blur-md">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                <span>{dt('Shërbime për qytetarët')}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleMunicipalityChange('')}
+                className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-white/25 bg-slate-950/45 px-3 py-1 text-[11px] font-bold text-white/90 backdrop-blur-md transition hover:bg-slate-950/65"
+              >
+                <Globe2 className="h-3 w-3 text-cyan-300" aria-hidden="true" />
+                <span>Gjithë Kosova (38)</span>
+              </button>
             </div>
             <div
               role="group"
               aria-label="Pamja e qytetit ditë ose natë"
-              className="inline-flex items-center gap-0.5 rounded-full border border-white/20 bg-slate-950/45 p-0.5 text-[11px] font-bold backdrop-blur-md"
+              className="inline-flex items-center gap-0.5 rounded-full border border-white/25 bg-slate-950/55 p-0.5 text-[11px] font-bold backdrop-blur-md"
             >
               {([
-                { id: 'day', label: 'Ditë' },
-                { id: 'night', label: 'Natë' },
+                { id: 'day', label: 'Ditë', icon: Sun },
+                { id: 'night', label: 'Natë', icon: Moon },
               ] as const).map((m) => {
+                const MIcon = m.icon;
                 const isSelected = heroPhotoOverride === m.id;
                 return (
                   <button
@@ -323,37 +338,43 @@ export default function Dashboard() {
                     type="button"
                     onClick={() => setHeroPhotoOverride((cur) => (cur === m.id ? 'auto' : m.id))}
                     className={cn(
-                      'rounded-full px-2.5 py-1 transition',
+                      'inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 py-1 transition',
                       isSelected
                         ? 'bg-white text-slate-950 shadow-xs'
-                        : 'text-white/80 hover:text-white',
+                        : 'text-white/85 hover:text-white',
                     )}
                   >
-                    {m.label}
+                    <MIcon className="h-3 w-3" aria-hidden="true" />
+                    <span>{m.label}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Hero Middle Content: Left Text & Right 3 Badges */}
+          {/* Hero Middle Content: Left Crest+Text & Right 3 Badges (No Desktop Collision) */}
           <div className="relative z-10 flex flex-col xl:flex-row items-start xl:items-center justify-between gap-4 sm:gap-8">
 
             {/* Left Content */}
             <div className="max-w-2xl">
-              <h1 className="luxury-hero-title text-3xl sm:text-4xl lg:text-[3.35rem] font-black text-white tracking-[-0.06em] leading-[0.92] mb-2 title-serif">
-                Zëri Qytetarëve {heroMunicipality}
-              </h1>
+              <div className="mb-2.5 flex items-center gap-3.5">
+                <div className="shrink-0 rounded-2xl border border-white/30 bg-white/95 p-1.5 shadow-lg backdrop-blur-md dark:bg-slate-900/90">
+                  <MunicipalityShield name={heroMunicipality} size="lg" />
+                </div>
+                <h1 className="luxury-hero-title text-2xl sm:text-4xl lg:text-[3.1rem] font-black text-white tracking-[-0.05em] leading-[0.95] title-serif drop-shadow-sm">
+                  Zëri Qytetarëve {heroMunicipality}
+                </h1>
+              </div>
 
-              <p className="text-xs sm:text-sm text-slate-200/90 leading-snug mb-3 max-w-xl font-normal">
+              <p className="text-xs sm:text-sm text-slate-100/95 leading-snug mb-3.5 max-w-xl font-medium drop-shadow-2xs">
                 {dt('Raportoni probleme, merrni pjesë në vendimmarrje dhe ndihmoni në përmirësimin e shërbimeve në komunën tuaj.')}
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => navigate('/raporto')}
-                  className="luxury-cta inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-800 px-3.5 py-2 text-xs font-extrabold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
+                  onClick={() => navigate(`/raporto?komuna=${encodeURIComponent(heroMunicipality)}`)}
+                  className="luxury-cta inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-800 px-4 py-2 text-xs font-extrabold text-white shadow-lg transition hover:brightness-110 active:scale-[0.98]"
                 >
                   <PenSquare className="w-3.5 h-3.5" />
                   <span>{dt('Raporto një problem')}</span>
@@ -364,7 +385,7 @@ export default function Dashboard() {
                   onClick={() => {
                     document.getElementById('recent-reports-table')?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="luxury-pill inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/20 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/10 active:scale-[0.98]"
+                  className="luxury-pill inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/25 bg-slate-950/35 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/15 active:scale-[0.98]"
                 >
                   <FileText className="w-3.5 h-3.5" />
                   <span>{dt('Shiko raportimet')}</span>
@@ -372,26 +393,26 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* Right Side: 3 Stacked Horizontal Items (Exact from Screenshot) */}
-            <div className="flex flex-col gap-2 w-full sm:w-auto shrink-0 xl:absolute xl:right-4 xl:top-4 rtl:xl:left-4 rtl:xl:right-auto">
+            {/* Right Side: 3 Stacked Glass Cards — cleanly aligned in flex row, zero collision with top bar */}
+            <div className="flex flex-wrap xl:flex-col gap-2 w-full sm:w-auto shrink-0">
 
-              <div className="luxury-stat-card hover:bg-slate-900/80 backdrop-blur-md rounded-xl px-2 py-1 flex items-center gap-1.5 text-white shadow-xs transition min-w-[170px]">
-                <div className="w-5 h-5 rounded-md bg-blue-500/20 text-blue-300 flex items-center justify-center shrink-0">
-                  <Users className="w-3 h-3" />
+              <div className="luxury-stat-card bg-slate-950/55 hover:bg-slate-900/80 border border-white/15 backdrop-blur-md rounded-xl px-3 py-2 flex items-center gap-2 text-white shadow-xs transition min-w-[185px]">
+                <div className="w-6 h-6 rounded-lg bg-blue-500/25 text-blue-200 flex items-center justify-center shrink-0">
+                  <Users className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold">{dt('Qytetarët raportojnë')}</span>
               </div>
 
-              <div className="luxury-stat-card hover:bg-slate-900/80 backdrop-blur-md rounded-xl px-2 py-1 flex items-center gap-1.5 text-white shadow-xs transition min-w-[170px]">
-                <div className="w-5 h-5 rounded-md bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
-                  <Building2 className="w-3 h-3" />
+              <div className="luxury-stat-card bg-slate-950/55 hover:bg-slate-900/80 border border-white/15 backdrop-blur-md rounded-xl px-3 py-2 flex items-center gap-2 text-white shadow-xs transition min-w-[185px]">
+                <div className="w-6 h-6 rounded-lg bg-emerald-500/25 text-emerald-200 flex items-center justify-center shrink-0">
+                  <Building2 className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold">{dt('Institucionet veprojnë')}</span>
               </div>
 
-              <div className="luxury-stat-card hover:bg-slate-900/80 backdrop-blur-md rounded-xl px-2 py-1 flex items-center gap-1.5 text-white shadow-xs transition min-w-[170px]">
-                <div className="w-5 h-5 rounded-md bg-rose-500/20 text-rose-300 flex items-center justify-center shrink-0">
-                  <Heart className="w-3 h-3" />
+              <div className="luxury-stat-card bg-slate-950/55 hover:bg-slate-900/80 border border-white/15 backdrop-blur-md rounded-xl px-3 py-2 flex items-center gap-2 text-white shadow-xs transition min-w-[185px]">
+                <div className="w-6 h-6 rounded-lg bg-rose-500/25 text-rose-200 flex items-center justify-center shrink-0">
+                  <Heart className="w-3.5 h-3.5" />
                 </div>
                 <span className="text-xs font-bold">{dt('Komuniteti përmirësohet')}</span>
               </div>
@@ -431,95 +452,65 @@ export default function Dashboard() {
         />
 
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
-          {[
-            { label: 'Raporte publike', value: countsUnavailable ? '—' : `${totalReportsCount.toLocaleString('de-DE')}${hasMoreReports ? '+' : ''}`, tone: 'blue', icon: FileText },
-            { label: 'Jo ende të zgjidhura', value: countsUnavailable ? '—' : inTreatmentCount.toLocaleString('de-DE'), tone: 'amber', icon: Activity },
-            { label: 'Urgjente', value: countsUnavailable ? '—' : urgentReportsCount.toLocaleString('de-DE'), tone: 'rose', icon: AlertTriangle },
-            { label: 'Sondazhe aktive', value: activePollsCount.toLocaleString('de-DE'), tone: 'emerald', icon: Vote },
-          ].map((metric) => {
+          {(totalReportsCount > 0 || countsUnavailable
+            ? [
+                { label: dt('Raporte publike'), value: countsUnavailable ? '—' : `${totalReportsCount.toLocaleString('de-DE')}${hasMoreReports ? '+' : ''}`, tone: 'blue', icon: FileText, to: '/detailed-registry' },
+                { label: dt('Jo ende të zgjidhura'), value: countsUnavailable ? '—' : inTreatmentCount.toLocaleString('de-DE'), tone: 'amber', icon: Activity, to: '/detailed-registry?st=open' },
+                { label: dt('Urgjente'), value: countsUnavailable ? '—' : urgentReportsCount.toLocaleString('de-DE'), tone: 'rose', icon: AlertTriangle, to: '/harta' },
+                { label: dt('Sondazhe aktive'), value: activePollsCount.toLocaleString('de-DE'), tone: 'emerald', icon: Vote, to: '/sondazhet' },
+              ]
+            : [
+                { label: 'Komuna të Mbuluara Live', value: '38', tone: 'blue', icon: Building2, to: '/komunat' },
+                { label: 'Raportim me GPS & Foto', value: '< 15s', tone: 'amber', icon: Zap, to: '/raporto' },
+                { label: 'Anonimitet & Pa EXIF', value: '100%', tone: 'rose', icon: ShieldCheck, to: '/privatesia' },
+                { label: dt('Sondazhe aktive'), value: activePollsCount.toLocaleString('de-DE'), tone: 'emerald', icon: Vote, to: '/sondazhet' },
+              ]
+          ).map((metric) => {
             const Icon = metric.icon as React.ComponentType<{ className?: string }>;
             return (
-              <div key={metric.label} className="rounded-2xl sm:rounded-[24px] border border-slate-200/80 bg-white dark:border-white/10 dark:bg-slate-900 p-2.5 sm:p-4 shadow-sm">
-                <div className={cn(
-                  'inline-flex rounded-lg sm:rounded-xl p-1.5 sm:p-2',
-                  metric.tone === 'blue' && 'bg-blue-100 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
-                  metric.tone === 'amber' && 'bg-amber-100 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-                  metric.tone === 'rose' && 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-                  metric.tone === 'emerald' && 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'
-                )}>
-                  <Icon className="w-4 h-4" />
+              <Link
+                key={metric.label}
+                to={metric.to}
+                className={cn(
+                  'group relative overflow-hidden rounded-[24px] border border-slate-200/80 bg-white dark:border-white/10 dark:bg-slate-900 p-3.5 sm:p-5 shadow-[0_8px_28px_-14px_rgba(15,23,42,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-14px_rgba(15,23,42,0.14)]',
+                  metric.tone === 'blue' && 'bg-gradient-to-b from-blue-50/65 via-white to-white dark:from-blue-950/25 dark:via-slate-900 dark:to-slate-900 hover:border-blue-300/80',
+                  metric.tone === 'amber' && 'bg-gradient-to-b from-amber-50/65 via-white to-white dark:from-amber-950/25 dark:via-slate-900 dark:to-slate-900 hover:border-amber-300/80',
+                  metric.tone === 'rose' && 'bg-gradient-to-b from-rose-50/65 via-white to-white dark:from-rose-950/25 dark:via-slate-900 dark:to-slate-900 hover:border-rose-300/80',
+                  metric.tone === 'emerald' && 'bg-gradient-to-b from-emerald-50/65 via-white to-white dark:from-emerald-950/25 dark:via-slate-900 dark:to-slate-900 hover:border-emerald-300/80',
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <div className={cn(
+                    'inline-flex rounded-xl p-2 shadow-2xs',
+                    metric.tone === 'blue' && 'bg-blue-100/90 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300',
+                    metric.tone === 'amber' && 'bg-amber-100/90 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300',
+                    metric.tone === 'rose' && 'bg-rose-100/90 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300',
+                    metric.tone === 'emerald' && 'bg-emerald-100/90 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  )}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200/80 bg-white/90 text-slate-500 transition group-hover:border-slate-300 group-hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:group-hover:text-white">
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
                 </div>
-                <div className="mt-2 sm:mt-4 text-lg sm:text-2xl font-black leading-none text-slate-900 dark:text-white">{metric.value}</div>
-                <div className="mt-1 text-xs sm:text-xs font-bold uppercase leading-tight tracking-[0.1em] sm:tracking-[0.15em] text-slate-600 dark:text-slate-400">{dt(metric.label)}</div>
-              </div>
+                <div className="mt-3 sm:mt-4 text-xl sm:text-2xl font-black tracking-tight leading-none text-slate-900 dark:text-white">{metric.value}</div>
+                <div className="mt-1.5 text-[11px] sm:text-xs font-bold uppercase leading-tight tracking-[0.09em] sm:tracking-[0.12em] text-slate-600 dark:text-slate-400">{metric.label}</div>
+              </Link>
             );
           })}
         </div>
 
-        <div className={cn(
-          "flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold",
-          countsUnavailable
-            ? "border-amber-100 bg-amber-50/80 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300"
-            : "border-emerald-100 bg-emerald-50/70 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-emerald-300"
-        )}>
-          <span className={cn("h-2 w-2 shrink-0 rounded-full", countsUnavailable ? "bg-amber-500" : "bg-emerald-500")} />
-          <span role="status">
-            {reportsStatus === 'error'
-              ? dt("Raportet nuk u ngarkuan. Rifreskoni faqen për të provuar përsëri.")
-              : countsUnavailable
-                ? dt("Raportet po ngarkohen.")
-                : dt("Numrat tregojnë raportet publike të ngarkuara. Detajet e plota janë te Statistikat dhe Regjistri.")}
-          </span>
-        </div>
-
-        {/*
-          Partnership band. Sits right after the live numbers, so the offer to
-          institutions and businesses is made at the moment the page has shown
-          what the platform reaches. Guests also get a sign-up action here; for
-          signed-in citizens it would be noise.
-        */}
-        <section
-          aria-labelledby="partner-band-heading"
-          className="relative overflow-hidden rounded-[24px] border border-slate-200/80 bg-white p-4 shadow-sm sm:p-6 dark:border-white/10 dark:bg-slate-900"
-        >
-          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-emerald-400/10 blur-3xl" />
-          <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-start gap-3 sm:gap-4">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white shadow-sm">
-                <Handshake className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">
-                  {dt('Për institucione, biznese dhe OJQ')}
-                </p>
-                <h2 id="partner-band-heading" className="mt-1 text-lg font-black leading-tight text-slate-900 sm:text-xl dark:text-white">
-                  {dt('Bashkëpunoni me Zërin e Qytetarëve')}
-                </h2>
-                <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-slate-400">
-                  {dt('Arrini qytetarët e 38 komunave me njoftime, fushata dhe projekte të përbashkëta.')}
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0">
-              <Link
-                to="/partneret"
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 text-sm font-black text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-100"
-              >
-                <Handshake className="h-4 w-4" aria-hidden="true" />
-                {dt('Bëhu partner')}
-              </Link>
-              {isGuest && (
-                <Link
-                  to="/register"
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-800 transition-colors hover:border-blue-300 hover:bg-blue-50 dark:border-white/10 dark:text-slate-100 dark:hover:bg-slate-800"
-                >
-                  <UserPlus className="h-4 w-4" aria-hidden="true" />
-                  {dt('Krijo llogari falas')}
-                </Link>
-              )}
-            </div>
+        {/* Compact live status notice ONLY when loading/error — zero noise when healthy */}
+        {(reportsStatus === 'error' || countsUnavailable) && (
+          <div className="flex items-center gap-2 rounded-xl border border-amber-100 bg-amber-50/80 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+            <span role="status">
+              {reportsStatus === 'error'
+                ? dt("Raportet nuk u ngarkuan. Rifreskoni faqen për të provuar përsëri.")
+                : dt("Raportet po ngarkohen.")}
+            </span>
           </div>
-        </section>
+        )}
 
         {/* 4. SPLIT SECTION: RAPORTIMET NË HARTË (LEFT) & RAPORTIMET MË TË FUNDIT (RIGHT) */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
@@ -688,19 +679,7 @@ export default function Dashboard() {
 
          <DashboardEngagementBlock municipality={activeMunicipality || undefined} />
 
-         {/*
-           Social follow block.
-
-           Placed here, after the citizen has read the map and the reports table
-           but before the closing banner: this is the point where they have just
-           seen that the platform produces real updates, which is the only moment
-           a follow request has an argument behind it. It is not in the footer,
-           because on a dashboard this long the footer is several screens away and
-           is read by people who were already leaving.
-         */}
-         <SocialFollowBlock />
-
-        {/* 6. SECTION: PJESËMARRJA QYTETARE, KOMUNAT & SHËRBIMET (3 CARDS MATCHING SCREENSHOT) */}
+        {/* 6. SECTION: PJESËMARRJA QYTETARE, KOMUNAT & SHËRBIMET */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
           
           {/* Card 1: Pjesëmarrja qytetare (lg:col-span-5) */}
@@ -744,7 +723,7 @@ export default function Dashboard() {
                 >
                   <div>
                     <div className="mb-2 flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-900/60 dark:text-emerald-300">
-                      <Sparkles className="w-4 h-4" />
+                      <Lightbulb className="w-4 h-4" />
                     </div>
                     <h4 className="text-xs font-black leading-tight text-slate-900 transition-colors group-hover:text-emerald-600 dark:text-white">
                       {dt('Idetë Qytetare')}
@@ -979,15 +958,9 @@ export default function Dashboard() {
 
         </div>
 
-        <AdBanner
-          position="feed"
-          slotIndex={2}
-          slotLabel="Pozicioni 3 · Seksioni Qytetar"
-          municipality={activeMunicipality || undefined}
-          className="max-w-none"
-        />
-
         {/* 8. TRANSPARENCY & OPEN DATA BANNER (DARK NAVY) */}
+        <CitizenRightsStrip context="home" />
+
         <div className="w-full bg-[#0b1a30] text-white rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 rounded-2xl bg-blue-600/30 border border-blue-500/40 text-blue-400 flex items-center justify-center shrink-0">

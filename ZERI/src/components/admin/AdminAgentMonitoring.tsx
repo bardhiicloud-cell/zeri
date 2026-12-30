@@ -1,7 +1,7 @@
 import { dt } from '@/src/lib/dt';
 import { useMemo, useState } from 'react';
 import {
-  Activity, AlertTriangle, BarChart3, Clock, Eye, FileText, Filter, MapPin, RefreshCw, Search, ShieldAlert, UserCheck, Users, X
+  Activity, AlertTriangle, BarChart3, Clock, Download, Eye, FileText, Filter, MapPin, RefreshCw, Search, ShieldAlert, UserCheck, Users, X
 } from 'lucide-react';
 import { useStore } from '../../lib/store';
 import { useCitizenDirectory } from '../../lib/useCitizenDirectory';
@@ -41,13 +41,63 @@ export default function AdminAgentMonitoring() {
    * by role is honest about what it shows, so the header states the row count
    * rather than implying it is the whole staff of 38 municipalities.
    */
-  const identities = useMemo<AgentIdentity[]>(
-    () =>
-      citizens
-        .filter((c) => (STAFF_ROLES as readonly string[]).includes(c.role) || (c.permissions?.length ?? 0) > 0)
-        .map((c) => ({ id: c.id, name: c.name, email: c.email, role: c.role })),
-    [citizens]
-  );
+  const auditLogs = useStore((state) => state.auditLogs || []);
+  const reports = useStore((state) => state.reports || []);
+  const ads = useStore((state) => state.ads || []);
+  const donationCauses = useStore((state) => state.donationCauses || []);
+
+  const identities = useMemo<AgentIdentity[]>(() => {
+    const byKey = new Map<string, AgentIdentity>();
+    for (const c of citizens) {
+      if ((STAFF_ROLES as readonly string[]).includes(c.role) || (c.permissions?.length ?? 0) > 0) {
+        byKey.set((c.email || c.id).toLowerCase(), { id: c.id, name: c.name, email: c.email, role: c.role });
+      }
+    }
+    // Merge staff actors observed in auditLogs so monitoring stays populated at all times
+    for (const log of auditLogs) {
+      const email = String(log.userEmail || '').trim().toLowerCase();
+      const name = String(log.userName || email || '').trim();
+      if (!name || name === 'Sistemi') continue;
+      const key = email || name.toLowerCase();
+      if (!byKey.has(key)) {
+        byKey.set(key, {
+          id: String(log.userId || key),
+          name,
+          email: email || '',
+          role: 'agent',
+        });
+      }
+    }
+    return Array.from(byKey.values());
+  }, [citizens, auditLogs]);
+
+  const sectorCapacity = useMemo(() => {
+    const pendingReports = reports.filter((r) => ['Pending Review', 'Draft', 'pending'].includes(String(r.status))).length;
+    const resolvedReports = reports.filter((r) => ['Resolved', 'Zgjidhur', 'resolved'].includes(String(r.status))).length;
+    const urgentReports = reports.filter((r) => ['Kritike', 'E lartë', 'Urgjente'].includes(String(r.urgency))).length;
+    const activeAds = ads.filter((a) => a.status === 'active').length;
+    const pendingDonations = donationCauses.filter((d) => d.status === 'pending').length;
+    return [
+      { label: 'Raportimet Komunale', total: reports.length, pending: pendingReports, urgent: urgentReports, resolved: resolvedReports },
+      { label: 'Donacionet Humanitare', total: donationCauses.length, pending: pendingDonations, urgent: 0, resolved: donationCauses.length - pendingDonations },
+      { label: 'Reklamat & Partneritetet', total: ads.length, pending: ads.length - activeAds, urgent: 0, resolved: activeAds },
+      { label: 'Regjistri i Auditimit', total: auditLogs.length, pending: 0, urgent: 0, resolved: auditLogs.length },
+    ];
+  }, [reports, ads, donationCauses, auditLogs]);
+
+  const exportOpsCsv = () => {
+    const csv = [
+      'sektor,total,ne_pritje,urgjente,te_zgjidhura',
+      ...sectorCapacity.map((s) => `"${s.label}",${s.total},${s.pending},${s.urgent},${s.resolved}`),
+    ].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `monitorimi-operacional-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const activity = useAgentActivity(identities);
   const municipalityLoad = useMunicipalityLoad();
@@ -80,8 +130,6 @@ export default function AdminAgentMonitoring() {
   const maxLoad = Math.max(1, ...topMunicipalities.map((m) => m.actions));
 
   /** All audit logs for the selected agent, newest first — the drawer's timeline. */
-  const auditLogs = useStore((state) => state.auditLogs || []);
-  const reports = useStore((state) => state.reports || []);
   const selectedLogs = useMemo(() => {
     if (!selectedAgent) return [];
     return auditLogs
@@ -160,14 +208,24 @@ export default function AdminAgentMonitoring() {
             <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
               {new Date(lastRefreshed).toLocaleString('sq-AL')}
             </p>
-            <button
-              type="button"
-              onClick={() => setLastRefreshed(new Date().toISOString())}
-              className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-500"
-            >
-              <RefreshCw className="h-3 w-3" aria-hidden="true" />
-              Rifresko
-            </button>
+            <div className="mt-1.5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={exportOpsCsv}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200"
+              >
+                <Download className="h-3 w-3" aria-hidden="true" />
+                Eksporto CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => setLastRefreshed(new Date().toISOString())}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 hover:text-rose-500"
+              >
+                <RefreshCw className="h-3 w-3" aria-hidden="true" />
+                Rifresko
+              </button>
+            </div>
           </div>
         </div>
 
@@ -177,6 +235,31 @@ export default function AdminAgentMonitoring() {
           <Tile icon={UserCheck} label="Aktivë sot" value={totals.active24h} tone="emerald" />
           <Tile icon={AlertTriangle} label="Veprime të flaguara" value={totals.flagged} tone="rose" />
           <Tile icon={MapPin} label="Komuna të mbuluara" value={totals.municipalities} tone="blue" />
+        </div>
+
+        {/* Multi-Sector High-Scale Capacity Matrix */}
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {sectorCapacity.map((sec) => {
+            const pct = sec.total > 0 ? Math.round((sec.resolved / sec.total) * 100) : 0;
+            return (
+              <div key={sec.label} className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-white/10 dark:bg-slate-950/60">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900 dark:text-white">{sec.label}</span>
+                  <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-black text-blue-700 dark:bg-blue-500/15 dark:text-sky-300">
+                    {pct}%
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Gjithsej: <strong className="text-slate-900 dark:text-white">{sec.total.toLocaleString('sq')}</strong></span>
+                  <span>Në pritje: <strong className="text-amber-600">{sec.pending}</strong></span>
+                  {sec.urgent > 0 && <span>Urgjente: <strong className="text-rose-600">{sec.urgent}</strong></span>}
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                  <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
 

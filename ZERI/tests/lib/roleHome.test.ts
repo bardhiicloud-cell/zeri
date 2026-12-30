@@ -25,7 +25,7 @@ describe('homeForRole', () => {
 describe('consolePathsFor', () => {
   it('lets the owner open every console, including a municipality', () => {
     for (const role of ['superadmin', 'admin']) {
-      expect(consolePathsFor(role), role).toEqual(['/admin', '/agent', '/menagjer', '/komuna', '/debatwp']);
+      expect(consolePathsFor(role), role).toEqual(['/admin', '/agent', '/menagjer', '/komuna']);
     }
   });
 

@@ -88,7 +88,14 @@ export function decideTipAction(input: { actor: { role: string; permissions: rea
 const DONATION_LABEL: Record<string, string> = { pending: 'Në pritje', submitted: 'Në pritje', approved: 'U aprovua', published: 'U aprovua', active: 'U aprovua', rejected: 'U refuzua' };
 const HEALTH_LABEL: Record<string, string> = { pending: 'Në pritje', verified: 'U verifikua', resolved: 'U zgjidh', rejected: 'U refuzua' };
 
-export interface SubmissionStatus { kind: 'news' | 'donation' | 'health'; reference: string; stage: string; rejected: boolean; updatedAt: string | null; createdAt: string | null }
+export interface SubmissionStatus {
+  kind: 'news' | 'donation' | 'health' | 'shortage' | 'idea' | 'poll' | 'feedback';
+  reference: string;
+  stage: string;
+  rejected: boolean;
+  updatedAt: string | null;
+  createdAt: string | null;
+}
 
 const iso = (value: unknown): string | null => {
   if (!value) return null;
@@ -97,9 +104,21 @@ const iso = (value: unknown): string | null => {
   return typeof v.toDate === 'function' ? v.toDate().toISOString() : null;
 };
 
+const GENERIC_STAGE_LABEL: Record<string, string> = {
+  submitted: 'Në pritje të shqyrtimit',
+  pending: 'Në pritje të shqyrtimit',
+  under_review: 'Në verifikim',
+  reviewing: 'Në verifikim',
+  approved: 'U aprovua',
+  active: 'Aktive',
+  published: 'U publikua',
+  resolved: 'U zgjidh',
+  rejected: 'U refuzua',
+};
+
 /** Public: the stage label only. Never the text, the sender or the staff notes. */
-/** LJ-/DN- references are one part; health cases are `HC-<time>-<random>` (HealthRegistryPage). */
-export const SUBMISSION_REFERENCE_PATTERN = /^(LJ|DN|HC)-[A-Z0-9]{4,12}(-[A-Z0-9]{2,8})?$/;
+/** Supports all non-report Track IDs: LJ- (news), DN- (donation), HC- (health), SH- (medicine shortage), ID- (idea), PP- (poll proposal), FB- (feedback). */
+export const SUBMISSION_REFERENCE_PATTERN = /^(LJ|DN|HC|SH|ID|PP|FB)-[A-Z0-9]{4,12}(-[A-Z0-9]{2,8})?$/;
 
 export async function lookupSubmission(db: Firestore, refRaw: string): Promise<SubmissionStatus | null> {
   const ref = refRaw.trim().toUpperCase();
@@ -118,6 +137,34 @@ export async function lookupSubmission(db: Firestore, refRaw: string): Promise<S
     const d = snap.docs[0].data();
     const status = String(d.status ?? 'pending');
     return { kind: 'donation', reference: ref, stage: DONATION_LABEL[status] ?? 'Në pritje', rejected: status === 'rejected', updatedAt: iso(d.updatedAt) ?? iso(d.createdAt), createdAt: iso(d.createdAt) };
+  }
+  if (prefix === 'SH') {
+    const snap = await db.collection('medicineShortages').where('reference', '==', ref).limit(1).get();
+    if (snap.empty) return null;
+    const d = snap.docs[0].data();
+    const status = String(d.status ?? 'submitted');
+    return { kind: 'shortage', reference: ref, stage: GENERIC_STAGE_LABEL[status] ?? 'Në shqyrtim', rejected: status === 'rejected', updatedAt: iso(d.updatedAt) ?? iso(d.createdAt), createdAt: iso(d.createdAt) };
+  }
+  if (prefix === 'ID') {
+    const snap = await db.collection('platformIdeas').where('reference', '==', ref).limit(1).get();
+    if (snap.empty) return null;
+    const d = snap.docs[0].data();
+    const status = String(d.status ?? 'submitted');
+    return { kind: 'idea', reference: ref, stage: GENERIC_STAGE_LABEL[status] ?? 'Në shqyrtim', rejected: status === 'rejected', updatedAt: iso(d.updatedAt) ?? iso(d.createdAt), createdAt: iso(d.createdAt) };
+  }
+  if (prefix === 'PP') {
+    const snap = await db.collection('pollProposals').where('reference', '==', ref).limit(1).get();
+    if (snap.empty) return null;
+    const d = snap.docs[0].data();
+    const status = String(d.status ?? 'submitted');
+    return { kind: 'poll', reference: ref, stage: GENERIC_STAGE_LABEL[status] ?? 'Në shqyrtim', rejected: status === 'rejected', updatedAt: iso(d.updatedAt) ?? iso(d.createdAt), createdAt: iso(d.createdAt) };
+  }
+  if (prefix === 'FB') {
+    const snap = await db.collection('platformFeedback').where('reference', '==', ref).limit(1).get();
+    if (snap.empty) return null;
+    const d = snap.docs[0].data();
+    const status = String(d.status ?? 'submitted');
+    return { kind: 'feedback', reference: ref, stage: GENERIC_STAGE_LABEL[status] ?? 'U pranua', rejected: status === 'rejected', updatedAt: iso(d.updatedAt) ?? iso(d.createdAt), createdAt: iso(d.createdAt) };
   }
   const snap = await db.collection('healthRegistry').where('trackingId', '==', ref).limit(1).get();
   if (snap.empty) return null;

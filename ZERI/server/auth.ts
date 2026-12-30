@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { db, authAdmin } from './firebaseAdmin';
+import { db, authAdmin, hasAdminCredentials } from './firebaseAdmin';
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import type { AdminSection } from '../src/lib/adminPermissions';
 import { mayUseSection } from './policy';
@@ -43,6 +43,13 @@ export const requireAuth: RequestHandler = async (
   res: Response,
   next: NextFunction
 ) => {
+  if (!hasAdminCredentials) {
+    return res.status(503).json({
+      error:
+        'Serveri lokal nuk ka kredenciale Firebase Admin (serviceAccountKey.json). Për krijimin e punëtorëve dhe veprimet e administratorit, vendosni FIREBASE_SERVICE_ACCOUNT_PATH në ZERI/.env ose përdorni mjedisin zyrtar zeriqytetarve.com.',
+    });
+  }
+
   const match = BEARER.exec(req.headers.authorization ?? '');
   if (!match) {
     res.setHeader('WWW-Authenticate', 'Bearer realm="ZERI"');

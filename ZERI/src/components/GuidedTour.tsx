@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowDown, ArrowUp, BookOpen, Compass, HelpCircle, LifeBuoy, Sparkles, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookOpen, Compass, HelpCircle, LifeBuoy, X } from 'lucide-react';
 import { useLanguage } from '../lib/LanguageContext';
 import {
   OPEN_TOUR_EVENT,
@@ -264,9 +264,9 @@ export default function GuidedTour() {
   const launcher = available && (
     <div
       ref={launcherRef}
-      className={`fixed z-[90] transition-all duration-200 ${
+      className={`fixed z-[38] transition-[opacity,transform] duration-150 ${
         shiftedToTop
-          ? 'top-[calc(3.5rem+env(safe-area-inset-top))] right-3 left-auto bottom-auto'
+          ? 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3 pointer-events-none scale-90 opacity-0 md:pointer-events-auto md:scale-100 md:opacity-100 md:bottom-5 md:left-[264px]'
           : 'bottom-[calc(5.65rem+env(safe-area-inset-bottom))] left-3 md:bottom-5 md:left-[264px]'
       } ${touring ? 'pointer-events-none' : ''}`}
     >
@@ -331,7 +331,7 @@ export default function GuidedTour() {
       className="fixed bottom-40 left-3 right-3 z-[91] rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 sm:right-auto sm:w-[372px] lg:bottom-40 lg:left-auto lg:right-6 dark:border-white/10 dark:bg-slate-900"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 text-white"><Sparkles className="h-5 w-5" aria-hidden="true" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white"><Compass className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[15px] font-black text-slate-900 dark:text-white">
             {ask.id === PLATFORM_TOUR_ID ? dt('Mirë se vini në Zëri') : dt('Doni një udhëzues për këtë faqe?')}
@@ -382,7 +382,7 @@ export default function GuidedTour() {
         )}
         {box && layout.placement !== 'center' && (
           <div
-            className="pointer-events-none absolute -translate-x-1/2 text-amber-400 drop-shadow-lg motion-safe:animate-bounce"
+            className="pointer-events-none absolute -translate-x-1/2 text-amber-400 drop-shadow-sm"
             style={{
               left: layout.arrowX,
               top: layout.placement === 'below' ? box.top + box.height + 2 : box.top - 36,

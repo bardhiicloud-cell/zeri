@@ -26,7 +26,6 @@ import {
   Trash2,
   Send,
   Loader2,
-  Sparkles,
   LogIn,
   AlertTriangle,
 } from 'lucide-react';
@@ -70,6 +69,8 @@ export default function PollsPage() {
   const [votingPollId, setVotingPollId] = useState<string | null>(null);
   const [showAuthNotice, setShowAuthNotice] = useState(false);
   const [flashCategory, setFlashCategory] = useState<string>('Të gjitha');
+  const [flashViewMode, setFlashViewMode] = useState<'focus' | 'grid'>('focus');
+  const [focusPollIdx, setFocusPollIdx] = useState<number>(0);
 
   const {
     votes: flashVotes,
@@ -361,16 +362,16 @@ export default function PollsPage() {
   };
 
   return (
-    <div className="page-shell min-h-screen bg-(--color-page) dark:bg-(--color-brand-dark) transition-colors pb-24 font-sans text-[var(--color-text)] dark:text-slate-100 selection:bg-rose-500/30">
-      <div className="mx-auto mb-6 max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
+    <div className="page-shell min-h-screen bg-(--color-page) dark:bg-(--color-brand-dark) transition-colors pb-24 font-sans text-[var(--color-text)] dark:text-slate-100">
+      <div className="mx-auto mb-5 max-w-6xl px-3 pt-3 sm:px-6 lg:px-8">
         <AuraHero
           visual={<AuraOrbit core={Vote} />}
-          tone="violet"
+          tone="blue"
           live
           eyebrow={dt(`Votim publik`)}
           icon={Vote}
           title={dt(`Sondazhet & Pjesëmarrja Qytetare`)}
-          subtitle={dt(`Votoni në sondazhet aktive. Çdo llogari voton një herë për sondazh. Rezultatet shfaqen si totale; zgjedhja juaj individuale nuk shfaqet publikisht, por sistemi ruan që keni votuar për të parandaluar votat e dyfishta.`)}
+          subtitle="Voto me 1 klik në temat kryesore publike dhe shiko rezultatet në kohë reale."
           actions={
             <>
               <button
@@ -390,8 +391,8 @@ export default function PollsPage() {
           aside={
             <AuraStats
               items={[
-                { value: polls.reduce((acc, p) => acc + (p.totalVotes || 0), 0).toLocaleString(), label: dt('Vota gjithsej') },
-                { value: polls.filter((p) => new Date(p.expiresAt) >= new Date()).length, label: dt('Aktive') },
+                { value: (polls.reduce((acc, p) => acc + (p.totalVotes || 0), 0) + flashVotedCount).toLocaleString(), label: dt('Vota gjithsej') },
+                { value: polls.filter((p) => new Date(p.expiresAt) >= new Date()).length + CIVIC_FLASH_POLLS.length, label: dt('Aktive') },
               ]}
             />
           }
@@ -432,94 +433,17 @@ export default function PollsPage() {
           </div>
         )}
 
-        {/* Statistics */}
-        <div className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-3">
-          {[
-            {
-              icon: Users,
-              tone: 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400',
-              label: dt('Vota gjithsej'),
-              value: polls.reduce((acc, p) => acc + (p.totalVotes || 0), 0).toLocaleString('de-DE'),
-            },
-            {
-              icon: TrendingUp,
-              tone: 'bg-blue-50 text-blue-600 dark:bg-blue-950/50 dark:text-blue-400',
-              label: dt('Sondazhe Aktive'),
-              value: polls.filter((p) => new Date(p.expiresAt) >= new Date()).length.toLocaleString('de-DE'),
-            },
-            {
-              icon: ShieldCheck,
-              tone: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400',
-              label: dt('Rregulli i votimit'),
-              value: dt('Një votë për llogari'),
-              isText: true,
-            },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="luxury-card flex items-center gap-3 rounded-2xl px-4 py-3.5 transition duration-200 ease-out hover:scale-[1.02] sm:gap-4 sm:px-5"
-            >
-              <div className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', stat.tone)}>
-                <stat.icon className="h-5 w-5" aria-hidden="true" />
-              </div>
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold uppercase tracking-widest text-slate-600 dark:text-slate-400">
-                  {stat.label}
-                </p>
-                <p
-                  className={cn(
-                    'mt-0.5 truncate font-black tracking-tight text-slate-900 dark:text-white',
-                    stat.isText ? 'text-sm' : 'text-2xl',
-                  )}
-                >
-                  {stat.value}
-                </p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="mb-8 rounded-[28px] border border-slate-200/80 bg-white/80 p-4 shadow-[0_15px_50px_-18px_rgba(15,23,42,0.18)] backdrop-blur-sm dark:border-white/10 dark:bg-slate-900/80 md:p-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-rose-700 dark:text-rose-400">
-                {dt('Prioritetet e qytetit')}
-              </p>
-              <h2 className="mt-2 text-xl font-black text-slate-900 dark:text-white md:text-2xl">
-                {dt('Debate të hapura dhe vendimmarrje me ndikim të drejtpërdrejtë')}
-              </h2>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {leadingPriorities.length > 0 ? (
-                leadingPriorities.map((item) => (
-                  <div
-                    key={item.label}
-                    className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    {item.label}:{' '}
-                    <span className="text-rose-700 dark:text-rose-400">{item.value}</span>
-                  </div>
-                ))
-              ) : (
-                <div className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-500 dark:border-white/10 dark:bg-slate-800 dark:text-slate-400">
-                  {dt('Rezultatet shfaqen sapo të regjistrohet vota e parë.')}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* ARENA DINAMIKE E PULSIT QYTETAR — 1-KLIK PA REGJISTRIM (APPLE CLEAN) */}
+        {/* BAROMETRI INTERAKTIV I MENDIMIT QYTETAR — FOKUS 1-NGA-1 & RRJETË */}
         <section
-          aria-label="Arena Dinamike e Pulsit Qytetar"
+          aria-label="Barometri Interaktiv i Mendimit Qytetar"
           className="mb-10 overflow-hidden rounded-[28px] border border-slate-200/85 bg-white/95 p-5 shadow-[0_12px_40px_-18px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-6 dark:border-white/10 dark:bg-slate-900/90"
         >
           <div className="flex flex-col gap-4 border-b border-slate-100 pb-5 md:flex-row md:items-center md:justify-between dark:border-white/10">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
-                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                  Votim Dinamik · 1-Klik (+8 Pikë)
+                  <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Barometri i Ditës · Votim 1-Klik
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
                   <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="xs" />
@@ -527,39 +451,68 @@ export default function PollsPage() {
                 </span>
               </div>
               <h2 className="text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-white">
-                Arena e Mendimit Qytetar — Shpreh qëndrimin tënd tani
+                Barometri i Mendimit Publik — Shpreh qëndrimin tënd
               </h2>
               <p className="text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-slate-400">
-                Voto menjëherë me 1 klik pa formularë të gjatë dhe shiko balancën e mendimit qytetar në kohë reale.
+                Shqyrto pyetjet kryesore publike një nga një ose në pasqyrë të plotë dhe shiko konsensusin qytetar në kohë reale.
               </p>
             </div>
 
-            {/* Progress Ring / Bar */}
-            <div className="min-w-[220px] rounded-2xl border border-slate-200/80 bg-slate-50/90 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
-              <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-slate-600 dark:text-slate-300">Seria jote e mendimit</span>
-                <span className="font-mono font-black tabular-nums text-blue-700 dark:text-cyan-300">
-                  {flashVotedCount}/{totalFlashPolls}
-                </span>
-              </div>
-              <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
-                <motion.div
-                  initial={false}
-                  animate={{ width: `${Math.round((flashVotedCount / Math.max(1, totalFlashPolls)) * 100)}%` }}
-                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              {/* View mode switcher: Fokus 1-nga-1 vs Të gjitha */}
+              <div
+                role="group"
+                aria-label="Mënyra e shfaqjes së barometrit"
+                className="inline-flex rounded-2xl border border-slate-200/85 bg-slate-100/90 p-1 dark:border-white/10 dark:bg-slate-800/80"
+              >
+                <button
+                  type="button"
+                  onClick={() => setFlashViewMode('focus')}
                   className={cn(
-                    'h-full rounded-full',
-                    flashVotedCount >= totalFlashPolls
-                      ? 'bg-emerald-500'
-                      : 'bg-gradient-to-r from-blue-600 to-cyan-500',
+                    'min-h-9 rounded-xl px-3.5 text-xs font-extrabold transition-all',
+                    flashViewMode === 'focus'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
                   )}
-                />
+                >
+                  Fokus 1-nga-1
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFlashViewMode('grid')}
+                  className={cn(
+                    'min-h-9 rounded-xl px-3.5 text-xs font-extrabold transition-all',
+                    flashViewMode === 'grid'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+                  )}
+                >
+                  Të gjitha ({visibleFlashPolls.length})
+                </button>
               </div>
-              <p className="mt-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {flashVotedCount >= totalFlashPolls
-                  ? 'Të gjitha temat e ditës u vlerësuan!'
-                  : `Edhe ${totalFlashPolls - flashVotedCount} tema për të kompletuar pulsin ditor`}
-              </p>
+
+              {/* Progress Bar */}
+              <div className="min-w-[205px] rounded-2xl border border-slate-200/80 bg-slate-50/90 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="flex items-center justify-between text-xs font-bold">
+                  <span className="text-slate-600 dark:text-slate-300">Pjesëmarrja juaj</span>
+                  <span className="font-mono font-black tabular-nums text-blue-700 dark:text-cyan-300">
+                    {flashVotedCount}/{totalFlashPolls}
+                  </span>
+                </div>
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-white/10">
+                  <motion.div
+                    initial={false}
+                    animate={{ width: `${Math.round((flashVotedCount / Math.max(1, totalFlashPolls)) * 100)}%` }}
+                    transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                    className={cn(
+                      'h-full rounded-full',
+                      flashVotedCount >= totalFlashPolls
+                        ? 'bg-emerald-500'
+                        : 'bg-gradient-to-r from-blue-600 to-cyan-500',
+                    )}
+                  />
+                </div>
+              </div>
             </div>
           </div>
 
@@ -574,9 +527,10 @@ export default function PollsPage() {
                   onClick={() => {
                     triggerHaptic('light');
                     setFlashCategory(cat);
+                    setFocusPollIdx(0);
                   }}
                   className={cn(
-                    'shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95',
+                    'min-h-8 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95',
                     active
                       ? 'bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950'
                       : 'border border-slate-200/90 bg-slate-50/80 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300',
@@ -588,114 +542,251 @@ export default function PollsPage() {
             })}
           </div>
 
-          {/* Dynamic 1-Tap Flash Polls Grid */}
-          <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {visibleFlashPolls.map((fp) => {
-              const chosenId = flashVotes[fp.id];
-              return (
-                <article
-                  key={fp.id}
-                  className={cn(
-                    'flex flex-col justify-between rounded-[22px] border p-4 transition-all duration-300 sm:p-5',
-                    chosenId
-                      ? 'border-blue-200/90 bg-blue-50/25 dark:border-blue-500/30 dark:bg-blue-950/15'
-                      : 'border-slate-200/80 bg-slate-50/45 hover:border-slate-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]',
-                  )}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 shadow-2xs ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:ring-white/10">
-                        {fp.category}
-                      </span>
-                      <span className="text-[11px] font-semibold text-blue-700 dark:text-cyan-300">
-                        {chosenId ? '✓ Votuar' : fp.kicker}
-                      </span>
-                    </div>
-                    <h3 className="mt-2.5 text-base font-black leading-snug tracking-tight text-slate-900 dark:text-white">
-                      {fp.question}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                      {fp.context}
-                    </p>
+          {/* MODE A: FOKUS 1-NGA-1 INTERACTIVE DECK */}
+          {flashViewMode === 'focus' && visibleFlashPolls.length > 0 && (() => {
+            const safeIdx = Math.min(focusPollIdx, visibleFlashPolls.length - 1);
+            const activeFp = visibleFlashPolls[safeIdx];
+            const chosenId = flashVotes[activeFp.id];
+            return (
+              <div className="mt-5 rounded-[24px] border border-blue-200/75 bg-gradient-to-br from-slate-50/90 via-white to-blue-50/35 p-5 sm:p-6 dark:border-blue-500/25 dark:from-slate-900 dark:via-slate-900/95 dark:to-blue-950/20">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-slate-900 px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white dark:bg-white dark:text-slate-950">
+                      Pyetja {safeIdx + 1} / {visibleFlashPolls.length}
+                    </span>
+                    <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200">
+                      {activeFp.category}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold text-blue-700 dark:text-cyan-300">
+                    {chosenId ? '✓ Qëndrimi juaj u regjistrua' : activeFp.kicker}
+                  </span>
+                </div>
 
-                    <div className="mt-3.5 space-y-2">
-                      {fp.options.map((opt) => {
-                        const isPicked = chosenId === opt.id;
-                        const share = computeFlashOptionShare(fp, opt.id, chosenId);
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            onClick={() => {
-                              const firstVote = !chosenId;
-                              triggerHaptic('success');
-                              castFlashVote(fp.id, opt.id);
-                              if (firstVote) {
-                                const res = pulseAct('poll', fp.id);
-                                toast.success(
-                                  `Qëndrimi juaj u regjistrua! +${Math.max(8, res.xpEarned + res.missionBonusEarned)} pikë qytetare.`,
-                                );
-                              }
-                            }}
+                <h3 className="mt-3.5 text-lg font-black leading-snug tracking-tight text-slate-950 sm:text-xl dark:text-white">
+                  {activeFp.question}
+                </h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                  {activeFp.context}
+                </p>
+
+                <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {activeFp.options.map((opt) => {
+                    const isPicked = chosenId === opt.id;
+                    const share = computeFlashOptionShare(activeFp, opt.id, chosenId);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          const firstVote = !chosenId;
+                          triggerHaptic('success');
+                          castFlashVote(activeFp.id, opt.id);
+                          if (firstVote) {
+                            pulseAct('poll', activeFp.id);
+                            toast.success('Qëndrimi juaj u regjistrua në Barometrin Qytetar!');
+                          }
+                        }}
+                        className={cn(
+                          'relative min-h-12 w-full overflow-hidden rounded-2xl border px-4 py-3 text-left transition-all duration-200 active:scale-[0.99]',
+                          isPicked
+                            ? 'border-blue-600 bg-white shadow-sm ring-2 ring-blue-500/15 dark:border-cyan-400 dark:bg-slate-900'
+                            : 'border-slate-200/90 bg-white hover:border-blue-300 dark:border-white/10 dark:bg-slate-900/80 dark:hover:border-white/25',
+                        )}
+                      >
+                        {chosenId && (
+                          <motion.div
+                            initial={{ width: 0 }}
+                            animate={{ width: `${share}%` }}
+                            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
                             className={cn(
-                              'relative w-full overflow-hidden rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-200 active:scale-[0.985]',
+                              'absolute inset-y-0 left-0',
                               isPicked
-                                ? 'border-blue-600 bg-white shadow-xs dark:border-cyan-400 dark:bg-slate-900'
-                                : 'border-slate-200/85 bg-white/90 hover:border-blue-300 dark:border-white/10 dark:bg-slate-900/70 dark:hover:border-white/25',
+                                ? 'bg-blue-500/15 dark:bg-cyan-400/20'
+                                : 'bg-slate-200/55 dark:bg-white/[0.06]',
                             )}
-                          >
-                            {chosenId && (
-                              <motion.div
-                                initial={{ width: 0 }}
-                                animate={{ width: `${share}%` }}
-                                transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-                                className={cn(
-                                  'absolute inset-y-0 left-0',
-                                  isPicked
-                                    ? 'bg-blue-500/15 dark:bg-cyan-400/20'
-                                    : 'bg-slate-200/55 dark:bg-white/[0.06]',
-                                )}
-                              />
+                          />
+                        )}
+                        <div className="relative flex items-center justify-between gap-2 text-xs font-bold text-slate-800 sm:text-sm dark:text-slate-100">
+                          <span className="flex items-center gap-2">
+                            {isPicked ? (
+                              <CheckCircle2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
+                            ) : (
+                              <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-slate-300 dark:border-slate-600" />
                             )}
-                            <div className="relative flex items-center justify-between gap-2 text-xs font-bold text-slate-800 sm:text-[13px] dark:text-slate-100">
-                              <span className="flex items-center gap-1.5">
-                                {isPicked && (
-                                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
-                                )}
-                                <span>{opt.label}</span>
-                              </span>
-                              {chosenId ? (
-                                <span className="shrink-0 font-mono text-xs font-black tabular-nums text-slate-900 dark:text-white">
-                                  {share}%
-                                </span>
-                              ) : (
-                                <span className="shrink-0 text-[10px] font-semibold text-slate-400">Zgjidh</span>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                            <span>{opt.label}</span>
+                          </span>
+                          {chosenId ? (
+                            <span className="shrink-0 font-mono text-sm font-black tabular-nums text-slate-950 dark:text-white">
+                              {share}%
+                            </span>
+                          ) : (
+                            <span className="shrink-0 text-[11px] font-bold text-blue-600 dark:text-cyan-300">Voto</span>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Deck controls */}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-4 dark:border-white/10">
+                  <div className="flex items-center gap-1.5">
+                    {visibleFlashPolls.map((item, i) => {
+                      const answered = Boolean(flashVotes[item.id]);
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setFocusPollIdx(i)}
+                          aria-label={`Pyetja ${i + 1}`}
+                          className={cn(
+                            'flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-[11px] font-black transition-all',
+                            i === safeIdx
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : answered
+                                ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                : 'bg-slate-200/80 text-slate-600 hover:bg-slate-300 dark:bg-white/10 dark:text-slate-300',
+                          )}
+                        >
+                          {i + 1}
+                        </button>
+                      );
+                    })}
                   </div>
 
-                  <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/60 pt-2.5 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
-                    <span>{chosenId ? 'Konsensusi live · Mund ta ndryshoni' : '1 klik pa regjistrim'}</span>
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => void handleSharePoll(fp.question, fp.context)}
-                      className="inline-flex items-center gap-1 font-bold text-slate-600 transition hover:text-blue-700 dark:text-slate-300 dark:hover:text-cyan-300"
+                      onClick={() => void handleSharePoll(activeFp.question, activeFp.context)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <Share2 className="h-3 w-3" aria-hidden="true" />
+                      <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Shpërndaj</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setFocusPollIdx((safeIdx + 1) % visibleFlashPolls.length)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+                    >
+                      <span>Pyetja tjetër →</span>
+                    </button>
                   </div>
-                </article>
-              );
-            })}
-          </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* MODE B: TË GJITHA (GRID) */}
+          {flashViewMode === 'grid' && (
+            <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2">
+              {visibleFlashPolls.map((fp) => {
+                const chosenId = flashVotes[fp.id];
+                return (
+                  <article
+                    key={fp.id}
+                    className={cn(
+                      'flex flex-col justify-between rounded-[22px] border p-4 transition-all duration-300 sm:p-5',
+                      chosenId
+                        ? 'border-blue-200/90 bg-blue-50/25 dark:border-blue-500/30 dark:bg-blue-950/15'
+                        : 'border-slate-200/80 bg-slate-50/45 hover:border-slate-300 hover:bg-white dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.05]',
+                    )}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 shadow-2xs ring-1 ring-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:ring-white/10">
+                          {fp.category}
+                        </span>
+                        <span className="text-[11px] font-semibold text-blue-700 dark:text-cyan-300">
+                          {chosenId ? '✓ Votuar' : fp.kicker}
+                        </span>
+                      </div>
+                      <h3 className="mt-2.5 text-base font-black leading-snug tracking-tight text-slate-900 dark:text-white">
+                        {fp.question}
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                        {fp.context}
+                      </p>
+
+                      <div className="mt-3.5 space-y-2">
+                        {fp.options.map((opt) => {
+                          const isPicked = chosenId === opt.id;
+                          const share = computeFlashOptionShare(fp, opt.id, chosenId);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                const firstVote = !chosenId;
+                                triggerHaptic('success');
+                                castFlashVote(fp.id, opt.id);
+                                if (firstVote) {
+                                  pulseAct('poll', fp.id);
+                                  toast.success('Qëndrimi juaj u regjistrua në Barometrin Qytetar!');
+                                }
+                              }}
+                              className={cn(
+                                'relative w-full overflow-hidden rounded-2xl border px-3.5 py-2.5 text-left transition-all duration-200 active:scale-[0.985]',
+                                isPicked
+                                  ? 'border-blue-600 bg-white shadow-xs dark:border-cyan-400 dark:bg-slate-900'
+                                  : 'border-slate-200/85 bg-white/90 hover:border-blue-300 dark:border-white/10 dark:bg-slate-900/70 dark:hover:border-white/25',
+                              )}
+                            >
+                              {chosenId && (
+                                <motion.div
+                                  initial={{ width: 0 }}
+                                  animate={{ width: `${share}%` }}
+                                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                                  className={cn(
+                                    'absolute inset-y-0 left-0',
+                                    isPicked
+                                      ? 'bg-blue-500/15 dark:bg-cyan-400/20'
+                                      : 'bg-slate-200/55 dark:bg-white/[0.06]',
+                                  )}
+                                />
+                              )}
+                              <div className="relative flex items-center justify-between gap-2 text-xs font-bold text-slate-800 sm:text-[13px] dark:text-slate-100">
+                                <span className="flex items-center gap-1.5">
+                                  {isPicked && (
+                                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
+                                  )}
+                                  <span>{opt.label}</span>
+                                </span>
+                                {chosenId ? (
+                                  <span className="shrink-0 font-mono text-xs font-black tabular-nums text-slate-900 dark:text-white">
+                                    {share}%
+                                  </span>
+                                ) : (
+                                  <span className="shrink-0 text-[10px] font-semibold text-slate-400">Zgjidh</span>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="mt-3.5 flex items-center justify-between border-t border-slate-200/60 pt-2.5 text-[11px] font-medium text-slate-500 dark:border-white/10 dark:text-slate-400">
+                      <span>{chosenId ? 'Konsensusi live · Mund ta ndryshoni' : '1 klik pa regjistrim'}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleSharePoll(fp.question, fp.context)}
+                        className="inline-flex min-h-7 items-center gap-1 font-bold text-slate-600 transition hover:text-blue-700 dark:text-slate-300 dark:hover:text-cyan-300"
+                      >
+                        <Share2 className="h-3 w-3" aria-hidden="true" />
+                        <span>Shpërndaj</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
         </section>
 
-        <AdBanner position="inline" slotIndex={1} slotLabel="Sondazhet · Mes" className="mb-8 max-w-none" />
+        {filteredPolls.length > 0 && (
+          <AdBanner position="inline" slotIndex={1} slotLabel="Sondazhet · Mes" className="mb-8 max-w-none" />
+        )}
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-8">
           <div className="flex bg-slate-200/50 dark:bg-slate-800/50 p-1.5 rounded-[var(--radius-card)] w-full sm:w-auto overflow-x-auto custom-scrollbar">
@@ -1011,8 +1102,8 @@ export default function PollsPage() {
             >
               <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-white/10">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300">
-                    <Sparkles className="h-5 w-5" aria-hidden="true" />
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-sky-300">
+                    <Vote className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
                     <h3 className="text-lg font-black text-slate-900 dark:text-white">

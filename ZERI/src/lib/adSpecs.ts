@@ -121,7 +121,159 @@ export interface AdFileCheck {
   warnings: string[];
   width?: number;
   height?: number;
+  originalWidth?: number;
+  originalHeight?: number;
+  optimized?: boolean;
   durationSeconds?: number;
+  posterDataUrl?: string;
+}
+
+export type AdImageFitMode = 'cover' | 'contain-blur';
+
+export interface OptimizedAdImageResult {
+  file: File;
+  width: number;
+  height: number;
+  originalWidth: number;
+  originalHeight: number;
+  originalBytes: number;
+  optimizedBytes: number;
+  warnings: string[];
+}
+
+/**
+ * Automatically converts any uploaded JPG / PNG / WebP into the exact crisp HD
+ * resolution (2x retina) required by the selected ad slot, using high-quality
+ * canvas resampling so banners never appear blurry, stretched, or mis-sized.
+ */
+export function optimizeAdImageFile(
+  file: File,
+  position: string,
+  fitMode: AdImageFitMode = 'cover',
+): Promise<OptimizedAdImageResult> {
+  const spec = AD_POSITION_SPECS[position] ?? AD_POSITION_SPECS.inline;
+  const targetW = spec.ideal.w;
+  const targetH = spec.ideal.h;
+  const warnings: string[] = [];
+
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const srcW = img.naturalWidth;
+      const srcH = img.naturalHeight;
+      if (!srcW || !srcH) {
+        reject(new Error('Imazhi nuk ka dimensione të vlefshme.'));
+        return;
+      }
+
+      if (srcW < Math.round(spec.min.w * 0.6) || srcH < Math.round(spec.min.h * 0.6)) {
+        warnings.push(
+          `Fotoja origjinale (${srcW} × ${srcH} px) ishte relativisht e vogël; sistemi e përshtati automatikisht në ${targetW} × ${targetH} px HD.`,
+        );
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Nuk mund të hapet motori grafik i optimizimit.'));
+        return;
+      }
+
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+
+      const srcRatio = srcW / srcH;
+      const dstRatio = targetW / targetH;
+
+      if (fitMode === 'contain-blur') {
+        // Draw crisp blurred ambient backdrop filling the entire slot
+        ctx.save();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.filter = 'blur(26px) brightness(0.68) saturate(1.15)';
+        let bgW: number;
+        let bgH: number;
+        if (srcRatio > dstRatio) {
+          bgH = targetH * 1.15;
+          bgW = bgH * srcRatio;
+        } else {
+          bgW = targetW * 1.15;
+          bgH = bgW / srcRatio;
+        }
+        ctx.drawImage(img, (targetW - bgW) / 2, (targetH - bgH) / 2, bgW, bgH);
+        ctx.restore();
+
+        // Draw crisp full image centered without cutting off logos/text
+        let drawW: number;
+        let drawH: number;
+        if (srcRatio > dstRatio) {
+          drawW = targetW;
+          drawH = targetW / srcRatio;
+        } else {
+          drawH = targetH;
+          drawW = targetH * srcRatio;
+        }
+        ctx.drawImage(img, (targetW - drawW) / 2, (targetH - drawH) / 2, drawW, drawH);
+      } else {
+        // Smart center-crop (object-cover) into exact targetW x targetH
+        let cropW = srcW;
+        let cropH = srcH;
+        let cropX = 0;
+        let cropY = 0;
+        if (srcRatio > dstRatio) {
+          cropW = srcH * dstRatio;
+          cropX = (srcW - cropW) / 2;
+        } else {
+          cropH = srcW / dstRatio;
+          cropY = (srcH - cropH) / 2;
+        }
+        ctx.drawImage(img, cropX, cropY, cropW, cropH, 0, 0, targetW, targetH);
+      }
+
+      const baseName = file.name.replace(/\.[^.]+$/, '') || 'reklama';
+      const finishBlob = (blob: Blob | null, mime: string, ext: string) => {
+        if (!blob) {
+          reject(new Error('Optimizimi i fotos dështoi.'));
+          return;
+        }
+        const optimizedFile = new File([blob], `${baseName}-${targetW}x${targetH}.${ext}`, {
+          type: mime,
+          lastModified: Date.now(),
+        });
+        resolve({
+          file: optimizedFile,
+          width: targetW,
+          height: targetH,
+          originalWidth: srcW,
+          originalHeight: srcH,
+          originalBytes: file.size,
+          optimizedBytes: optimizedFile.size,
+          warnings,
+        });
+      };
+
+      canvas.toBlob(
+        (webpBlob) => {
+          if (webpBlob && webpBlob.type === 'image/webp' && webpBlob.size > 0) {
+            finishBlob(webpBlob, 'image/webp', 'webp');
+          } else {
+            canvas.toBlob((jpgBlob) => finishBlob(jpgBlob, 'image/jpeg', 'jpg'), 'image/jpeg', 0.92);
+          }
+        },
+        'image/webp',
+        0.92,
+      );
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Skedari nuk është imazh i vlefshëm (JPG, PNG ose WebP).'));
+    };
+    img.src = objectUrl;
+  });
 }
 
 /** Reads a local image or video and checks it against the placement. */
@@ -130,8 +282,9 @@ export function checkAdFile(file: File, position: string, kind: AdMediaKind): Pr
   const warnings: string[] = [];
   const spec = AD_POSITION_SPECS[position];
 
-  if (file.size > AD_MAX_BYTES[kind]) {
-    errors.push(`Skedari është ${formatMb(file.size)}, por limiti për ${kind === 'video' ? 'video' : kind === 'gif' ? 'GIF' : 'foto'} është ${formatMb(AD_MAX_BYTES[kind])}.`);
+  const maxBytes = kind === 'image' ? 15 * 1024 * 1024 : AD_MAX_BYTES[kind];
+  if (file.size > maxBytes) {
+    errors.push(`Skedari është ${formatMb(file.size)}, por limiti për ${kind === 'video' ? 'video' : kind === 'gif' ? 'GIF' : 'foto'} është ${formatMb(maxBytes)}.`);
   }
   if (!spec) {
     errors.push('Zgjidhni një pozicion para ngarkimit, që të kontrollohen dimensionet.');
@@ -147,13 +300,19 @@ export function checkAdFile(file: File, position: string, kind: AdMediaKind): Pr
 
   const compare = (width: number, height: number) => {
     if (!spec) return;
-    if (width < spec.min.w || height < spec.min.h) {
-      errors.push(`Dimensioni ${width} × ${height} px është më i vogël se minimumi ${spec.min.w} × ${spec.min.h} px.`);
+    if (kind === 'video') {
+      if (width < 320 || height < 120) {
+        errors.push(`Rezolucioni i videos (${width} × ${height} px) është shumë i ulët për shfaqje të pastër HD.`);
+      }
+      const ratio = width / height;
+      const idealRatio = spec.ideal.w / spec.ideal.h;
+      if (Math.abs(ratio - idealRatio) / idealRatio > RATIO_TOLERANCE) {
+        warnings.push(`Videoja (${width} × ${height} px) përshtatet automatikisht me raport të pastër në kornizën ${spec.ideal.w} × ${spec.ideal.h} px.`);
+      }
+      return;
     }
-    const ratio = width / height;
-    const idealRatio = spec.ideal.w / spec.ideal.h;
-    if (Math.abs(ratio - idealRatio) / idealRatio > RATIO_TOLERANCE) {
-      warnings.push(`Raporti ${width}:${height} ndryshon nga ai i rekomanduar (${spec.ideal.w}:${spec.ideal.h}). Një pjesë e imazhit do të priten.`);
+    if (kind === 'gif' && (width < spec.min.w || height < spec.min.h)) {
+      warnings.push(`GIF (${width} × ${height} px) është më i vogël se rekomandimi ${spec.min.w} × ${spec.min.h} px.`);
     }
   };
 
@@ -161,13 +320,55 @@ export function checkAdFile(file: File, position: string, kind: AdMediaKind): Pr
     if (kind === 'video') {
       const video = document.createElement('video');
       video.preload = 'metadata';
+      video.muted = true;
+      video.playsInline = true;
       video.onloadedmetadata = () => {
-        const durationSeconds = Math.round(video.duration);
+        const durationSeconds = Math.round(video.duration || 0);
         if (durationSeconds > AD_VIDEO_MAX_SECONDS) {
           errors.push(`Videoja zgjat ${durationSeconds} sekonda; maksimumi është ${AD_VIDEO_MAX_SECONDS} sekonda.`);
         }
         compare(video.videoWidth, video.videoHeight);
-        resolve(finish({ width: video.videoWidth, height: video.videoHeight, durationSeconds }));
+        // Extract a crisp poster frame at the exact slot aspect ratio for preview
+        const targetW = spec ? Math.min(spec.ideal.w, 960) : 640;
+        const targetH = spec ? Math.max(80, Math.round((targetW * spec.ideal.h) / spec.ideal.w)) : 360;
+        const captureFrame = () => {
+          try {
+            const c = document.createElement('canvas');
+            c.width = targetW;
+            c.height = targetH;
+            const ctx = c.getContext('2d');
+            if (ctx && video.videoWidth > 0 && video.videoHeight > 0) {
+              ctx.imageSmoothingEnabled = true;
+              ctx.imageSmoothingQuality = 'high';
+              const sRatio = video.videoWidth / video.videoHeight;
+              const dRatio = targetW / targetH;
+              let cw = video.videoWidth;
+              let ch = video.videoHeight;
+              let cx = 0;
+              let cy = 0;
+              if (sRatio > dRatio) {
+                cw = video.videoHeight * dRatio;
+                cx = (video.videoWidth - cw) / 2;
+              } else {
+                ch = video.videoWidth / dRatio;
+                cy = (video.videoHeight - ch) / 2;
+              }
+              ctx.drawImage(video, cx, cy, cw, ch, 0, 0, targetW, targetH);
+              const posterDataUrl = c.toDataURL('image/jpeg', 0.85);
+              resolve(finish({ width: video.videoWidth, height: video.videoHeight, durationSeconds, posterDataUrl }));
+              return;
+            }
+          } catch {
+            // Fallback without poster if frame capture fails
+          }
+          resolve(finish({ width: video.videoWidth, height: video.videoHeight, durationSeconds }));
+        };
+        video.onseeked = captureFrame;
+        try {
+          video.currentTime = Math.min(0.4, Math.max(0.05, (video.duration || 1) * 0.1));
+        } catch {
+          resolve(finish({ width: video.videoWidth, height: video.videoHeight, durationSeconds }));
+        }
       };
       video.onerror = () => {
         errors.push('Videoja nuk mund të lexohet. Përdorni MP4 (H.264) ose WebM.');

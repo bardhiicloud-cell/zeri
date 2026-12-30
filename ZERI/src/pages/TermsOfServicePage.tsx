@@ -4,7 +4,7 @@ import { AuraHero, AuraOrbit } from '../components/aura/Aura';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2, Scale, ShieldCheck, UserCheck,
-  AlertTriangle, Sparkles, Printer
+  AlertTriangle, Printer
 } from 'lucide-react';
 import { usePageMeta } from '../lib/usePageMeta';
 import { CookiePreferencesButton } from '../components/CookieConsentBanner';
@@ -240,7 +240,7 @@ export default function TermsOfServicePage() {
                   {clause.note.tone === 'warn' ? (
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   ) : (
-                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                   )}
                   <span>{clause.note.text}</span>
                 </div>

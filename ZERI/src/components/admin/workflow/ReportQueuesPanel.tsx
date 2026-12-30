@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addDoc, collection, doc, serverTimestamp, updateDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import {
-  AlertTriangle, ArrowRight, Ban, CheckCircle2, ChevronRight, Clock, Crop, Eye, History, ImagePlus, Inbox, Loader2, MapPin, Phone, RefreshCw, Search, SkipForward, Sparkles, Trash2, UserCheck, Users, X,
+  AlertTriangle, ArrowLeft, ArrowRight, Ban, Building2, CheckCircle2, ChevronRight, Clock, Columns2, History, Inbox, Loader2, Mail, MapPin, Phone, RefreshCw, Save, Search, SkipForward, Table2, Trash2, UserCheck, Users,
 } from 'lucide-react';
+import { db } from '../../../lib/firebase';
 import { dt } from '@/src/lib/dt';
 import { cn } from '../../../lib/utils';
 import {
@@ -15,8 +17,9 @@ import {
 } from '../../../lib/workflowApi';
 import { cropReportPhoto, removeReportPhoto } from '../../../lib/reportMediaApi';
 import PhotoCropper from '../PhotoCropper';
+import MediaModerationStudio from './MediaModerationStudio';
 import type { ReportAction } from '../../../lib/reportWorkflow';
-import { directAdvance, directCounts, directQueue, directReject, directReopen, directReport, isApiUnavailableError } from '../../../lib/workflowDirect';
+import { directAdvance, directCounts, directDeleteReport, directQueue, directReject, directRemoveReportMedia, directReopen, directReplaceReportPhoto, directReport, directSetReportStage, directUpdateReportFields, isApiUnavailableError } from '../../../lib/workflowDirect';
 import { contactLine, useReportContact } from '../../../lib/useReportContact';
 import { askReason } from '../../../lib/dialogs';
 import { DeskHeader, DrawerShell, Kbd, REJECT_REASONS, ago, isTyping, useMediaQuery, type DeskNav } from './deskKit';
@@ -219,6 +222,7 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
 
   /* ---- The desk: filter what is loaded, step through it, move on after each decision ---- */
   const desk = useMediaQuery('(min-width: 1024px)');
+  const [viewMode, setViewMode] = useState<'table' | 'split'>('table');
   const [filters, setFilters] = useState({ q: '', sector: '', municipality: municipalityScope || '', sort: 'priority' });
   useEffect(() => {
     if (municipalityScope !== undefined) {
@@ -261,10 +265,10 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
     if (cursor && shown.length - 1 <= 8) void loadMore();
   }, [shown, cursor, loadCounts, loadMore]);
 
-  // On a laptop there is always a report open; the first one is chosen for you.
+  // In split desk mode on desktop, auto-select the first report; in full Approval Table mode, let the agent click a row to open full profile view.
   useEffect(() => {
-    if (desk && !openId && !loading && shown.length > 0) setOpenId(shown[0].id);
-  }, [desk, openId, loading, shown]);
+    if (desk && viewMode === 'split' && !openId && !loading && shown.length > 0) setOpenId(shown[0].id);
+  }, [desk, viewMode, openId, loading, shown]);
   // Close to the end of what is loaded: fetch the next page before the operator gets there.
   useEffect(() => {
     if (cursor && !loadingMore && index >= 0 && shown.length - index <= 5) void loadMore();
@@ -335,6 +339,20 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
     finally { setQuickBusy(null); }
   };
 
+  const deleteDirect = async (row: QueueRow) => {
+    if (!window.confirm(`A jeni i sigurt që doni ta fshini përgjithmonë raportimin "${row.title || row.trackingId}"?`)) return;
+    setQuickBusy(row.id);
+    try {
+      await directDeleteReport(row.id);
+      toast.success('Raportimi u fshi përgjithmonë.');
+      handleMoved(row.id);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setQuickBusy(null);
+    }
+  };
+
   return (
     <section className="space-y-4">
       {(title || subtitle) && (
@@ -346,7 +364,7 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
           <div className="flex gap-2">
             {isManager && (
               <button type="button" onClick={() => void runSync()} disabled={syncing} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5" title={dt('Krijon detyrat që mungojnë për raportet ekzistuese')}>
-                {syncing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Sparkles className="h-4 w-4" aria-hidden="true" />}{dt('Sinkronizo detyrat')}
+                {syncing ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />}{dt('Sinkronizo detyrat')}
               </button>
             )}
             <button type="button" onClick={refresh} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5">
@@ -356,8 +374,8 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
         </header>
       )}
 
-      {/* The six stages in order, then the rejected section apart from them. */}
-      <div role="tablist" aria-label={dt('Radhët e raporteve')} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+      {/* Mobile stage tabs (horizontal scroll); on Desktop stages live in the Left Approval Rail below. */}
+      <div role="tablist" aria-label={dt('Radhët e raporteve')} className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 lg:hidden">
         {visible.map(q => {
           const n = counts?.[q];
           const i = stageIndex(q);
@@ -372,7 +390,7 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
                 'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl px-3.5 text-sm font-bold transition',
                 q === 'rejected' && 'sm:ml-3',
                 queue === q
-                  ? q === 'rejected' ? 'bg-rose-600 text-white' : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                  ? q === 'rejected' ? 'bg-rose-600 text-white' : 'bg-indigo-600 text-white'
                   : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:ring-white/10 dark:hover:bg-white/5'
               )}
             >
@@ -384,9 +402,89 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
         })}
       </div>
 
+      {/* Desktop 2-column shell: Left Vertical Stage Rail (Approval Queues) + Right Workspace */}
+      <div className={cn(desk && 'grid grid-cols-[224px_minmax(0,1fr)] items-start gap-4')}>
+        {desk && (
+          <aside aria-label="Fazat e miratimit" className="sticky top-2 overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 p-2 text-slate-200 shadow-sm dark:border-white/10">
+            <p className="px-2.5 pb-2 pt-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-slate-400">
+              Fazat e Miratimit
+            </p>
+            <nav role="tablist" aria-orientation="vertical" className="space-y-1">
+              {visible.map((q) => {
+                const n = counts?.[q];
+                const i = stageIndex(q);
+                const active = queue === q;
+                return (
+                  <button
+                    key={q}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => { setQueue(q); setOpenId(null); }}
+                    className={cn(
+                      'flex min-h-10 w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-bold transition',
+                      q === 'rejected' && 'mt-2 border-t border-white/10 pt-3',
+                      active
+                        ? q === 'rejected'
+                          ? 'bg-rose-600 text-white shadow-sm'
+                          : 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-slate-300 hover:bg-white/5 hover:text-white',
+                    )}
+                  >
+                    <span className={cn('inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[10px] font-black', active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-400')}>
+                      {i >= 0 ? i + 1 : '✕'}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{dt(QUEUE_TEXT[q].label)}</span>
+                    <span className={cn('rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black tabular-nums', active ? 'bg-white/20 text-white' : 'bg-white/10 text-slate-300')}>
+                      {n === undefined ? '…' : n}
+                    </span>
+                    {active && <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true" />}
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        )}
+
+        <div className="min-w-0 space-y-4">
+
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-slate-50 px-4 py-2.5 text-xs text-slate-600 dark:bg-white/5 dark:text-slate-300">
         <p><span className="font-bold text-slate-800 dark:text-slate-100">{dt(QUEUE_TEXT[queue].label)}:</span> {dt(QUEUE_TEXT[queue].hint)} <span className="text-slate-500">({dt('Kush vepron')}: {dt(QUEUE_TEXT[queue].owner)})</span></p>
-        {queue === 'in_process' && overdue > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 font-bold text-white">{overdue} {dt('me afat të kaluar')}</span>}
+        <div className="flex items-center gap-2">
+          {queue === 'in_process' && overdue > 0 && <span className="rounded-full bg-rose-600 px-2 py-0.5 font-bold text-white">{overdue} {dt('me afat të kaluar')}</span>}
+          {desk && (
+            <div className="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-slate-900" role="group" aria-label="Mënyra e pamjes">
+              <button
+                type="button"
+                onClick={() => setViewMode('table')}
+                aria-pressed={viewMode === 'table'}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition',
+                  viewMode === 'table'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+                )}
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Tabela e Plotë</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('split')}
+                aria-pressed={viewMode === 'split'}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition',
+                  viewMode === 'split'
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white',
+                )}
+              >
+                <Columns2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Pamja e Ndarë</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {direct && (
@@ -402,6 +500,181 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
         </p>
       )}
 
+      {/* FULL-WIDTH APPROVAL TABLE MODE (Desktop) */}
+      {desk && viewMode === 'table' ? (
+        openId ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setOpenId(null)}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                <span>Kthehu te Tabela e Miratimeve ({shown.length})</span>
+              </button>
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                Shkurtore: <Kbd>A</Kbd> Aprovo · <Kbd>R</Kbd> Refuzo · <Kbd>←</Kbd> <Kbd>→</Kbd> Rasti tjetër
+              </span>
+            </div>
+            <div className="min-h-[38rem]">
+              {direct
+                ? <DirectReportDrawer key={openId} inline reportId={openId} nav={nav} onMoved={handleMoved} onClose={() => setOpenId(null)} onChanged={refresh} />
+                : <ReportWorkflowDrawer key={openId} inline reportId={openId} nav={nav} onMoved={handleMoved} startAction={startAction} onClose={() => setOpenId(null)} onChanged={refresh} />}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2" role="search" aria-label={dt('Filtro raportet e ngarkuara')}>
+              <label className="relative min-w-[14rem] flex-1">
+                <span className="sr-only">{dt('Kërko në raportet e ngarkuara')}</span>
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <input type="search" value={filters.q} onChange={e => setFilters(f => ({ ...f, q: e.target.value }))} placeholder={dt('Kërko titull, kod, komunë…')} className="min-h-10 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-sm dark:border-white/10 dark:bg-slate-900" />
+              </label>
+              <select aria-label={dt('Sektori')} value={filters.sector} onChange={e => setFilters(f => ({ ...f, sector: e.target.value }))} className="min-h-10 max-w-[13rem] rounded-xl border border-slate-200 bg-white px-2.5 text-sm dark:border-white/10 dark:bg-slate-900">
+                <option value="">{dt('Të gjithë sektorët')}</option>
+                {sectors.map(s => <option key={s} value={s}>{s}</option>)}
+              </select>
+              <select aria-label={dt('Komuna')} value={filters.municipality} onChange={e => setFilters(f => ({ ...f, municipality: e.target.value }))} className="min-h-10 max-w-[12rem] rounded-xl border border-slate-200 bg-white px-2.5 text-sm dark:border-white/10 dark:bg-slate-900">
+                <option value="">{dt('Të gjitha komunat')}</option>
+                {municipalities.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              <select aria-label={dt('Renditja')} value={filters.sort} onChange={e => setFilters(f => ({ ...f, sort: e.target.value }))} className="min-h-10 rounded-xl border border-slate-200 bg-white px-2.5 text-sm dark:border-white/10 dark:bg-slate-900">
+                <option value="priority">{dt('Sipas prioritetit')}</option>
+                <option value="oldest">{dt('Më të vjetrat')}</option>
+                <option value="newest">{dt('Më të rejat')}</option>
+              </select>
+              {filtersActive && <button type="button" onClick={() => setFilters(f => ({ ...f, q: '', sector: '', municipality: '' }))} className="min-h-10 rounded-xl px-3 text-xs font-bold text-sky-700 hover:bg-sky-50 dark:text-sky-300 dark:hover:bg-white/5">{dt('Pastro filtrat')}</button>}
+            </div>
+
+            {loading ? (
+              <div className="flex h-48 items-center justify-center text-slate-400"><Loader2 className="h-6 w-6 animate-spin" aria-label={dt('Duke ngarkuar')} /></div>
+            ) : rows.length === 0 && !error ? (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200 p-12 text-center dark:border-white/10">
+                <Inbox className="h-9 w-9 text-slate-300" aria-hidden="true" />
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{dt('Radha është e pastër.')}</p>
+                <p className="text-xs text-slate-500">{dt('Asnjë raport në këtë radhë.')}</p>
+              </div>
+            ) : shown.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-sm text-slate-500 dark:border-white/10">{dt('Asnjë raport i ngarkuar nuk përputhet me filtrat.')}</p>
+            ) : (
+              <>
+                <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-white/10 dark:bg-slate-900">
+                  <table className="w-full border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50/90 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:border-white/10 dark:bg-slate-950/80 dark:text-slate-400">
+                        <th className="px-4 py-3">Foto</th>
+                        <th className="px-4 py-3">Raportimi & Track ID</th>
+                        <th className="px-4 py-3">Komuna & Sektori</th>
+                        <th className="px-4 py-3">Urgjenca</th>
+                        <th className="px-4 py-3">Dërguar / SLA</th>
+                        <th className="px-4 py-3">Statusi</th>
+                        <th className="px-4 py-3 text-right">Veprime</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {shown.map((row) => (
+                        <tr
+                          key={row.id}
+                          onClick={() => setOpenId(row.id)}
+                          className="group cursor-pointer transition-colors hover:bg-indigo-50/50 dark:hover:bg-indigo-500/10"
+                        >
+                          <td className="px-4 py-2.5">
+                            {row.thumb ? (
+                              <img src={row.thumb} alt="" loading="lazy" className="h-11 w-11 rounded-full border border-slate-200 object-cover shadow-2xs dark:border-white/15" />
+                            ) : (
+                              <span className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-slate-400 dark:border-white/10 dark:bg-white/5">
+                                <MapPin className="h-4 w-4" aria-hidden="true" />
+                              </span>
+                            )}
+                          </td>
+                          <td className="max-w-[260px] px-4 py-2.5">
+                            <p className="truncate font-bold text-slate-900 group-hover:text-indigo-700 dark:text-white dark:group-hover:text-indigo-300">
+                              {row.title || dt('Pa titull')}
+                            </p>
+                            <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500">
+                              {row.trackingId || row.id.slice(0, 10)} · {row.authorName || 'Anonim'}
+                            </p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <p className="font-semibold text-slate-800 dark:text-slate-100">{row.municipality || '—'}</p>
+                            <p className="max-w-[200px] truncate text-xs text-slate-500">{row.sector || row.category || '—'}</p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-col items-start gap-1">
+                              <PriorityBadge level={row.priorityLevel} score={row.priorityScore} />
+                              {row.urgency && <span className="text-[11px] font-medium text-slate-500">{row.urgency}</span>}
+                            </div>
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-2.5">
+                            <p className="text-xs font-semibold tabular-nums text-slate-700 dark:text-slate-200">{formatWhen(row.createdAtMs)}</p>
+                            <p className="text-[11px] text-slate-500">{ago(row.createdAtMs)}</p>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <QueueBadge queue={row.queue} overdue={row.overdue} />
+                          </td>
+                          <td className="px-4 py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {row.quick && (
+                                <button
+                                  type="button"
+                                  disabled={quickBusy === row.id}
+                                  onClick={() => void runQuick(row)}
+                                  className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                                >
+                                  {quickBusy === row.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
+                                  {dt(row.quick.label)}
+                                </button>
+                              )}
+                              {direct && row.queue !== 'rejected' && (
+                                <button
+                                  type="button"
+                                  disabled={quickBusy === row.id}
+                                  onClick={() => void rejectDirect(row)}
+                                  title="Refuzo raportimin"
+                                  className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+                                >
+                                  <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={quickBusy === row.id}
+                                onClick={() => void deleteDirect(row)}
+                                title="Fshij raportimin përgjithmonë"
+                                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs font-bold text-rose-600 hover:border-rose-300 hover:bg-rose-50 disabled:opacity-50 dark:border-white/10 dark:bg-slate-800 dark:text-rose-400"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setOpenId(row.id)}
+                                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                              >
+                                <span>Shqyrto</span>
+                                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <span>{shown.length}{shown.length !== rows.length ? ` / ${rows.length}` : ''} {dt('të ngarkuara')}{counts?.[queue] !== undefined ? ` · ${counts[queue]} ${dt('gjithsej në radhë')}` : ''}</span>
+                  {cursor && (
+                    <button type="button" onClick={() => void loadMore()} disabled={loadingMore} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-slate-100 px-4 text-sm font-bold text-slate-700 hover:bg-slate-200 disabled:opacity-50 dark:bg-white/10 dark:text-slate-200">
+                      {loadingMore && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}{dt('Ngarko më shumë')}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )
+      ) : (
       <div className={cn(desk && 'grid grid-cols-[minmax(300px,380px)_minmax(0,1fr)] items-start gap-4')}>
         <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center gap-2" role="search" aria-label={dt('Filtro raportet e ngarkuara')}>
@@ -536,9 +809,12 @@ export default function ReportQueuesPanel({ title, subtitle, initialQueue = 'pen
           </div>
         )}
       </div>
+      )}
 
       {!desk && openId && direct && <DirectReportDrawer reportId={openId} nav={nav} onMoved={handleMoved} onClose={() => setOpenId(null)} onChanged={refresh} />}
       {!desk && openId && !direct && <ReportWorkflowDrawer reportId={openId} nav={nav} onMoved={handleMoved} startAction={startAction} onClose={() => { setOpenId(null); setStartAction(undefined); }} onChanged={refresh} />}
+        </div>
+      </div>
     </section>
   );
 }
@@ -555,6 +831,11 @@ function DirectReportDrawer({ reportId, onClose, onChanged, inline, nav, onMoved
   const contact = useReportContact(reportId);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [mediaBusy, setMediaBusy] = useState(false);
+  const [savingFields, setSavingFields] = useState(false);
+  const [targetQueue, setTargetQueue] = useState<ReportQueue>('pending');
+  const [draft, setDraft] = useState({ title: '', municipality: '', category: '', urgency: '', address: '', description: '' });
+  const [dirty, setDirty] = useState(false);
 
   const load = useCallback(async () => {
     setError('');
@@ -562,14 +843,107 @@ function DirectReportDrawer({ reportId, onClose, onChanged, inline, nav, onMoved
       const r = await directReport(reportId);
       if (!r) setError(dt('Raporti nuk u gjet.'));
       setReport(r);
+      if (r) {
+        setTargetQueue(queueOfStatusLocal(String(r.status)));
+        setDraft({
+          title: String(r.title ?? ''),
+          municipality: String(r.location?.municipality ?? ''),
+          category: String(r.category ?? ''),
+          urgency: String(r.urgency ?? 'Mesatare'),
+          address: String(r.location?.address ?? ''),
+          description: String(r.description ?? ''),
+        });
+        setDirty(false);
+      }
     } catch (e) { setError((e as Error).message); }
   }, [reportId]);
   useEffect(() => { void load(); }, [load]);
 
-  const act = async (kind: 'advance' | 'reject') => {
+  const saveFields = async () => {
+    if (!report || savingFields) return;
+    setSavingFields(true);
+    try {
+      const currentQueue = queueOfStatusLocal(String(report.status));
+      await directUpdateReportFields(report.id, draft);
+      if (targetQueue !== currentQueue) {
+        await directSetReportStage(report.id, String(report.status), targetQueue);
+        toast.success(`U ruajt dhe kaloi te "${dt(QUEUE_TEXT[targetQueue].label)}".`);
+        setDirty(false);
+        if (onMoved) { onMoved(report.id); return; }
+      } else {
+        toast.success('Ndryshimet e raportimit u ruajtën.');
+        setDirty(false);
+      }
+      onChanged();
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSavingFields(false);
+    }
+  };
+
+  const handleDirectRemoveMedia = async (url: string) => {
+    const reason = await askReason('Pse po fshihet kjo foto/video? (min. 3 karaktere)', { minLength: 3 }) ?? '';
+    if (reason.trim().length < 3) return;
+    setMediaBusy(true);
+    try {
+      await directRemoveReportMedia(reportId, url, reason.trim());
+      toast.success('Media u fshi nga raportimi.');
+      onChanged();
+      await load();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setMediaBusy(false);
+    }
+  };
+
+  const handleDirectReplacePhoto = (url: string) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (file.size > 4 * 1024 * 1024) { toast.error('Fotoja duhet të jetë nën 4 MB.'); return; }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        setMediaBusy(true);
+        try {
+          await directReplaceReportPhoto(reportId, url, String(reader.result));
+          toast.success('Fotoja u zëvendësua me sukses.');
+          onChanged();
+          await load();
+        } catch (e) {
+          toast.error((e as Error).message);
+        } finally {
+          setMediaBusy(false);
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  };
+
+  const act = async (kind: 'advance' | 'reject' | 'delete') => {
     if (!report || busy) return;
+    if (kind === 'delete') {
+      if (!window.confirm(`A jeni i sigurt që doni ta fshini përgjithmonë raportimin "${draft.title || report.trackingId}"?`)) return;
+      setBusy(true);
+      try {
+        await directDeleteReport(report.id);
+        toast.success('Raportimi u fshi përgjithmonë.');
+        if (onMoved) { onMoved(report.id); return; }
+        onChanged();
+        onClose();
+      } catch (e) { toast.error((e as Error).message); }
+      finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
+      if (dirty) await directUpdateReportFields(report.id, draft);
       if (kind === 'advance') {
         const to = await directAdvance(report.id, String(report.status));
         toast.success(`${dt('Raporti kaloi në')} "${dt(QUEUE_TEXT[to].label)}".`);
@@ -588,6 +962,74 @@ function DirectReportDrawer({ reportId, onClose, onChanged, inline, nav, onMoved
 
   const queue = report ? queueOfStatusLocal(String(report.status)) : 'pending';
   const actionable = Boolean(report) && queue !== 'closed' && queue !== 'rejected';
+  const [sendingMuni, setSendingMuni] = useState(false);
+
+  const handleDispatchToMunicipality = async () => {
+    if (!report || sendingMuni) return;
+    setSendingMuni(true);
+    try {
+      const muniName = String(draft.municipality || report.municipality || 'Kosovë').trim();
+      const tracking = String(report.trackingId || reportId);
+      const titleText = String(draft.title || report.title || 'Raportim Qytetar');
+      const descText = String(draft.description || report.description || '');
+      const addrText = String(draft.address || report.address || '');
+
+      // 1. Move report into Municipality Zëri Account queue (/komuna) & stamp dispatch metadata
+      await updateDoc(doc(db, 'reports', reportId), {
+        status: 'Approved',
+        sentToMunicipality: true,
+        sentToMunicipalityAt: new Date().toISOString(),
+        municipalityNotifiedChannels: ['zeri_account', 'official_email'],
+      });
+
+      // 2. Deliver real-time in-platform alert to the Municipality's Zëri Account
+      await addDoc(collection(db, 'notifications'), {
+        title: `Raportim i Miratuar për Komunën (${muniName}) — ${tracking}`,
+        message: `${titleText} (${addrText || muniName}). Hapni panelin /komuna për trajtim zyrtar.`,
+        channel: 'municipality',
+        category: 'municipality_dispatch',
+        type: 'info',
+        priority: 'high',
+        audience: 'municipality',
+        municipality: muniName,
+        reportId,
+        trackingId: tracking,
+        state: 'published',
+        link: `/komuna?open=${encodeURIComponent(reportId)}`,
+        sender: 'Zëri i Qytetarëve',
+        createdAt: serverTimestamp(),
+      }).catch(() => {});
+
+      // 3. Prepare official municipality email (RKS official address)
+      const slug = muniName
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '');
+      const officialEmail = `info.${slug || 'komuna'}@rks-gov.net`;
+      const subject = encodeURIComponent(`[Zëri Qytetarëve] Raportim Zyrtar ${tracking} — ${titleText}`);
+      const mailBody = encodeURIComponent(
+        `Përshëndetje Komuna e ${muniName},\n\n` +
+        `Ju përcjellim raportimin e verifikuar qytetar:\n` +
+        `• Track ID: ${tracking}\n` +
+        `• Titulli: ${titleText}\n` +
+        `• Adresa: ${addrText || muniName}\n` +
+        `• Përshkrimi: ${descText}\n\n` +
+        `Rasti është aktiv edhe në llogarinë tuaj zyrtare në Zëri Qytetarëve (/komuna).\n` +
+        `Linku direkt: ${window.location.origin}/raporti/${encodeURIComponent(reportId)}\n`,
+      );
+      window.open(`mailto:${officialEmail}?subject=${subject}&body=${mailBody}`, '_blank');
+
+      toast.success(`U dërgua te Komuna e ${muniName} (Account i Zërit + Email Zyrtar)!`);
+      onChanged?.();
+      if (nav?.onNext) nav.onNext();
+      else onClose();
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Dërgimi te komuna dështoi.');
+    } finally {
+      setSendingMuni(false);
+    }
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -605,45 +1047,187 @@ function DirectReportDrawer({ reportId, onClose, onChanged, inline, nav, onMoved
 
   const images: string[] = Array.isArray(report?.images) ? report!.images : [];
   const media: Array<{ url: string; type: string; name?: string }> = Array.isArray(report?.media) ? report!.media : [];
+  const studioImages = media.filter((m) => m.type === 'image').length
+    ? media.filter((m) => m.type === 'image')
+    : images.map((url) => ({ url, type: 'image' as const, name: '' }));
+  const studioVideos = media.filter((m) => m.type === 'video');
+  const otherDocs = media.filter((m) => m.type !== 'image' && m.type !== 'video');
 
   return (
     <DrawerShell inline={inline} onClose={onClose}>
-      <DeskHeader trackingId={report?.trackingId || reportId} title={report?.title || dt('Raporti')} nav={nav} onClose={onClose} inline={inline} />
+      <DeskHeader trackingId={report?.trackingId || reportId} title={draft.title || report?.title || dt('Raporti')} nav={nav} onClose={onClose} inline={inline} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
         {error && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{error}</p>}
         {!report && !error && <div className="flex h-40 items-center justify-center text-slate-400"><Loader2 className="h-6 w-6 animate-spin" aria-label={dt('Duke ngarkuar')} /></div>}
         {report && (
           <>
-            <StageTrack queue={queue} />
-            <dl className="grid grid-cols-2 gap-3 text-sm">
-              <div><dt className="text-xs text-slate-500">{dt('Komuna')}</dt><dd className="font-semibold">{report.location?.municipality || '—'}</dd></div>
-              <div><dt className="text-xs text-slate-500">{dt('Kategoria')}</dt><dd className="font-semibold">{report.category || '—'}</dd></div>
-              <div><dt className="text-xs text-slate-500">{dt('Urgjenca')}</dt><dd className="font-semibold">{report.urgency || '—'}</dd></div>
-              <div><dt className="text-xs text-slate-500">{dt('Raportuesi')}</dt><dd className="font-semibold">{report.isAnonymous ? dt('Anonim') : contactLine(contact, report.authorName)}</dd></div>
-              <div className="col-span-2"><dt className="text-xs text-slate-500">{dt('Adresa')}</dt><dd className="font-semibold">{report.location?.address || '—'}</dd></div>
-            </dl>
-            <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-800 dark:bg-white/5 dark:text-slate-100">{report.description}</p>
-            {(media.length > 0 || images.length > 0) && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {(media.length ? media : images.map((url): { url: string; type: string; name?: string } => ({ url, type: 'image' }))).map(m => m.type === 'video'
-                  ? <video key={m.url} src={m.url} controls className="aspect-video w-full rounded-lg bg-black" />
-                  : m.type === 'image'
-                    ? <a key={m.url} href={m.url} target="_blank" rel="noreferrer"><img src={m.url} alt="" className="aspect-square w-full rounded-lg object-cover" /></a>
-                    : <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="rounded-lg border p-2 text-xs underline">{m.name || dt('Dokument')}</a>)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StageTrack queue={queue} />
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Faza e raportimit"
+                  value={targetQueue}
+                  onChange={(e) => { setTargetQueue(e.target.value as ReportQueue); setDirty(true); }}
+                  className="min-h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-800 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  {REPORT_QUEUES.map((q) => (
+                    <option key={q} value={q}>{dt(QUEUE_TEXT[q].label)}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!dirty || savingFields}
+                  onClick={() => void saveFields()}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-40"
+                >
+                  {savingFields ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                  <span>Ruaj (Save)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Editable Structured Moderation Form (like Overview / Profile Moderation) */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 space-y-3 dark:border-white/10 dark:bg-slate-900/60">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <label className="block sm:col-span-2 lg:col-span-2">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Titulli i raportimit</span>
+                  <input
+                    type="text"
+                    value={draft.title}
+                    onChange={(e) => { setDraft((d) => ({ ...d, title: e.target.value })); setDirty(true); }}
+                    className={cn(
+                      'min-h-10 w-full rounded-xl border bg-white px-3 text-sm font-semibold text-slate-900 outline-none transition dark:bg-slate-950 dark:text-white',
+                      draft.title.trim().length >= 5 ? 'border-emerald-500/60 focus:border-emerald-500' : 'border-rose-400 focus:border-rose-500',
+                    )}
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">Urgjenca</span>
+                  <select
+                    value={draft.urgency}
+                    onChange={(e) => { setDraft((d) => ({ ...d, urgency: e.target.value })); setDirty(true); }}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+                  >
+                    <option value="Kritike">Kritike</option>
+                    <option value="E lartë">E lartë</option>
+                    <option value="Mesatare">Mesatare</option>
+                    <option value="E ulët">E ulët</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Komuna')}</span>
+                  <input
+                    type="text"
+                    value={draft.municipality}
+                    onChange={(e) => { setDraft((d) => ({ ...d, municipality: e.target.value })); setDirty(true); }}
+                    className="min-h-10 w-full rounded-xl border border-emerald-500/50 bg-white px-3 text-sm font-semibold text-slate-900 dark:bg-slate-950 dark:text-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Kategoria')}</span>
+                  <input
+                    type="text"
+                    value={draft.category}
+                    onChange={(e) => { setDraft((d) => ({ ...d, category: e.target.value })); setDirty(true); }}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+                  />
+                </label>
+                <div className="block">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Raportuesi')}</span>
+                  <div className="flex min-h-10 items-center rounded-xl border border-slate-200/80 bg-slate-100/70 px-3 text-sm font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                    {report.isAnonymous ? dt('Anonim') : contactLine(contact, report.authorName)}
+                  </div>
+                </div>
+                <label className="block sm:col-span-2 lg:col-span-3">
+                  <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Adresa')}</span>
+                  <input
+                    type="text"
+                    value={draft.address}
+                    onChange={(e) => { setDraft((d) => ({ ...d, address: e.target.value })); setDirty(true); }}
+                    className="min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Përshkrimi i raportimit</span>
+                  <span className="text-[11px] font-mono text-slate-400">{draft.description.trim().length} karaktere</span>
+                </div>
+                <textarea
+                  rows={4}
+                  value={draft.description}
+                  onChange={(e) => { setDraft((d) => ({ ...d, description: e.target.value })); setDirty(true); }}
+                  className={cn(
+                    'w-full rounded-xl border bg-white p-3 text-sm leading-relaxed text-slate-900 outline-none transition dark:bg-slate-950 dark:text-slate-100',
+                    draft.description.trim().length >= 15 ? 'border-emerald-500/60 focus:border-emerald-500' : 'border-rose-400 focus:border-rose-500',
+                  )}
+                />
+              </label>
+
+              {dirty && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={savingFields}
+                    onClick={() => void saveFields()}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-emerald-600 px-5 text-xs font-black text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {savingFields ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+                    <span>Ruaj Ndryshimet (Save)</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <MediaModerationStudio
+              images={studioImages}
+              videos={studioVideos}
+              canEdit
+              busy={mediaBusy}
+              onReplacePhoto={handleDirectReplacePhoto}
+              onRemoveMedia={(url) => void handleDirectRemoveMedia(url)}
+            />
+
+            {otherDocs.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                {otherDocs.map((m) => (
+                  <a key={m.url} href={m.url} target="_blank" rel="noreferrer" className="rounded-lg border px-3 py-1.5 text-xs font-semibold underline">{m.name || dt('Dokument')}</a>
+                ))}
               </div>
             )}
             {report.rejectionReason && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">{dt('Arsyeja e refuzimit')}: {report.rejectionReason}</p>}
           </>
         )}
       </div>
-      {report && actionable && (
+      {report && (
         <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white p-3 dark:border-white/10 dark:bg-slate-950">
-          <button type="button" disabled={busy} onClick={() => void act('advance')} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
-            {queue === 'pending' ? dt('Aprovo raportin') : dt('Kalo në fazën tjetër')}<Kbd>A</Kbd>
-          </button>
-          <button type="button" disabled={busy} onClick={() => void act('reject')} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300">
-            <Ban className="h-4 w-4" aria-hidden="true" />{dt('Refuzo')}<Kbd>R</Kbd>
+          {actionable && (
+            <button type="button" disabled={busy || sendingMuni} onClick={() => void act('advance')} className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-50">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
+              {queue === 'pending' ? dt('Aprovo raportin') : dt('Kalo në fazën tjetër')}<Kbd>A</Kbd>
+            </button>
+          )}
+          {actionable && (queue === 'pending' || queue === 'approved') && (
+            <button
+              type="button"
+              disabled={busy || sendingMuni}
+              onClick={() => void handleDispatchToMunicipality()}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 text-sm font-black text-white hover:bg-blue-700 disabled:opacity-50"
+              title="Dërgo raportimin në llogarinë e Zërit të Komunës dhe në emailin zyrtar të komunës"
+            >
+              {sendingMuni ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Building2 className="h-4 w-4" aria-hidden="true" />}
+              <Mail className="h-4 w-4" aria-hidden="true" />
+              <span>Vazhdo → Dërgo Komunës</span>
+            </button>
+          )}
+          {actionable && (
+            <button type="button" disabled={busy} onClick={() => void act('reject')} className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-rose-200 px-4 text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:border-rose-500/30 dark:text-rose-300">
+              <Ban className="h-4 w-4" aria-hidden="true" />{dt('Refuzo')}<Kbd>R</Kbd>
+            </button>
+          )}
+          <button type="button" disabled={busy} onClick={() => void act('delete')} className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50">
+            <Trash2 className="h-4 w-4" aria-hidden="true" />Fshij
           </button>
           {nav?.onNext && (
             <button type="button" onClick={nav.onNext} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">
@@ -676,21 +1260,46 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
   const [active, setActive] = useState<ActionOption | null>(null);
   const [cropping, setCropping] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
-  const [lightbox, setLightbox] = useState<string | null>(null);
-  const [photoIdx, setPhotoIdx] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [savingEdits, setSavingEdits] = useState(false);
+  const [editDraft, setEditDraft] = useState({ title: '', description: '', address: '', urgency: '' });
+  const [editDirty, setEditDirty] = useState(false);
   const contact = useReportContact(reportId);
 
   const load = useCallback(async () => {
     setError('');
     try {
-      setDetail(await fetchReportWorkflow(reportId));
+      const next = await fetchReportWorkflow(reportId);
+      setDetail(next);
+      setEditDraft({
+        title: next.report.title || '',
+        description: next.report.description || '',
+        address: next.report.address || '',
+        urgency: next.report.urgency || 'Mesatare',
+      });
+      setEditDirty(false);
     } catch (e) {
       setError((e as Error).message);
     }
   }, [reportId]);
 
-  useEffect(() => { setDetail(null); setActive(null); setPhotoIdx(0); void load(); }, [load]);
+  useEffect(() => { setDetail(null); setActive(null); void load(); }, [load]);
+
+  const saveEditorialFields = async () => {
+    if (!detail || savingEdits) return;
+    setSavingEdits(true);
+    try {
+      await directUpdateReportFields(reportId, editDraft);
+      toast.success('Ndryshimet u ruajtën.');
+      setEditDirty(false);
+      await load();
+      onChanged?.();
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setSavingEdits(false);
+    }
+  };
   // Opened from a row's own button: preselect that action once the detail is in.
   useEffect(() => {
     if (!detail || !startAction) return;
@@ -731,8 +1340,8 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { if (lightbox) setLightbox(null); else if (active) setActive(null); else if (!inline && !cropping) onClose(); return; }
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || lightbox || cropping || active) return;
+      if (e.key === 'Escape') { if (active) setActive(null); else if (!inline && !cropping) onClose(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || cropping || active) return;
       const k = e.key.toLowerCase();
       if (k === 'j' || e.key === 'ArrowDown' || e.key === 'ArrowRight') { if (nav?.onNext) { e.preventDefault(); nav.onNext(); } }
       else if (k === 'k' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') { if (nav?.onPrev) { e.preventDefault(); nav.onPrev(); } }
@@ -745,13 +1354,12 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
 
   const imageList = detail ? (detail.report.media.filter(m => m.type === 'image').length ? detail.report.media.filter(m => m.type === 'image') : detail.report.images.map(url => ({ url, type: 'image', name: '', edited: false }))) : [];
   const videoList = detail ? detail.report.media.filter(m => m.type === 'video') : [];
-  const photo = imageList[Math.min(photoIdx, Math.max(0, imageList.length - 1))];
 
   const removePhoto = async (url: string) => {
     const reason = await askReason(dt('Pse hiqet kjo foto? (e lexon vetëm stafi, së paku 5 shenja)'), { minLength: 5 }) ?? '';
     if (reason.trim().length < 5) return;
     setPhotoBusy(true);
-    try { await removeReportPhoto(reportId, url, reason.trim()); toast.success(dt('Fotoja u hoq (ruhet privatisht dhe zhbëhet).')); setPhotoIdx(0); await load(); }
+    try { await removeReportPhoto(reportId, url, reason.trim()); toast.success(dt('Fotoja u hoq (ruhet privatisht dhe zhbëhet).')); await load(); }
     catch (e) { toast.error((e as Error).message); }
     finally { setPhotoBusy(false); }
   };
@@ -776,8 +1384,6 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
     };
     input.click();
   };
-
-  const photoTool = 'inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold disabled:opacity-50';
 
   return (
     <>
@@ -817,48 +1423,72 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
                 </p>
               )}
 
-              {photo && (
-                <section aria-label={dt('Fotot')} className="space-y-2">
-                  <div className="relative overflow-hidden rounded-2xl bg-slate-950">
-                    <button type="button" onClick={() => setLightbox(photo.url)} className="block w-full" aria-label={dt('Hape foton në ekran të plotë')}>
-                      <img src={photo.url} alt={dt('Fotoja e raportit')} className="mx-auto max-h-[44vh] w-full object-contain" />
-                    </button>
-                    {photo.edited && <span className="absolute left-2 top-2 rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-bold text-white">{dt('E ndryshuar')}</span>}
-                    {imageList.length > 1 && <span className="absolute right-2 top-2 rounded bg-slate-900/80 px-1.5 py-0.5 text-[11px] font-bold text-white">{Math.min(photoIdx, imageList.length - 1) + 1} / {imageList.length}</span>}
-                  </div>
-                  {imageList.length > 1 && (
-                    <div className="flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label={dt('Zgjidh foton')}>
-                      {imageList.map((p, i) => (
-                        <button key={p.url} type="button" role="tab" aria-selected={i === photoIdx} onClick={() => setPhotoIdx(i)} className={cn('h-14 w-14 shrink-0 overflow-hidden rounded-lg ring-2', i === photoIdx ? 'ring-sky-600' : 'ring-transparent opacity-70 hover:opacity-100')}>
-                          <img src={p.url} alt="" loading="lazy" className="h-full w-full object-cover" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setLightbox(photo.url)} className={cn(photoTool, 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-100')}><Eye className="h-3.5 w-3.5" aria-hidden="true" />{dt('Shiko')}</button>
-                    {r.canEditPhotos && (
-                      <>
-                        <button type="button" disabled={photoBusy} onClick={() => changePhoto(photo.url)} className={cn(photoTool, 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-100')}><ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />{dt('Ndrysho foto')}</button>
-                        <button type="button" disabled={photoBusy} onClick={() => setCropping(photo.url)} className={cn(photoTool, 'bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-white/10 dark:text-slate-100')}><Crop className="h-3.5 w-3.5" aria-hidden="true" />{dt('Prit')}</button>
-                        <button type="button" disabled={photoBusy} onClick={() => void removePhoto(photo.url)} className={cn(photoTool, 'bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-500/10 dark:text-rose-300')}><Trash2 className="h-3.5 w-3.5" aria-hidden="true" />{dt('Hiq')}</button>
-                      </>
-                    )}
-                  </div>
-                </section>
-              )}
-              {videoList.length > 0 && (
-                <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
-                  {videoList.map(v => <video key={v.url} src={v.url} controls preload="metadata" className="aspect-video w-full rounded-xl bg-black" />)}
-                </div>
-              )}
+              <MediaModerationStudio
+                images={imageList}
+                videos={videoList}
+                canEdit={Boolean(r.canEditPhotos)}
+                busy={photoBusy}
+                onReplacePhoto={changePhoto}
+                onCropPhoto={(url) => setCropping(url)}
+                onRemoveMedia={(url) => void removePhoto(url)}
+              />
 
-              {r.description && (
-                <section aria-label={dt('Përshkrimi')} className="rounded-2xl bg-slate-50 p-4 dark:bg-white/5">
-                  <h3 className="mb-1 text-[11px] font-black uppercase tracking-wider text-slate-400">{dt('Përshkrimi')}</h3>
-                  <p className="whitespace-pre-line break-words text-[15px] leading-relaxed text-slate-800 dark:text-slate-100">{r.description}</p>
-                </section>
-              )}
+              {/* Editable Overview & Description Card with Save */}
+              <section aria-label={dt('Përshkrimi')} className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-500">Redaktimi i Rastit (Overview & Përshkrimi)</h3>
+                  {editDirty && (
+                    <button
+                      type="button"
+                      disabled={savingEdits}
+                      onClick={() => void saveEditorialFields()}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-black text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      {savingEdits ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Save className="h-3.5 w-3.5" aria-hidden="true" />}
+                      <span>Ruaj Ndryshimet</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Titulli</span>
+                    <input
+                      type="text"
+                      value={editDraft.title}
+                      onChange={(e) => { setEditDraft((d) => ({ ...d, title: e.target.value })); setEditDirty(true); }}
+                      className={cn(
+                        'min-h-9 w-full rounded-xl border bg-white px-3 text-sm font-semibold text-slate-900 dark:bg-slate-950 dark:text-white',
+                        editDraft.title.trim().length >= 5 ? 'border-emerald-500/60' : 'border-rose-400',
+                      )}
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">Urgjenca</span>
+                    <select
+                      value={editDraft.urgency}
+                      onChange={(e) => { setEditDraft((d) => ({ ...d, urgency: e.target.value })); setEditDirty(true); }}
+                      className="min-h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/10 dark:bg-slate-950 dark:text-white"
+                    >
+                      <option value="Kritike">Kritike</option>
+                      <option value="E lartë">E lartë</option>
+                      <option value="Mesatare">Mesatare</option>
+                      <option value="E ulët">E ulët</option>
+                    </select>
+                  </label>
+                </div>
+                <label className="block">
+                  <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">{dt('Përshkrimi')}</span>
+                  <textarea
+                    rows={4}
+                    value={editDraft.description}
+                    onChange={(e) => { setEditDraft((d) => ({ ...d, description: e.target.value })); setEditDirty(true); }}
+                    className={cn(
+                      'w-full rounded-xl border bg-white p-3 text-sm leading-relaxed text-slate-800 dark:bg-slate-950 dark:text-slate-100',
+                      editDraft.description.trim().length >= 15 ? 'border-emerald-500/60' : 'border-rose-400',
+                    )}
+                  />
+                </label>
+              </section>
 
               <section aria-label={dt('Raportuesi')} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-slate-200 p-3 text-sm dark:border-white/10">
                 <div className="min-w-0">
@@ -1004,6 +1634,27 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
                     {a.to && a.to !== r.queue ? <ArrowRight className="h-4 w-4" aria-hidden="true" /> : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}{dt(a.label)}
                   </button>
                 ))}
+                {(detail.role === 'superadmin' || detail.role === 'manager') && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={async () => {
+                      if (!window.confirm(`A jeni i sigurt që doni ta fshini përgjithmonë raportimin "${r.title || r.trackingId}"?`)) return;
+                      setBusy(true);
+                      try {
+                        await directDeleteReport(reportId);
+                        await done('Raportimi u fshi përgjithmonë.', true);
+                      } catch (e) {
+                        toast.error((e as Error).message);
+                      } finally {
+                        setBusy(false);
+                      }
+                    }}
+                    className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />Fshij
+                  </button>
+                )}
                 {nav?.onNext && (
                   <button type="button" onClick={nav.onNext} className="inline-flex min-h-12 items-center gap-2 rounded-xl px-3 text-sm font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10">
                     <SkipForward className="h-4 w-4" aria-hidden="true" />{dt('Kalo')}<Kbd>→</Kbd>
@@ -1014,12 +1665,6 @@ export function ReportWorkflowDrawer({ reportId, onClose, onChanged, startAction
           </footer>
         )}
       </DrawerShell>
-      {lightbox && (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/85 p-4" role="dialog" aria-modal="true" aria-label={dt('Fotoja')} onClick={() => setLightbox(null)}>
-          <img src={lightbox} alt="" className="max-h-full max-w-full rounded-lg object-contain" />
-          <button type="button" onClick={() => setLightbox(null)} aria-label={dt('Mbyll')} className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"><X className="h-5 w-5" aria-hidden="true" /></button>
-        </div>
-      )}
       {cropping && (
         <PhotoCropper reportId={reportId} url={cropping} onClose={() => setCropping(null)} onCropped={() => { setCropping(null); void load(); }} />
       )}
@@ -1108,7 +1753,7 @@ function ActionForm({ reportId, option, status, currentAssignees, onCancel, onDo
         <div className="space-y-2">
           {option.action === 'assign' && (
             <button type="button" onClick={() => void runAuto()} disabled={busy} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-violet-600 px-3 text-sm font-bold text-white hover:bg-violet-700 disabled:opacity-50">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />{dt('Cakto automatikisht (sistemi zgjedh)')}
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />{dt('Cakto automatikisht (sistemi zgjedh)')}
             </button>
           )}
           <p className="text-xs text-slate-500">{dt('Ose zgjidhni një a më shumë përgjegjës. Secili merr caktimin e vet; raporti mbetet një.')}</p>

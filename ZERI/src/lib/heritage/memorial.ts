@@ -134,39 +134,304 @@ export const MARTYRS: readonly Martyr[] = [
     source: 'https://kryeministri.rks-gov.net/en/?p=187268' },
 ];
 
-export interface Family { id: string; name: string; place: string; body: L; members: string[]; source: string }
+export interface FamilyDossier {
+  era: L;
+  sacrifice: L;
+  chronicle: L;
+  liberationRole: L;
+  legacy: L;
+  keyDates: ReadonlyArray<{ date: string; event: L }>;
+}
+
+export interface Family {
+  id: string;
+  name: string;
+  place: string;
+  body: L;
+  members: string[];
+  source: string;
+  dossier: FamilyDossier;
+}
 
 export const LEGENDARY_FAMILIES: readonly Family[] = [
-  { id: 'jashari', name: 'Familja Jashari', place: 'Prekaz, Skënderaj',
+  {
+    id: 'jashari',
+    name: 'Familja Jashari',
+    place: 'Prekaz, Skënderaj',
     body: {
-      sq: 'Më 5–7 mars 1998 forcat serbe rrethuan kompleksin e familjes. Ademi, Hamëzi dhe të afërmit e tyre nuk u dorëzuan. Ranë mbi 50 anëtarë të familjes — gra, fëmijë e pleq mes tyre (burimet japin 56–58 të vrarë gjithsej). Mbijetoi vetëm Besarta, vajza e Hamëzit. Prekazi u bë zemra e luftës për liri.',
-      en: 'On 5–7 March 1998 Serbian forces besieged the family compound. Adem, Hamëz and their relatives did not surrender. More than 50 family members fell — women, children and elders among them (sources give 56–58 killed in all). Only Besarta, Hamëz’s daughter, survived. Prekaz became the heart of the fight for freedom.',
+      sq: 'Më 5–7 mars 1998 forcat serbe rrethuan kompleksin e familjes. Ademi, Hamëzi dhe të afërmit e tyre nuk u dorëzuan. Ranë 59 dëshmorë e martirë — burra, gra, fëmijë e pleq. Prekazi u bë zemra e pavdekshme e Luftës Çlirimtare të Kosovës.',
+      en: 'On 5–7 March 1998 Serbian forces besieged the family compound. Adem, Hamëz and their relatives refused to surrender. 59 family members and relatives fell — men, women, children and elders. Prekaz became the immortal heart of Kosovo’s Liberation War.',
     },
-    members: ['adem-jashari', 'hamez-jashari'], source: 'https://en.wikipedia.org/wiki/Attack_on_Prekaz' },
-  { id: 'lladrovci', name: 'Familja Lladrovci', place: 'Shkabë, Drenas',
-    body: { sq: 'Fehmiu dhe Xheva, burrë e grua, luftuan dhe ranë së bashku më 22 shtator 1998 — simbol i barazisë së burrit e gruas në luftën për liri.', en: 'Fehmi and Xheva, husband and wife, fought and fell together on 22 September 1998 — a symbol of men and women standing equal in the fight for freedom.' },
-    members: ['fehmi-lladrovci', 'xheve-lladrovci'], source: 'https://en.wikipedia.org/wiki/Fehmi_Lladrovci' },
-  { id: 'haradinaj', name: 'Familja Haradinaj', place: 'Gllogjan, Deçan',
-    body: { sq: 'Dy vëllezër të familjes ranë në luftë: Luani në maj 1997 dhe Shkëlzeni në prill 1999, duke mbrojtur civilët. Dukagjini u bë një nga zonat kryesore të qëndresës.', en: 'Two brothers of the family fell: Luan in May 1997 and Shkëlzen in April 1999, protecting civilians. Dukagjin became one of the main zones of resistance.' },
-    members: ['luan-haradinaj', 'shkelzen-haradinaj'], source: 'https://en.wikipedia.org/wiki/Shk%C3%ABlzen_Haradinaj' },
-  { id: 'meha', name: 'Familja Meha', place: 'Prekaz i Epërm',
-    body: { sq: 'Më 13 maj 1981 Tahiri dhe babai i tij Nebihu qëndruan deri në fund në shtëpinë e rrethuar. Shembulli i tyre u bë frymëzim për brezin që themeloi UÇK-në.', en: 'On 13 May 1981 Tahir and his father Nebih held out to the end in their besieged home. Their example inspired the generation that founded the KLA.' },
-    members: ['nebih-meha', 'tahir-meha'], source: 'https://en.wikipedia.org/wiki/Tahir_Meha' },
-  { id: 'gervalla', name: 'Familja Gërvalla', place: 'Dubovik, Deçan',
-    body: { sq: 'Vëllezërit Jusuf dhe Bardhosh Gërvalla, bashkë me Kadri Zekën, u vranë në mërgim më 17 janar 1982. Ata konsiderohen pararendës të UÇK-së.', en: 'The brothers Jusuf and Bardhosh Gërvalla were assassinated in exile with Kadri Zeka on 17 January 1982. They are regarded as forerunners of the KLA.' },
-    members: ['jusuf-gervalla', 'bardhosh-gervalla', 'kadri-zeka'], source: 'https://en.wikipedia.org/wiki/Jusuf_G%C3%ABrvalla' },
-  { id: 'fazliu', name: 'Familja Fazliu', place: 'Llaushë, Podujevë',
-    body: { sq: 'Fahriu ra në Prishtinë më 1989; nëntë vjet më vonë, në maj 1998, ra edhe vëllai i tij më i vogël, Bahriu, si luftëtar i UÇK-së.', en: 'Fahri fell in Prishtina in 1989; nine years later, in May 1998, his younger brother Bahri fell as a KLA fighter.' },
-    members: ['fahri-fazliu', 'bahri-fazliu'], source: 'https://en.wikipedia.org/wiki/Bahri_Fazliu' },
-  { id: 'pajaziti', name: 'Familja Pajaziti', place: 'Orllan, Podujevë',
-    body: { sq: 'Familja e Zahir Pajazitit, një nga strumbullarët e parë të armatosur në Llap. Shtëpia e tyre ishte bazë logjistike dhe strehë e sigurt për bërthamat e para të UÇK-së.', en: 'The family of Zahir Pajaziti, one of the first armed strongholds in Llap. Their home was a logistics base and safe haven for early KLA units.' },
-    members: ['zahir-pajaziti'], source: 'https://en.wikipedia.org/wiki/Zahir_Pajaziti' },
-  { id: 'ramadani', name: 'Familja Ramadani', place: 'Zhegër, Gjilan',
-    body: { sq: 'Familja e Agim Ramadanit «Katana», arkitektit të thyerjes së kufirit shqiptaro-shqiptar në Kosharë. Emri dhe sakrifica e kësaj familjeje janë gdhendur në historinë e lirisë.', en: 'The family of Agim Ramadani “Katana”, architect of breaking the Albanian-Albanian border at Koshare. Their name and sacrifice are etched in the history of freedom.' },
-    members: ['agim-ramadani'], source: 'https://en.wikipedia.org/wiki/Agim_Ramadani' },
-  { id: 'krasniqi', name: 'Familja Krasniqi', place: 'Çabiq, Klinë',
-    body: { sq: 'Familja e Mujë Krasniqit «Kapuçi», komandantit të Brigadës 113. Bashkë me vëllezërit dhe bashkëfshatarët bënë që Çabiqi dhe Drenica të bëheshin mburojë e pathyeshme.', en: 'The family of Mujë Krasniqi “Kapuçi”, commander of the 113th Brigade. With his brothers and village comrades, Çabiq and Drenica became an unbroken shield.' },
-    members: ['muje-krasniqi'], source: 'https://en.wikipedia.org/wiki/Muj%C3%AB_Krasniqi' },
+    members: ['adem-jashari', 'hamez-jashari'],
+    source: 'https://en.wikipedia.org/wiki/Attack_on_Prekaz',
+    dossier: {
+      era: { sq: 'Epopeja e UÇK-së · 5–7 Mars 1998', en: 'KLA Epic · 5–7 March 1998' },
+      sacrifice: { sq: '59 anëtarë e të afërm të rënë për liri (20 fëmijë, 18 gra, 21 burra)', en: '59 family members & relatives fallen for freedom' },
+      chronicle: {
+        sq: 'Që nga fillimi i viteve ’90, Kulla e Shaban Jasharit në Prekaz ishte shndërruar në kështjellën kryesore të lirisë shqiptare. Pas sulmeve të dështuara të 30 dhjetorit 1991 dhe 22 janarit 1998, më 5 mars 1998 forcat ushtarake e policore serbe me tanke e artileri të rëndë rrethuan lagjen Jashari. Për tre ditë e dy netë me radhë, Komandanti Legjendar Adem Jashari, Hamëz Jashari, baca Shaban dhe gjithë familja luftuan me këngë e armë në dorë pa pranuar asnjë sekondë dorëzimin. Mbijetoi vetëm 11-vjeçarja Besarta, e bija e Hamëzit, për të dëshmuar heroizmin para botës.',
+        en: 'From the early 1990s, Shaban Jashari’s tower in Prekaz stood as the core fortress of Albanian resistance. After failed raids in December 1991 and January 1998, on 5 March 1998 Serbian military and police forces surrounded the compound with tanks and heavy artillery. For three days, Legendary Commander Adem Jashari, Hamëz Jashari, Shaban Jashari and the entire family fought without surrender. Only 11-year-old Besarta survived to bear witness to the world.',
+      },
+      liberationRole: {
+        sq: 'Epopeja e Prekazit shënoi kthesën vendimtare të historisë moderne shqiptare: brenda javësh, mijëra vullnetarë nga e gjithë Kosova dhe Diaspora u rreshtuan në radhët e Ushtrisë Çlirimtare të Kosovës (UÇK), duke e shndërruar luftën çlirimtare në lëvizje të pandalshme kombëtare që solli lirinë e qershorit 1999.',
+        en: 'The Epic of Prekaz marked the decisive turning point of modern Albanian history: within weeks, thousands of volunteers from Kosovo and the Diaspora joined the KLA, transforming the liberation struggle into an unstoppable national movement that brought freedom in June 1999.',
+      },
+      legacy: {
+        sq: 'Kompleksi Memorial "Adem Jashari" në Prekaz është altari më i shenjtë i shtetësisë së Kosovës. Çdo 5, 6 dhe 7 mars, gjithë kombi përulet para sakrificës që i dha kuptim fjalës liri.',
+        en: 'The "Adem Jashari" Memorial Complex in Prekaz is the most sacred shrine of Kosovo’s statehood, honored every 5–7 March.',
+      },
+      keyDates: [
+        { date: '30.12.1991', event: { sq: 'Rrethimi i parë i Kullës së Jasharëve — sulmi zmbrapset me sukses.', en: 'First siege of the Jashari compound — repelled.' } },
+        { date: '22.01.1998', event: { sq: 'Sulmi i dytë i forcave speciale serbe — familja Jashari i detyron të tërhiqen.', en: 'Second raid by Serbian special forces — driven back.' } },
+        { date: '05–07.03.1998', event: { sq: 'Epopeja e UÇK-së: 3 ditë rezistencë heroike dhe rënia e pavdekshme e 59 anëtarëve.', en: 'The KLA Epic: 3 days of heroic resistance and the sacrifice of 59 members.' } },
+      ],
+    },
+  },
+  {
+    id: 'lladrovci',
+    name: 'Familja Lladrovci',
+    place: 'Shkabë (Gllanasellë), Drenas',
+    body: {
+      sq: 'Fehmiu dhe Xheva, burrë e grua, luftuan dhe ranë së bashku më 22 shtator 1998 — simbol i pathyeshëm i barazisë dhe sakrificës për lirinë e Kosovës.',
+      en: 'Fehmi and Xheva, husband and wife, fought and fell together on 22 September 1998 — an unbroken symbol of equality and sacrifice for Kosovo’s freedom.',
+    },
+    members: ['fehmi-lladrovci', 'xheve-lladrovci'],
+    source: 'https://en.wikipedia.org/wiki/Fehmi_Lladrovci',
+    dossier: {
+      era: { sq: 'Komandantët e Drenicës · 1998', en: 'Commanders of Drenica · 1998' },
+      sacrifice: { sq: 'Fehmi Lladrovci (Komandant i Brigadës 114) & Xhevë Krasniqi-Lladrovci', en: 'Fehmi Lladrovci & Xhevë Krasniqi-Lladrovci' },
+      chronicle: {
+        sq: 'Fehmi Lladrovci, i burgosur politik dhe oficer i sprovuar, së bashku me bashkëshorten e tij Xhevë Krasniqi-Lladrovci, i kushtuan tërë jetën çlirimit të Kosovës. Me shpërthimin e luftës frontale në Drenicë, ata u vunë në ballë të Brigadës 114 të UÇK-së. Më 22 shtator 1998, gjatë ofensivës së madhe serbe në Qyqavicë, Fehmiu dhe Xheva qëndruan në vijën e parë duke mbrojtur popullatën civile derisa ranë heroikisht krah për krah.',
+        en: 'Fehmi Lladrovci and his wife Xhevë Krasniqi-Lladrovci dedicated their entire lives to Kosovo’s liberation, leading the KLA’s 114th Brigade in Drenica. On 22 September 1998, during a major Serbian offensive in Qyqavica, they held the front line protecting civilians until falling side by side.',
+      },
+      liberationRole: {
+        sq: 'Intervista e famshme e Fehmi Lladrovcit për BBC-në ("Liria është më e shtrenjtë se jeta") dhe figura e Xhevës si luftëtare e komandante u bënë frymëzim për mijëra gra e burra që iu bashkuan UÇK-së.',
+        en: 'Fehmi Lladrovci’s iconic BBC interview ("Freedom is dearer than life") and Xheva’s leadership inspired thousands of men and women to join the KLA.',
+      },
+      legacy: {
+        sq: 'Shtatoret e tyre në sheshin e Drenasit qëndrojnë krah për krah si dëshmi e përjetshme se liria e Kosovës u fitua nga bijtë dhe bijat e saj më të mirë.',
+        en: 'Their statues stand side by side in Drenas square as an eternal testament to Kosovo’s liberation.',
+      },
+      keyDates: [
+        { date: '1985–1991', event: { sq: 'Burgosja politike dhe veprimtaria ilegale për çlirim.', en: 'Political imprisonment and underground liberation work.' } },
+        { date: '22.09.1998', event: { sq: 'Rënia heroike e Fehmiut dhe Xhevës në betejën e Qyqavicës.', en: 'Heroic fall of Fehmi and Xheva in the Battle of Qyqavica.' } },
+      ],
+    },
+  },
+  {
+    id: 'haradinaj',
+    name: 'Familja Haradinaj',
+    place: 'Gllogjan, Deçan',
+    body: {
+      sq: 'Dy vëllezër ranë në altarin e lirisë — Luani (maj 1997) dhe Shkëlzeni (prill 1999) — ndërsa Gllogjani u bë epiqendra e Zonës Operative të Dukagjinit.',
+      en: 'Two brothers fell on the altar of freedom — Luan (May 1997) and Shkëlzen (April 1999) — while Gllogjan became the epicenter of the Dukagjin Operational Zone.',
+    },
+    members: ['luan-haradinaj', 'shkelzen-haradinaj'],
+    source: 'https://en.wikipedia.org/wiki/Shk%C3%ABlzen_Haradinaj',
+    dossier: {
+      era: { sq: 'Zona Operative e Dukagjinit · 1997–1999', en: 'Dukagjin Operational Zone · 1997–1999' },
+      sacrifice: { sq: 'Luan Haradinaj (1997), Shkëlzen Haradinaj (1999) & Enver Haradinaj', en: 'Luan Haradinaj, Shkëlzen Haradinaj & Enver Haradinaj' },
+      chronicle: {
+        sq: 'Familja Haradinaj nga Gllogjani u vu e tëra në shërbim të Ushtrisë Çlirimtare të Kosovës që në ditët e para të armatosjes. Luan Haradinaj ra më 6 maj 1997 në kufirin shqiptaro-shqiptar teksa sillte armatim për UÇK-në. Më 24 mars 1998, në Betejën e Gllogjanit (Epopeja e Dukagjinit), kulla e familjes u kthye në bastion të pathyeshëm. Më 16 prill 1999, gjenerali Shkëlzen Haradinaj ra heroikisht në malet e Maznikut duke mbrojtur mijëra civilë të zhvendosur.',
+        en: 'The Haradinaj family of Gllogjan committed fully to the KLA from its earliest days. Luan Haradinaj fell on 6 May 1997 bringing arms across the border. On 24 March 1998, the Battle of Gllogjan ignited the Dukagjin front. On 16 April 1999, Shkëlzen Haradinaj fell in the Maznik mountains shielding thousands of displaced civilians.',
+      },
+      liberationRole: {
+        sq: 'Qëndresa e 24 marsit 1998 në Gllogjan hapi frontin e dytë të madh të UÇK-së pas Drenicës, duke organizuar mbrojtjen e mbarë Rrafshit të Dukagjinit deri në çlirimin e vendit.',
+        en: 'The 24 March 1998 Battle of Gllogjan opened the KLA’s second major front after Drenica, defending the entire Dukagjin plain until liberation.',
+      },
+      legacy: {
+        sq: '24 marsi shënohet çdo vit si Epopeja e Dukagjinit, ndërsa emrat e Luanit dhe Shkëlzenit simbolizojnë trimërinë dhe mbrojtjen e popullatës civile.',
+        en: '24 March is commemorated yearly as the Epic of Dukagjin, honoring Luan and Shkëlzen’s bravery.',
+      },
+      keyDates: [
+        { date: '06.05.1997', event: { sq: 'Rënia e Luan Haradinajt në Qafëmullar në mision furnizimi të UÇK-së.', en: 'Fall of Luan Haradinaj on a KLA supply mission.' } },
+        { date: '24.03.1998', event: { sq: 'Epopeja e Dukagjinit — beteja frontale në Gllogjan.', en: 'Epic of Dukagjin — frontal battle in Gllogjan.' } },
+        { date: '16.04.1999', event: { sq: 'Rënia e Shkëlzen Haradinajt duke mbrojtur civilët në Maznik.', en: 'Fall of Shkëlzen Haradinaj defending civilians in Maznik.' } },
+      ],
+    },
+  },
+  {
+    id: 'meha',
+    name: 'Familja Meha',
+    place: 'Prekaz i Epërm, Skënderaj',
+    body: {
+      sq: 'Më 13 maj 1981 Tahiri dhe babai i tij Nebihu qëndruan deri në fishekun e fundit në kullën e rrethuar — shkëndija që frymëzoi themeluesit e UÇK-së.',
+      en: 'On 13 May 1981 Tahir and his father Nebih held out to the last bullet in their besieged tower — the spark that inspired the KLA’s founders.',
+    },
+    members: ['nebih-meha', 'tahir-meha'],
+    source: 'https://en.wikipedia.org/wiki/Tahir_Meha',
+    dossier: {
+      era: { sq: 'Pararendësit e Armatosur · 13 Maj 1981', en: 'Armed Forerunners · 13 May 1981' },
+      sacrifice: { sq: 'Nebih Meha & Tahir Meha (babë e bir)', en: 'Nebih Meha & Tahir Meha (father and son)' },
+      chronicle: {
+        sq: 'Në kulmin e shtypjes pas demonstratave të pranverës së vitit 1981, njësitë speciale jugosllave me blindë rrethuan kullën e Nebih dhe Tahir Mehës në Prekaz. Për orë të tëra, babë e bir refuzuan nënshtrimin dhe luftuan me një vendosmëri që tronditi mbarë regjimin jugosllav.',
+        en: 'At the height of repression following the 1981 protests, Yugoslav armored special units surrounded Nebih and Tahir Meha’s tower in Prekaz. For hours, father and son refused subjugation and fought with a resolve that shook the regime.',
+      },
+      liberationRole: {
+        sq: 'Qëndresa e Tahir dhe Nebih Mehës dëshmoi se shqiptarët nuk dorëzohen para dhunës — ajo u bë frymëzim i drejtpërdrejtë për Adem Jasharin dhe brezin që formoi UÇK-në.',
+        en: 'Their stand proved Albanians would not bow to violence, directly inspiring Adem Jashari and the generation that founded the KLA.',
+      },
+      legacy: {
+        sq: 'Emri i Tahir e Nebih Mehës jeton në këngë, rrugë e shkolla si rrënja e parë e rezistencës së armatosur moderne në Drenicë.',
+        en: 'Their names live on across schools, streets, and memory as the root of modern armed resistance in Drenica.',
+      },
+      keyDates: [
+        { date: '13.05.1981', event: { sq: 'Beteja e Kullës së Mehajve në Prekaz — rënia e Nebihut dhe Tahirit.', en: 'Battle of the Meha Tower in Prekaz.' } },
+      ],
+    },
+  },
+  {
+    id: 'gervalla',
+    name: 'Familja Gërvalla',
+    place: 'Dubovik, Deçan',
+    body: {
+      sq: 'Vëllezërit Jusuf dhe Bardhosh Gërvalla, bashkë me Kadri Zekën, u vranë në mërgim më 17 janar 1982. Ata hodhën themelet politike dhe ideore të UÇK-së.',
+      en: 'Brothers Jusuf and Bardhosh Gërvalla, alongside Kadri Zeka, were assassinated in exile on 17 January 1982. They laid the political and ideological foundations of the KLA.',
+    },
+    members: ['jusuf-gervalla', 'bardhosh-gervalla', 'kadri-zeka'],
+    source: 'https://en.wikipedia.org/wiki/Jusuf_G%C3%ABrvalla',
+    dossier: {
+      era: { sq: 'Themelet Ideore të Lirisë · 1982', en: 'Ideological Foundations of Freedom · 1982' },
+      sacrifice: { sq: 'Jusuf Gërvalla, Bardhosh Gërvalla & Kadri Zeka', en: 'Jusuf Gërvalla, Bardhosh Gërvalla & Kadri Zeka' },
+      chronicle: {
+        sq: 'Poet, gazetar, muzikant dhe veprimtar i palodhur, Jusuf Gërvalla së bashku me vëllanë Bardhoshin dhe bashkëveprimtarin Kadri Zeka bashkuan lëvizjen kombëtare shqiptare në mërgim në Lëvizjen Popullore të Kosovës (LPK). Më 17 janar 1982, agjentët e shërbimit sekret jugosllav (UDB) i vranë në pritë në Untergruppenbach të Gjermanisë, pikërisht natën kur kishin arritur bashkimin e organizatave çlirimtare.',
+        en: 'Poet, journalist, and activist Jusuf Gërvalla, with his brother Bardhosh and Kadri Zeka, united the Albanian national movement in exile. On 17 January 1982, Yugoslav secret service agents assassinated them in Germany on the very night they unified the liberation organizations.',
+      },
+      liberationRole: {
+        sq: 'Nga bashkimi që organizuan Jusufi, Bardhoshi dhe Kadriu lindi LPK-ja — struktura politike që një dekadë më vonë themeloi dhe mbështeti Ushtrinë Çlirimtare të Kosovës (UÇK).',
+        en: 'The movement they united became the LPK — the political structure that a decade later founded and sustained the Kosovo Liberation Army.',
+      },
+      legacy: {
+        sq: 'Kulla e Gërvallajve në Dubovik dhe vargjet e Jusufit mbeten simbol i intelektualit që vuri penën dhe jetën në shërbim të lirisë.',
+        en: 'The Gërvalla Tower in Dubovik and Jusuf’s writings remain symbols of intellectuals who gave everything for freedom.',
+      },
+      keyDates: [
+        { date: '17.01.1982', event: { sq: 'Atentati në Untergruppenbach (Gjermani) — rënia e Jusufit, Bardhoshit dhe Kadri Zekës.', en: 'Assassination in Untergruppenbach, Germany.' } },
+      ],
+    },
+  },
+  {
+    id: 'fazliu',
+    name: 'Familja Fazliu',
+    place: 'Llaushë, Podujevë',
+    body: {
+      sq: 'Fahriu ra në Prishtinë më 1989; nëntë vjet më vonë, në maj 1998, ra edhe vëllai i tij Bahriu — dy breza të një familjeje të pandarë nga ideali i lirisë.',
+      en: 'Fahri fell in Pristina in 1989; nine years later, in May 1998, his brother Bahri also fell — one family inseparable from the ideal of freedom.',
+    },
+    members: ['fahri-fazliu', 'bahri-fazliu'],
+    source: 'https://en.wikipedia.org/wiki/Bahri_Fazliu',
+    dossier: {
+      era: { sq: 'Qëndresa e Llapit · 1989–1998', en: 'Resistance of Llap · 1989–1998' },
+      sacrifice: { sq: 'Fahri Fazliu (1989) & Bahri Fazliu — Gzimi (1998)', en: 'Fahri Fazliu (1989) & Bahri Fazliu (1998)' },
+      chronicle: {
+        sq: 'Më 2 nëntor 1989, Fahri Fazliu dhe Afrim Zhitia luftuan me orë të tëra në Bregun e Diellit në Prishtinë kundër forcave policore serbe, duke u bërë dëshmorët e parë të rezistencës së armatosur urbane. Nëntë vjet më vonë, më 7 maj 1998, vëllai i tij Bahri Fazliu ("Gzimi"), kryeredaktor i gazetës çlirimtare "Çlirimi" dhe luftëtar i UÇK-së, ra në Bogiqe në trekëndëshin kufitar Kosovë–Shqipëri–Mal i Zi.',
+        en: 'On 2 November 1989, Fahri Fazliu and Afrim Zhitia fought Serbian police for hours in Pristina’s Bregu i Diellit. Nine years later, on 7 May 1998, his brother Bahri Fazliu, editor of the underground newspaper "Çlirimi" and KLA fighter, fell at Bogiqe.',
+      },
+      liberationRole: {
+        sq: 'Vëllezërit Fazliu lidhën rezistencën ilegale të viteve ’80 me luftën e hapur të UÇK-së, duke kombinuar fjalën e lirë të shtypit ilegal me pushkën e çlirimit.',
+        en: 'The Fazliu brothers bridged the 1980s underground resistance with the open KLA war, uniting the free press with armed liberation.',
+      },
+      legacy: {
+        sq: 'Të dy vëllezërit janë shpallur "Heronj të Kosovës" dhe prehen së bashku si shembull i besnikërisë ndaj atdheut.',
+        en: 'Both brothers were declared "Heroes of Kosovo" and rest together as emblems of devotion.',
+      },
+      keyDates: [
+        { date: '02.11.1989', event: { sq: 'Rënia heroike e Fahri Fazliut dhe Afrim Zhitisë në Prishtinë.', en: 'Heroic fall of Fahri Fazliu and Afrim Zhitia in Pristina.' } },
+        { date: '07.05.1998', event: { sq: 'Rënia e Bahri Fazliut në Bogiqe.', en: 'Fall of Bahri Fazliu at Bogiqe.' } },
+      ],
+    },
+  },
+  {
+    id: 'pajaziti',
+    name: 'Familja Pajaziti',
+    place: 'Orllan, Podujevë',
+    body: {
+      sq: 'Familja e Zahir Pajazitit, komandantit të parë të rënë të UÇK-së. Shtëpia e tyre në Orllan ishte bazë logjistike dhe strehë e bërthamave të para çlirimtare.',
+      en: 'The family of Zahir Pajaziti, the first fallen commander of the KLA. Their home in Orllan was a logistics base and shelter for the earliest liberation units.',
+    },
+    members: ['zahir-pajaziti'],
+    source: 'https://en.wikipedia.org/wiki/Zahir_Pajaziti',
+    dossier: {
+      era: { sq: 'Themeluesit e UÇK-së · 31 Janar 1997', en: 'Founders of the KLA · 31 January 1997' },
+      sacrifice: { sq: 'Zahir Pajaziti — Hero i Kosovës (bashkë me Hakif Zejnullahun & Edmond Hoxhën)', en: 'Zahir Pajaziti — Hero of Kosovo' },
+      chronicle: {
+        sq: 'Shtëpia e familjes Pajaziti në Orllan të Llapit u bë një nga pikat e para të organizimit ushtarak të Ushtrisë Çlirimtare të Kosovës. Zahir Pajaziti, një nga komandantët më strategjikë të bërthamave të para, koordinoi aksionet e para kundër aparatit represiv serb. Më 31 janar 1997, në Pestovë të Vushtrrisë, ai ra në pritë bashkë me Hakif Zejnullahun dhe Edmond Hoxhën.',
+        en: 'The Pajaziti home in Orllan was among the very first military hubs of the KLA. Commander Zahir Pajaziti coordinated early operations against the repressive Serbian apparatus before falling in an ambush in Pestovë on 31 January 1997 alongside Hakif Zejnullahu and Edmond Hoxha.',
+      },
+      liberationRole: {
+        sq: 'Rënia e Zahir Pajazitit, Hakif Zejnullahut dhe Edmond Hoxhës më 31 janar 1997 i tregoi mbarë Kosovës se Ushtria Çlirimtare e Kosovës tashmë ekzistonte dhe vepronte në terren.',
+        en: 'Their fall on 31 January 1997 signaled across Kosovo that the KLA was already organized and active on the ground.',
+      },
+      legacy: {
+        sq: 'Sheshi qendror i Prishtinës mban emrin dhe shtatoren e Zahir Pajazitit — zemra e kryeqytetit të lirë.',
+        en: 'Pristina’s central square bears Zahir Pajaziti’s name and monument — the heart of the free capital.',
+      },
+      keyDates: [
+        { date: '31.01.1997', event: { sq: 'Rënia e Zahir Pajazitit, Hakif Zejnullahut dhe Edmond Hoxhës në Pestovë.', en: 'Fall of Zahir Pajaziti, Hakif Zejnullahu and Edmond Hoxha in Pestovë.' } },
+      ],
+    },
+  },
+  {
+    id: 'ramadani',
+    name: 'Familja Ramadani',
+    place: 'Zhegër, Gjilan',
+    body: {
+      sq: 'Familja e Agim Ramadanit «Katana», strategut dhe piktorit që theu kufirin shqiptaro-shqiptar në Kosharë — një nga fitoret më të lavdishme të UÇK-së.',
+      en: 'The family of Agim Ramadani “Katana”, the strategist and artist who broke the Albanian-Albanian border at Koshare — one of the KLA’s greatest victories.',
+    },
+    members: ['agim-ramadani'],
+    source: 'https://en.wikipedia.org/wiki/Agim_Ramadani',
+    dossier: {
+      era: { sq: 'Beteja e Koshares · Prill 1999', en: 'Battle of Koshare · April 1999' },
+      sacrifice: { sq: 'Agim Ramadani «Katana» — Hero i Kosovës', en: 'Agim Ramadani “Katana” — Hero of Kosovo' },
+      chronicle: {
+        sq: 'Oficer me arsimim të lartë ushtarak, poet dhe piktor i talentuar, Agim Ramadani la jetën e qetë në Zvicër me familjen për t’iu bashkuar luftës çlirimtare. Si kryeshef i shtabit të Brigadës 138, ai hartoi planin ushtarak të Operacionit "Shigjeta" dhe më 9 prill 1999 udhëhoqi thyerjen historike të kufirit të vendosur padrejtësisht më 1913. Ra heroikisht më 11 prill 1999 në Rrasë të Koshares.',
+        en: 'A trained military officer, poet, and painter, Agim Ramadani left a peaceful life in Switzerland to join the liberation war. Leading the 138th Brigade’s planning, he spearheaded the historic 9 April 1999 breakthrough of the border at Koshare before falling heroically on 11 April 1999.',
+      },
+      liberationRole: {
+        sq: 'Thyerja e kufirit në Kosharë u dha zemër qindra mijëra shqiptarëve dhe hapi korridorin strategjik të furnizimit për UÇK-në në fazën finale të çlirimit.',
+        en: 'Breaking the border at Koshare uplifted hundreds of thousands of Albanians and opened a decisive supply corridor in the war’s final phase.',
+      },
+      legacy: {
+        sq: 'Brigada 138 mori emrin e tij, ndërsa Kompleksi Memorial i Koshares është simbol i bashkimit dhe fitores ushtarake të UÇK-së.',
+        en: 'The 138th Brigade took his name, and the Koshare Memorial stands as a symbol of unity and victory.',
+      },
+      keyDates: [
+        { date: '09.04.1999', event: { sq: 'Thyerja historike e kufirit shqiptaro-shqiptar në Kosharë.', en: 'Historic breaking of the border at Koshare.' } },
+        { date: '11.04.1999', event: { sq: 'Rënia heroike e Agim Ramadanit «Katana» në Rrasë të Koshares.', en: 'Heroic fall of Agim Ramadani “Katana”.' } },
+      ],
+    },
+  },
+  {
+    id: 'krasniqi',
+    name: 'Familja Krasniqi',
+    place: 'Çabiq, Klinë',
+    body: {
+      sq: 'Familja e Mujë Krasniqit «Kapuçi», komandantit të Brigadës 113. Bashkë me vëllanë Alinë dhe bashkëluftëtarët, e kthyen Drenicën dhe Pashtrikun në mburojë lirie.',
+      en: 'The family of Mujë Krasniqi “Kapuçi”, commander of the 113th Brigade. With his brother Ali and comrades, they made Drenica and Pashtrik a shield of freedom.',
+    },
+    members: ['muje-krasniqi'],
+    source: 'https://en.wikipedia.org/wiki/Muj%C3%AB_Krasniqi',
+    dossier: {
+      era: { sq: 'Brigada 113 & Pashtriku · 1998', en: '113th Brigade & Pashtrik · 1998' },
+      sacrifice: { sq: 'Mujë Krasniqi «Kapuçi» & 41 bashkëluftëtarë në Pashtrik', en: 'Mujë Krasniqi “Kapuçi” & 41 comrades at Pashtrik' },
+      chronicle: {
+        sq: 'Mujë Krasniqi «Kapuçi» ishte një nga tre luftëtarët që më 28 nëntor 1997 dolën publikisht me uniformën e UÇK-së në Llaushë, duke njoftuar botën për Ushtrinë Çlirimtare të Kosovës. Si komandant i Brigadës 113, ai u plagos disa herë në beteja dhe u kthye sërish në front. Më 14 dhjetor 1998, në acar të egër dimri në Pashtrik, ai ra heroikisht bashkë me 41 bashkëluftëtarë duke sjellë armatim për Drenicën.',
+        en: 'Mujë Krasniqi “Kapuçi” was one of the three fighters who appeared publicly in KLA uniform on 28 November 1997 in Llaushë. As commander of the 113th Brigade, he returned to the front despite wounds, falling heroically on 14 December 1998 at Pashtrik alongside 41 comrades.',
+      },
+      liberationRole: {
+        sq: 'Dalja e parë publike e UÇK-së në Llaushë dhe udhëheqja e Brigadës 113 e kthyen Mujë Krasniqin në ikonë të disiplinës, guximit dhe sakrificës ushtarake.',
+        en: 'The KLA’s first public appearance in Llaushë and his command of the 113th Brigade made Mujë Krasniqi an icon of courage.',
+      },
+      legacy: {
+        sq: '14 dhjetori kujtohet çdo vit në mbarë Kosovën si dita e 42 dëshmorëve të Pashtrikut, me Komandant Kapuçin në ballë.',
+        en: '14 December is commemorated across Kosovo honoring the 42 martyrs of Pashtrik led by Commander Kapuçi.',
+      },
+      keyDates: [
+        { date: '28.11.1997', event: { sq: 'Dalja e parë publike e UÇK-së në Llaushë (me Rexhep Selimin dhe Daut Haradinajn).', en: 'First public appearance of the KLA in Llaushë.' } },
+        { date: '14.12.1998', event: { sq: 'Rënia heroike e Mujë Krasniqit dhe 41 bashkëluftëtarëve në Pashtrik.', en: 'Heroic fall of Mujë Krasniqi and 41 comrades at Pashtrik.' } },
+      ],
+    },
+  },
 ];
 
 /** The case that the UÇK fought a war of liberation — each point a fact with its source. */

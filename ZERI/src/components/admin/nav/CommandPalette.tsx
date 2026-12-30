@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CornerDownLeft, Search } from 'lucide-react';
+import { CornerDownLeft, FileText, Heart, HeartPulse, Megaphone, Newspaper, Search } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
 import { cn } from '../../../lib/utils';
 import type { AdminSection } from '../../../lib/adminPermissions';
 import { moveIndex, searchSections } from '../../../lib/adminNav';
+import { useStore } from '../../../lib/store';
+import { trackingIdOf } from '../../../lib/trackingId';
 import { NAV_GROUPS, type NavSection } from './navConfig';
 
 /**
@@ -28,8 +30,9 @@ export function CommandPalette({
   sections: readonly NavSection[];
   activeId: AdminSection;
   badges: Partial<Record<AdminSection, number>>;
-  onSelect: (id: AdminSection) => void;
+  onSelect: (id: AdminSection, params?: Record<string, string>) => void;
 }) {
+  const reports = useStore((s) => s.reports);
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -37,6 +40,86 @@ export function CommandPalette({
   const returnFocusTo = useRef<HTMLElement | null>(null);
 
   const results = useMemo(() => searchSections(sections, query), [sections, query]);
+
+  // Global live record & Track-ID quick jumps (ZQ-, HC-, DN-, LJ-, RK-)
+  const recordHits = useMemo(() => {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const upper = q.toUpperCase();
+    const hits: Array<{
+      key: string;
+      section: AdminSection;
+      params?: Record<string, string>;
+      title: string;
+      hint: string;
+      badge: string;
+      icon: typeof FileText;
+    }> = [];
+
+    const allowed = new Set(sections.map((s) => s.id));
+
+    if (upper.startsWith('HC-') && allowed.has('health')) {
+      hits.push({
+        key: `jump-hc-${upper}`,
+        section: 'health',
+        title: `Hap Regjistrin Shëndetësor për ${upper}`,
+        hint: 'Kërko rastin konfidencial mjekësor',
+        badge: 'HC-ID',
+        icon: HeartPulse,
+      });
+    } else if (upper.startsWith('DN-') && allowed.has('donations')) {
+      hits.push({
+        key: `jump-dn-${upper}`,
+        section: 'donations',
+        title: `Hap Donacionet për ${upper}`,
+        hint: 'Verifiko aplikimin humanitar',
+        badge: 'DN-ID',
+        icon: Heart,
+      });
+    } else if (upper.startsWith('LJ-') && allowed.has('news')) {
+      hits.push({
+        key: `jump-lj-${upper}`,
+        section: 'news',
+        title: `Hap Redaksinë e Lajmeve për ${upper}`,
+        hint: 'Shqyrto sinjalizimin qytetar',
+        badge: 'LJ-ID',
+        icon: Newspaper,
+      });
+    } else if (upper.startsWith('RK-') && allowed.has('ads')) {
+      hits.push({
+        key: `jump-rk-${upper}`,
+        section: 'ads',
+        title: `Hap Kërkesat e Reklamave për ${upper}`,
+        hint: 'Shiko rezervimin komercial',
+        badge: 'RK-ID',
+        icon: Megaphone,
+      });
+    }
+
+    if (allowed.has('reports') && reports.length > 0) {
+      const needle = q.toLowerCase();
+      for (const r of reports) {
+        const tid = trackingIdOf(r);
+        if (
+          tid.toLowerCase().includes(needle) ||
+          (r.title || '').toLowerCase().includes(needle) ||
+          (r.location?.municipality || '').toLowerCase().includes(needle)
+        ) {
+          hits.push({
+            key: `rep-${r.id}`,
+            section: 'reports',
+            params: { open: r.id },
+            title: r.title || tid,
+            hint: `${r.location?.municipality || 'Kosovë'} · ${r.status}`,
+            badge: `#${tid}`,
+            icon: FileText,
+          });
+          if (hits.length >= 6) break;
+        }
+      }
+    }
+    return hits;
+  }, [query, reports, sections]);
 
   // Fresh state each time it opens; give focus back to where the person was.
   useEffect(() => {
@@ -107,7 +190,7 @@ export function CommandPalette({
             value={query}
             onChange={event => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={dt(`Shkruaj çfarë kërkon: raporte, staf, spitale, njoftim…`)}
+            placeholder="Kërko faqe ose Track-ID (ZQ-, HC-, DN-, LJ-, RK-), komunë, raport…"
             aria-label={dt(`Kërko faqe`)}
             role="combobox"
             aria-expanded="true"
@@ -120,7 +203,43 @@ export function CommandPalette({
         </div>
 
         <ul id="palette-results" ref={listRef} role="listbox" className="max-h-[min(24rem,55vh)] overflow-y-auto p-2">
-          {results.length === 0 ? (
+          {recordHits.length > 0 && (
+            <li role="presentation" className="mb-2 border-b border-slate-100 pb-2 dark:border-white/10">
+              <p className="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-400">
+                Dosje & Kode Live ({recordHits.length})
+              </p>
+              <div className="space-y-0.5">
+                {recordHits.map((hit) => {
+                  const HitIcon = hit.icon;
+                  return (
+                    <button
+                      key={hit.key}
+                      type="button"
+                      onClick={() => {
+                        onSelect(hit.section, hit.params);
+                        onClose();
+                      }}
+                      className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-blue-50 dark:hover:bg-blue-950/35"
+                    >
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
+                        <HitIcon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-sm font-bold text-slate-900 dark:text-white">{hit.title}</span>
+                          <span className="shrink-0 rounded-md bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-black text-white dark:bg-white dark:text-slate-950">
+                            {hit.badge}
+                          </span>
+                        </span>
+                        <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{hit.hint}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </li>
+          )}
+          {results.length === 0 && recordHits.length === 0 ? (
             <li className="px-3 py-8 text-center text-sm text-slate-400">
               {dt(`Asnjë faqe nuk përputhet me`)} “{query}”.
             </li>

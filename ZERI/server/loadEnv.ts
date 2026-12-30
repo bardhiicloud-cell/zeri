@@ -25,7 +25,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 /** Files to try, most specific first. A later file never overwrites an earlier one. */
-const ENV_FILES = ['.env.local', '.env'];
+const ENV_FILES = ['.env.local', '.env', '../.env', '/etc/secrets/.env.local', '/etc/secrets/.env'];
 
 let loaded = false;
 

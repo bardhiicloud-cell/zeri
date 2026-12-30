@@ -43,7 +43,7 @@
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "framer-motion": "^12.42.2",
-    "glob": "^13.0.6",
+    "glob": "^14.0.9",
     "helmet": "^8.3.0",
     "hpp": "^0.2.3",
     "leaflet": "^1.9.4",
@@ -96,6 +96,7 @@
     "vitest": "^3.2.7"
   },
   "overrides": {
-    "@grpc/grpc-js": "^1.14.6"
+    "@grpc/grpc-js": "^1.14.6",
+    "qs": "^6.17.2"
   }
 }

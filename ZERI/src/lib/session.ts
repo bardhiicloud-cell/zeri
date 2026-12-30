@@ -62,6 +62,12 @@ export function createTrackingId(prefix: string, sourceId?: string): string {
   return `${normalizedPrefix}-${dateStamp}-${suffix}`;
 }
 
+export interface GuestReportMediaItem {
+  url: string;
+  type: 'image' | 'video' | 'document' | 'audio';
+  name?: string;
+}
+
 export interface GuestReportRecord {
   id: string;
   trackingId: string;
@@ -69,17 +75,22 @@ export interface GuestReportRecord {
   description?: string;
   category?: string;
   topicCategory?: string;
+  urgency?: string;
+  address?: string;
+  responsibleInstitution?: string;
+  images?: string[];
+  media?: GuestReportMediaItem[];
   status?: string;
   municipality?: string;
   createdAt: string;
 }
 
-const GUEST_REPORTS_KEY = 'zq_guest_report_history';
+const GUEST_REPORTS_STORAGE = 'zq_guest_report_history';
 
 export function getGuestReportHistory(): GuestReportRecord[] {
   if (typeof window === 'undefined') return [];
   try {
-    const raw = localStorage.getItem(GUEST_REPORTS_KEY);
+    const raw = localStorage.getItem(GUEST_REPORTS_STORAGE);
     return raw ? JSON.parse(raw) : [];
   } catch {
     return [];
@@ -90,6 +101,14 @@ export function saveGuestReportHistory(entry: GuestReportRecord): GuestReportRec
   if (typeof window === 'undefined') return [];
   const current = getGuestReportHistory();
   const next = [entry, ...current.filter(item => item.trackingId !== entry.trackingId && item.id !== entry.id)].slice(0, 30);
-  localStorage.setItem(GUEST_REPORTS_KEY, JSON.stringify(next));
+  try {
+    localStorage.setItem(GUEST_REPORTS_STORAGE, JSON.stringify(next));
+  } catch {
+    try {
+      localStorage.setItem(GUEST_REPORTS_STORAGE, JSON.stringify(next.slice(0, 10)));
+    } catch {
+      /* storage quota full */
+    }
+  }
   return next;
 }

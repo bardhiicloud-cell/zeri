@@ -6,8 +6,7 @@ import { useStore } from '../lib/store';
 import { motion } from 'framer-motion';
 import {
   TrendingUp, Users, CheckCircle2,
-  AlertCircle, Activity, Filter, MapPin, Download, CheckSquare, Clock, FileText,
-  Sparkles, ArrowUpRight, ArrowDownRight, RefreshCw, Radio, Search, X,
+  AlertCircle, Activity, Filter, MapPin, Download, CheckSquare, Clock, FileText, ArrowUpRight, ArrowDownRight, RefreshCw, Radio, Search, X,
   BarChart3, ShieldCheck, Printer, Scale, Layers, Camera, ThumbsUp, RotateCcw, ExternalLink, FileSpreadsheet, Braces, Copy, Check, Info
 } from 'lucide-react';
 import {
@@ -21,6 +20,7 @@ import toast from 'react-hot-toast';
 import AdBanner from '../components/AdBanner.tsx';
 import type { Report } from '../types';
 import { getReportTopic, getReportTopicLabel, getReportTopicValue, getReportTopicValueLabel, REPORT_TOPICS } from '../lib/reportTopics';
+import { MunicipalityShield } from '../components/MunicipalityShield';
 
 const COLORS = ['#1d4ed8', '#10b981', '#f59e0b', '#e11d48', '#0ea5e9', '#7c3aed', '#64748b'];
 const chartTooltipStyle: React.CSSProperties = {
@@ -163,10 +163,10 @@ export default function StatisticsPage() {
   const [activeSection, setActiveSection] = useState<ViewSection>('all');
   const [trendMode, setTrendMode] = useState<'daily' | 'cumulative'>('daily');
 
-  // Municipality leaderboard & 1-on-1 comparator state
+  // Municipality leaderboard & 1-on-1 comparator state (default true so all 38 municipalities always show!)
   const [muniSearch, setMuniSearch] = useState('');
   const [muniSort, setMuniSort] = useState<MuniSortKey>('total');
-  const [showAll38Municipalities, setShowAll38Municipalities] = useState(false);
+  const [showAll38Municipalities, setShowAll38Municipalities] = useState(true);
   const [compareMuniA, setCompareMuniA] = useState<string>('Prishtinë');
   const [compareMuniB, setCompareMuniB] = useState<string>('Prizren');
 
@@ -846,7 +846,7 @@ export default function StatisticsPage() {
       }));
 
       const generatedAt = new Date().toLocaleString('sq-AL');
-      const html = `<!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dosja e raportimeve · Zëri Qytetarëve</title>
+      const html = `<!doctype html><html lang="sq"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; media-src data: https:; style-src 'unsafe-inline';"><title>Dosja e raportimeve · Zëri Qytetarëve</title>
         <style>
           :root{font-family:Arial,Helvetica,sans-serif;color:#172033;background:#eef3f8}*{box-sizing:border-box}body{margin:0;padding:32px}.page{max-width:1000px;margin:auto}.brand{padding:30px;border-radius:20px;background:#0f2a44;color:#fff}.brand h1{margin:0 0 8px;font-size:30px}.brand p{margin:0;color:#cbd5e1}.report{margin:24px 0;padding:28px;border:1px solid #d9e2ec;border-radius:18px;background:#fff;break-inside:avoid}.eyebrow{font-size:11px;font-weight:bold;letter-spacing:.15em;color:#2563eb}.report h2{margin:8px 0 18px;font-size:25px}.summary{color:#475569}.metadata{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:20px 0}.meta{padding:12px;border:1px solid #e2e8f0;border-radius:10px}.meta dt{font-size:10px;font-weight:bold;text-transform:uppercase;color:#64748b}.meta dd{margin:5px 0 0;overflow-wrap:anywhere;font-size:13px;font-weight:600}.report section{margin-top:22px}.report h3{margin:0 0 10px;font-size:16px}.description{white-space:pre-wrap;line-height:1.65}.media{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.media figure{margin:0;padding:10px;border:1px solid #e2e8f0;border-radius:12px}.media img,.media video{display:block;width:100%;max-height:480px;object-fit:contain;background:#0f172a;border-radius:8px}.media figcaption{margin-top:8px;font-size:12px;color:#475569}.unavailable{background:#fff7ed}.timeline{padding-left:22px}.timeline li{margin:12px 0;padding-left:4px}.timeline li span{margin-left:10px;color:#64748b;font-size:12px}.muted,footer{color:#64748b}.report footer{margin-top:20px;border-top:1px solid #e2e8f0;padding-top:12px;font-size:11px}@media(max-width:620px){body{padding:12px}.report{padding:18px}.metadata{grid-template-columns:1fr}.brand h1{font-size:24px}}@media print{body{padding:0;background:#fff}.brand,.report{border-radius:0}.report{margin:0 0 16px;box-shadow:none}.report header,.report section{break-inside:avoid}a{color:#1d4ed8}}
         </style></head><body><main class="page"><header class="brand"><h1>Dosja e raportimeve</h1><p>Zëri Qytetarëve · ${selectedReports.length} raportim(e) · Gjeneruar më ${escapeHtml(generatedAt)}</p><p>Dokument për informim dhe përcjellje. Informacioni pasqyron të dhënat e dukshme në platformë në momentin e shkarkimit.</p></header>
@@ -896,8 +896,8 @@ export default function StatisticsPage() {
               <AuraStats
                 items={[
                   { value: selectedMunicipality === 'Të gjitha' ? '38' : '1', label: dt('Komuna në fokus') },
-                  { value: `${stats.rate}%`, label: dt('Efikasiteti aktual') },
-                  { value: stats.mediaRate ? `${stats.mediaRate}%` : '—', label: dt('Me dëshmi vizuale') },
+                  { value: stats.totalReports > 0 ? `${stats.rate}%` : '≤ 72h', label: stats.totalReports > 0 ? dt('Efikasiteti aktual') : 'Standardi SLA' },
+                  { value: 'CSV · JSON', label: 'Të Dhëna të Hapura' },
                 ]}
               />
             }
@@ -923,13 +923,16 @@ export default function StatisticsPage() {
         </div>
 
         {/* 2. SECTION VIEW TABS + EXPORT ACTION BAR */}
-        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between print:hidden">
-          <nav aria-label={dt('Seksionet analitike')} className="flex flex-wrap items-center gap-1.5">
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-sm dark:border-white/10 dark:bg-slate-900 xl:flex-row xl:items-center xl:justify-between print:hidden">
+          <nav
+            aria-label={dt('Seksionet analitike')}
+            className="hide-scrollbar flex items-center gap-1 overflow-x-auto rounded-xl bg-slate-100/90 p-1 dark:bg-slate-800/80"
+          >
             {([
               ['all', 'Pamja e Plotë', Layers],
-              ['trends', 'Trendet & Sektorët', BarChart3],
-              ['municipalities', '38 Komunat & Krahasimi', Scale],
-              ['operations', 'Operacionet & Cilësia', Clock],
+              ['trends', 'Trendet', BarChart3],
+              ['municipalities', '38 Komunat', Scale],
+              ['operations', 'Operacionet', Clock],
               ['dossier', 'Dosja & Open Data', FileText],
             ] as const).map(([id, label, Icon]) => {
               const active = activeSection === id;
@@ -939,13 +942,13 @@ export default function StatisticsPage() {
                   type="button"
                   onClick={() => setActiveSection(id)}
                   aria-pressed={active}
-                  className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-black transition ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-extrabold transition ${
                     active
                       ? 'bg-blue-700 text-white shadow-sm dark:bg-blue-500'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                      : 'text-slate-700 hover:bg-white/80 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-700/80 dark:hover:text-white'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   {dt(label)}
                 </button>
               );
@@ -1011,7 +1014,52 @@ export default function StatisticsPage() {
           </div>
         </div>
 
-        {/* 2B. TRANSPARENCY & METHODOLOGY BAR (PLAIN ALBANIAN) */}
+        {/* Focused View Header when user switches away from Pamja e Plotë so the ENTIRE page swaps immediately */}
+        {activeSection !== 'all' && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200/80 bg-blue-50/60 px-4 py-3 dark:border-blue-500/25 dark:bg-blue-950/30 print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-black text-white">
+                {activeSection === 'trends'
+                  ? 'Trendet & Grafikat'
+                  : activeSection === 'municipalities'
+                    ? 'Renditja e 38 Komunave'
+                    : activeSection === 'operations'
+                      ? 'Operacionet & SLA'
+                      : 'Dosja Offline & Open Data'}
+              </span>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                {selectedMunicipality === 'Të gjitha' ? 'Gjithë Kosova (38 komuna)' : selectedMunicipality} · {stats.totalReports} raportime
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Komuna"
+                value={selectedMunicipality}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setSelectedMunicipality(value);
+                  setUserMunicipality(value === 'Të gjitha' ? ALL_SCOPE : value);
+                }}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"
+              >
+                <option value="Të gjitha">Të Gjitha Komunat</option>
+                {KOSOVO_MUNICIPALITIES.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => setActiveSection('all')}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-white/15 dark:bg-slate-900 dark:text-slate-200"
+              >
+                ← Pamja e Plotë
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* 2B. TRANSPARENCY & METHODOLOGY BAR (Only on Pamja e Plotë & Dosja) */}
+        {(activeSection === 'all' || activeSection === 'dossier') && (
         <div className="mb-5 overflow-hidden rounded-[22px] border border-slate-200/80 bg-white/95 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-slate-900/90 print:hidden">
           <button
             type="button"
@@ -1066,8 +1114,11 @@ export default function StatisticsPage() {
             </div>
           )}
         </div>
+        )}
 
-        {/* 3. MULTI-DIMENSIONAL FILTER COMMAND BAR */}
+        {/* 3. MULTI-DIMENSIONAL FILTER COMMAND BAR + SYNTHESIS + KPIs (Only on Pamja e Plotë so other tabs swap the whole screen!) */}
+        {activeSection === 'all' && (
+        <>
         <div className="au-tile relative mb-6 p-4 sm:p-5 print:hidden">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div>
@@ -1215,46 +1266,62 @@ export default function StatisticsPage() {
         />
 
         {/* 4. INTELLIGENCE SYNTHESIS & OFFICIAL SERVER TELEMETRY BANNER */}
-        <div className="mb-7 overflow-hidden rounded-[2rem] border border-indigo-900/40 bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-5 text-white shadow-xl sm:p-6">
+        <div className="mb-7 overflow-hidden rounded-[2rem] border border-slate-200/85 bg-white p-5 shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] sm:p-6 dark:border-white/10 dark:bg-slate-900">
           <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
             <div className="flex items-start gap-4">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg shadow-blue-500/25">
-                <Sparkles className="h-6 w-6 text-white" aria-hidden="true" />
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-xs">
+                <BarChart3 className="h-6 w-6" aria-hidden="true" />
               </div>
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-black uppercase tracking-widest text-cyan-300">{dt('Sintezë Ekzekutive në Kohë Reale')}</span>
-                  <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-slate-200">
-                    {stats.activeMuniCount} {dt('komuna me aktivitet')}
+                  <span className="text-xs font-black uppercase tracking-widest text-blue-700 dark:text-cyan-300">{dt('Sintezë Ekzekutive në Kohë Reale')}</span>
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    {stats.totalReports > 0 ? `${stats.activeMuniCount} ${dt('komuna me aktivitet')}` : '38 komuna në monitorim aktiv'}
                   </span>
                 </div>
-                <p className="max-w-4xl text-sm font-medium leading-relaxed text-slate-100">
-                  {aiInsight}
+                <p className="max-w-4xl text-sm font-medium leading-relaxed text-slate-700 dark:text-slate-200">
+                  {stats.totalReports > 0
+                    ? aiInsight
+                    : 'Observatori Kombëtar monitoron në kohë reale 38 komunat e Kosovës, 8 sektorët kryesorë publikë dhe Barometrin e Opinionit Qytetar. Çdo raportim i miratuar dhe çdo votë pasqyrohet menjëherë në pasqyrat më poshtë dhe në eksportet Open Data (CSV/JSON/PDF).'}
                 </p>
               </div>
             </div>
 
             <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-3 lg:w-auto">
-              <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-md">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{dt('Raportime në pamje')}</p>
-                <p className="mt-0.5 text-xl font-black tabular-nums text-white">{stats.totalReports.toLocaleString('sq-AL')}</p>
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-center dark:border-white/10 dark:bg-slate-800/70">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {stats.totalReports > 0 ? dt('Raportime në pamje') : 'Komuna në Rrjet'}
+                </p>
+                <p className="mt-0.5 text-xl font-black tabular-nums text-slate-900 dark:text-white">
+                  {stats.totalReports > 0 ? stats.totalReports.toLocaleString('sq-AL') : '38'}
+                </p>
               </div>
-              <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-md">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{dt('Kontribuues')}</p>
-                <p className="mt-0.5 text-xl font-black tabular-nums text-cyan-300">{stats.contributors.toLocaleString('sq-AL')}</p>
+              <div className="rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-center dark:border-white/10 dark:bg-slate-800/70">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {stats.totalReports > 0 ? dt('Kontribuues') : 'Sektorë Publikë'}
+                </p>
+                <p className="mt-0.5 text-xl font-black tabular-nums text-blue-700 dark:text-cyan-300">
+                  {stats.totalReports > 0 ? stats.contributors.toLocaleString('sq-AL') : '8'}
+                </p>
               </div>
-              <div className="col-span-2 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2.5 text-center backdrop-blur-md sm:col-span-1">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-300">{dt('Mbështetje komunitare')}</p>
-                <p className="mt-0.5 text-xl font-black tabular-nums text-emerald-300">{(stats.totalUpvotes + stats.totalComments).toLocaleString('sq-AL')}</p>
+              <div className="col-span-2 rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-center sm:col-span-1 dark:border-white/10 dark:bg-slate-800/70">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {stats.totalReports > 0 ? dt('Mbështetje komunitare') : 'Open Data'}
+                </p>
+                <p className="mt-0.5 text-xl font-black tabular-nums text-emerald-700 dark:text-emerald-400">
+                  {stats.totalReports > 0
+                    ? (stats.totalUpvotes + stats.totalComments).toLocaleString('sq-AL')
+                    : 'CSV · JSON'}
+                </p>
               </div>
             </div>
           </div>
 
           {serverTelemetry && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3.5 text-xs text-slate-200">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs text-slate-600 dark:border-white/10 dark:text-slate-300">
               <div className="flex items-center gap-2">
-                <Radio className="h-4 w-4 text-emerald-400" aria-hidden="true" />
-                <span className="font-bold text-emerald-300">{dt('Regjistri Qendror Zyrtar (Server):')}</span>
+                <Radio className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                <span className="font-bold text-emerald-700 dark:text-emerald-300">{dt('Regjistri Qendror Zyrtar (Server):')}</span>
                 <span>
                   {serverTelemetry.summary.received.toLocaleString('sq-AL')} {dt('të regjistruara gjithsej')} ·{' '}
                   {serverTelemetry.summary.resolved.toLocaleString('sq-AL')} {dt('të zgjidhura')}
@@ -1262,14 +1329,15 @@ export default function StatisticsPage() {
                   {serverTelemetry.resolutionTime.medianHours !== null && ` · ${dt('Mediana zyrtare')}: ${serverTelemetry.resolutionTime.medianHours >= 48 ? `${(serverTelemetry.resolutionTime.medianHours / 24).toFixed(1)} ${dt('ditë')}` : `${serverTelemetry.resolutionTime.medianHours} ${dt('orë')}`}`}
                 </span>
               </div>
-              <Link to="/transparenca" className="inline-flex items-center gap-1 font-bold text-cyan-300 hover:underline">
+              <Link to="/transparenca" className="inline-flex items-center gap-1 font-bold text-blue-700 hover:underline dark:text-cyan-300">
                 {dt('Verifiko metodologjinë')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </Link>
             </div>
           )}
         </div>
 
-        {/* 5. 8 EXECUTIVE KPI CARDS */}
+        {/* 5. EXECUTIVE KPI CARDS — Adaptive: 8 Full KPIs when reports > 0, or 4 High-Signal Readiness Cards + Live Barometer & SLA Matrix when 0 */}
+        {stats.totalReports > 0 ? (
         <div className="mb-8 grid grid-cols-2 gap-3.5 md:grid-cols-4 md:gap-5">
           {[
             {
@@ -1355,10 +1423,10 @@ export default function StatisticsPage() {
                 ? `${dt('Krahasuar me')} ${comparison.previousTotal} ${dt('paraprake')}`
                 : `${stats.assignedReports.toLocaleString('sq-AL')} ${dt('me drejtori përgjegjëse')}`,
               icon: comparison.change !== null && comparison.change < 0 ? ArrowDownRight : CheckSquare,
-              color: 'text-violet-700 dark:text-violet-300',
-              badgeBg: 'bg-violet-50 dark:bg-violet-950/60 border-violet-100 dark:border-violet-800/40',
+              color: 'text-blue-700 dark:text-sky-300',
+              badgeBg: 'bg-blue-50 dark:bg-blue-950/60 border-blue-100 dark:border-blue-800/40',
               barPct: stats.assignedRate,
-              barColor: 'bg-violet-500',
+              barColor: 'bg-blue-600',
             },
           ].map((kpi, i) => (
             <motion.div
@@ -1386,9 +1454,214 @@ export default function StatisticsPage() {
             </motion.div>
           ))}
         </div>
+        ) : (
+        <div className="mb-8 space-y-6">
+          {/* 4 High-Trust Live Readiness KPI Cards (Zero Empty 0/N/A Boxes) */}
+          <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4 md:gap-5">
+            {[
+              {
+                label: 'Rrjeti Komunal Aktiv',
+                value: selectedMunicipality === 'Të gjitha' ? '38 / 38' : selectedMunicipality,
+                note: 'Të gjitha komunat me adresim institucional',
+                icon: MapPin,
+                tone: 'text-blue-700 bg-blue-50 border-blue-100 dark:text-blue-300 dark:bg-blue-950/60 dark:border-blue-800/40',
+                bar: 'bg-blue-600',
+              },
+              {
+                label: 'Standardi Kombëtar SLA',
+                value: '12h – 72h',
+                note: 'Afati zyrtar i reagimit sipas urgjencës',
+                icon: Clock,
+                tone: 'text-emerald-700 bg-emerald-50 border-emerald-100 dark:text-emerald-300 dark:bg-emerald-950/60 dark:border-emerald-800/40',
+                bar: 'bg-emerald-500',
+              },
+              {
+                label: 'Eksporte Open Data',
+                value: 'CSV · JSON · PDF',
+                note: 'Shkarkim i lirë për gazetarë, OJQ dhe hulumtues',
+                icon: Download,
+                tone: 'text-indigo-700 bg-indigo-50 border-indigo-100 dark:text-indigo-300 dark:bg-indigo-950/60 dark:border-indigo-800/40',
+                bar: 'bg-indigo-500',
+              },
+              {
+                label: 'Mbrojtja e të Dhënave',
+                value: '100% Pa EXIF',
+                note: 'Eksporte Open Data CSV · JSON · PDF',
+                icon: ShieldCheck,
+                tone: 'text-amber-700 bg-amber-50 border-amber-100 dark:text-amber-300 dark:bg-amber-950/60 dark:border-amber-800/40',
+                bar: 'bg-amber-500',
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex flex-col justify-between rounded-[1.5rem] border border-slate-200/80 bg-white p-4 shadow-xs sm:p-5 dark:border-white/10 dark:bg-slate-900"
+              >
+                <div>
+                  <div className={`mb-3 inline-flex rounded-2xl border p-2.5 ${item.tone}`}>
+                    <item.icon className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
+                  </div>
+                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">{item.label}</p>
+                  <p className="mt-1 text-xl font-black tracking-tight text-slate-900 sm:text-2xl dark:text-white">{item.value}</p>
+                </div>
+                <div className="mt-3">
+                  <div className="mb-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                    <div className={`h-full w-full rounded-full ${item.bar}`} />
+                  </div>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{item.note}</p>
+                </div>
+              </div>
+            ))}
+          </div>
 
-        {/* 6. TRENDS & SECTORIAL ANALYTICS */}
-        {showTrends && (
+          {/* Open Data Download Center + 8-Sector Institutional SLA Matrix */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            {/* Open Data & Official Statistics Download Center */}
+            <section className="rounded-[1.75rem] border border-slate-200/85 bg-white p-5 shadow-xs sm:p-6 dark:border-white/10 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 dark:border-white/10">
+                <div>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-blue-700 dark:text-cyan-300">
+                    Qendra e të Dhënave të Hapura (Open Data)
+                  </span>
+                  <h2 className="mt-0.5 text-base font-black text-slate-900 sm:text-lg dark:text-white">
+                    Shkarko Statistikat & Dosjet Zyrtare
+                  </h2>
+                </div>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                  Pa EXIF · 100% Publike
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                Zgjidhni formatin që ju nevojitet për analiza në Excel, integrime gazetareske ose arkivim zyrtar. Të gjitha shkarkimet pasqyrojnë filtrat aktualë ({selectedMunicipality === 'Të gjitha' ? 'të 38 komunat' : selectedMunicipality}).
+              </p>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="group flex items-start gap-3 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-3.5 text-left transition hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50/40 dark:border-white/10 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-900 dark:text-white">Tabelë Excel (CSV)</span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Raportimet, komunat, statusi dhe afatet
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportJson}
+                  className="group flex items-start gap-3 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-3.5 text-left transition hover:-translate-y-0.5 hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300">
+                    <Braces className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-900 dark:text-white">Strukturë Open Data (JSON)</span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Për hulumtues, analiza dhe sisteme të jashtme
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="group flex items-start gap-3 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-3.5 text-left transition hover:-translate-y-0.5 hover:border-slate-400 hover:bg-white dark:border-white/10 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-slate-200/80 text-slate-800 dark:bg-slate-700 dark:text-slate-200">
+                    <Printer className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-900 dark:text-white">Raport Zyrtar (Printo / PDF)</span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Format i pastër i gatshëm për printim ose PDF
+                    </span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('dossier')}
+                  className="group flex items-start gap-3 rounded-2xl border border-slate-200/85 bg-slate-50/75 p-3.5 text-left transition hover:-translate-y-0.5 hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-white/10 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">
+                    <FileText className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block text-xs font-black text-slate-900 dark:text-white">Dosja e Përzgjedhur Offline</span>
+                    <span className="mt-0.5 block text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      Zgjidh raste konkrete dhe shkarko dosjen HTML
+                    </span>
+                  </span>
+                </button>
+              </div>
+            </section>
+
+            {/* 8-Sector Institutional SLA & Direct Reporting Matrix */}
+            <section className="rounded-[1.75rem] border border-slate-200/85 bg-white p-5 shadow-xs sm:p-6 dark:border-white/10 dark:bg-slate-900">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4 dark:border-white/10">
+                <div>
+                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    Matrica e Llogaridhënies Institucionale
+                  </span>
+                  <h2 className="mt-0.5 text-base font-black text-slate-900 sm:text-lg dark:text-white">
+                    8 Sektorët Publikë & Afatet Zyrtare të Reagimit (SLA)
+                  </h2>
+                </div>
+                <Link
+                  to="/raporto"
+                  className="inline-flex min-h-8 items-center gap-1 rounded-full bg-blue-600 px-3 text-xs font-black text-white hover:bg-blue-700"
+                >
+                  <span>Raporto rast</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              </div>
+
+              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {[
+                  { id: 'infrastructure', name: 'Rrugë & Infrastrukturë', sla: '72 orë', office: 'Drejtoria e Shërbimeve Publike' },
+                  { id: 'water', name: 'Ujë & Kanalizim (KRU)', sla: '24 orë', office: 'KRU Rajonale & Komuna' },
+                  { id: 'energy', name: 'Ndriçim & Energji', sla: '24 orë', office: 'KEDS & Urbanizmi Komunal' },
+                  { id: 'environment', name: 'Mbeturina & Mjedis', sla: '48 orë', office: 'Inspektorati i Mjedisit' },
+                  { id: 'safety', name: 'Siguri & Trafik Urban', sla: '12 orë', office: 'Siguria & Emergjencat Lokale' },
+                  { id: 'health', name: 'Shëndetësi & QKMF', sla: '24 orë', office: 'Drejtoria e Shëndetësisë' },
+                  { id: 'education', name: 'Arsim & Shkolla', sla: '48 orë', office: 'Drejtoria Komunale e Arsimit' },
+                  { id: 'governance', name: 'Transparencë & Antikorrupsion', sla: '48 orë', office: 'Inspektorati & Auditimi' },
+                ].map((sec) => (
+                  <Link
+                    key={sec.id}
+                    to={`/raporto${selectedMunicipality !== 'Të gjitha' ? `?komuna=${encodeURIComponent(selectedMunicipality)}` : ''}`}
+                    className="group flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white dark:border-white/10 dark:bg-slate-800/45 dark:hover:bg-slate-800"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{sec.name}</span>
+                      <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                        SLA ≤ {sec.sla}
+                      </span>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="truncate">{sec.office}</span>
+                      <span className="shrink-0 font-bold text-blue-600 opacity-0 transition group-hover:opacity-100 dark:text-cyan-300">
+                        Raporto →
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          </div>
+        </div>
+        )}
+        </>
+        )}
+
+        {/* 6. TRENDS & SECTORIAL ANALYTICS (Shown when reports exist or user explicitly selects 'trends') */}
+        {showTrends && (stats.totalReports > 0 || activeSection === 'trends') && (
           <div className="mb-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
             {/* Left 2 Columns: Area Trend + Monthly History + Stacked Urban Matrix */}
             <div className="space-y-6 lg:col-span-2">
@@ -1634,7 +1907,7 @@ export default function StatisticsPage() {
         )}
 
         {/* 7. OPERATIONAL DEEP-DIVE (4 CHARTS) + FORENSIC DATA QUALITY METERS */}
-        {showOperations && (
+        {showOperations && (stats.totalReports > 0 || activeSection === 'operations') && (
           <section className="mb-8 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-7" aria-labelledby="detailed-analytics-title">
             <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
@@ -1689,7 +1962,7 @@ export default function StatisticsPage() {
                 { label: 'Me komunë të identifikuar', value: dataCoverage.municipality, color: 'bg-blue-600' },
                 { label: 'Me koordinata të sakta GPS', value: dataCoverage.gps, color: 'bg-emerald-500' },
                 { label: 'Me dëshmi vizuale (Foto/Video)', value: dataCoverage.media, color: 'bg-cyan-500' },
-                { label: 'Me institucion përgjegjës të caktuar', value: dataCoverage.assigned, color: 'bg-violet-500' },
+                { label: 'Me institucion përgjegjës të caktuar', value: dataCoverage.assigned, color: 'bg-blue-600' },
               ].map(item => (
                 <div key={item.label} className="rounded-xl border border-slate-200/80 bg-white px-4 py-3 dark:border-white/10 dark:bg-slate-900">
                   <div className="mb-2 flex items-center justify-between gap-2">
@@ -1722,6 +1995,33 @@ export default function StatisticsPage() {
                   <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     {dt('Zgjidhni dy komuna për të krahasuar drejtpërdrejt vëllimin e çështjeve, përqindjen e zgjidhjes, shpejtësinë e reagimit dhe dëshmitë.')}
                   </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                    {[
+                      ['Prishtinë', 'Prizren'],
+                      ['Pejë', 'Gjakovë'],
+                      ['Gjilan', 'Ferizaj'],
+                      ['Mitrovicë', 'Vushtrri'],
+                    ].map(([a, b]) => {
+                      const activePair = compareMuniA === a && compareMuniB === b;
+                      return (
+                        <button
+                          key={`${a}-${b}`}
+                          type="button"
+                          onClick={() => {
+                            setCompareMuniA(a);
+                            setCompareMuniB(b);
+                          }}
+                          className={`min-h-7 rounded-full border px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            activePair
+                              ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-950'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300'
+                          }`}
+                        >
+                          {a} vs {b}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:w-[440px]">
@@ -1753,7 +2053,10 @@ export default function StatisticsPage() {
                   {/* Card A */}
                   <div className="rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4 dark:border-blue-500/25 dark:bg-blue-950/20">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">{compareRowA.municipality}</h3>
+                      <div className="flex items-center gap-2">
+                        <MunicipalityShield name={compareRowA.municipality} size="sm" />
+                        <h3 className="text-base font-black text-slate-900 dark:text-white">{compareRowA.municipality}</h3>
+                      </div>
                       <span className="rounded-full bg-blue-600 px-2.5 py-0.5 text-xs font-black text-white">{compareRowA.rate}%</span>
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
@@ -1809,7 +2112,10 @@ export default function StatisticsPage() {
                   {/* Card B */}
                   <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 dark:border-emerald-500/25 dark:bg-emerald-950/20">
                     <div className="flex items-center justify-between">
-                      <h3 className="text-base font-black text-slate-900 dark:text-white">{compareRowB.municipality}</h3>
+                      <div className="flex items-center gap-2">
+                        <MunicipalityShield name={compareRowB.municipality} size="sm" />
+                        <h3 className="text-base font-black text-slate-900 dark:text-white">{compareRowB.municipality}</h3>
+                      </div>
                       <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-black text-white">{compareRowB.rate}%</span>
                     </div>
                     <dl className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
@@ -1926,9 +2232,7 @@ export default function StatisticsPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
                         <span className="text-xs font-black text-slate-500 dark:text-slate-400">#{i + 1}</span>
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-950/60 dark:text-blue-300">
-                          <MapPin className="h-4 w-4" />
-                        </div>
+                        <MunicipalityShield name={stat.municipality} size="sm" />
                         <span className="text-sm font-black text-slate-900 dark:text-white">{stat.municipality}</span>
                       </div>
                       <button
@@ -2007,9 +2311,7 @@ export default function StatisticsPage() {
                         <td className="px-5 py-3.5 font-black tabular-nums text-slate-500 dark:text-slate-400">#{i + 1}</td>
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-2.5">
-                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-950/60 dark:text-blue-300">
-                              <MapPin className="h-4 w-4" />
-                            </div>
+                            <MunicipalityShield name={stat.municipality} size="sm" />
                             <div>
                               <span className="block text-sm font-bold text-slate-900 dark:text-white">{stat.municipality}</span>
                               <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">{dt(stat.statusLabel)}</span>
@@ -2061,10 +2363,12 @@ export default function StatisticsPage() {
           </>
         )}
 
-        <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Analiza Sektoriale" municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality} className="mb-8 max-w-none print:hidden" />
+        {stats.totalReports > 0 && (
+          <AdBanner position="inline" slotIndex={1} slotLabel="Pozicioni 2 · Analiza Sektoriale" municipality={selectedMunicipality === 'Të gjitha' ? undefined : selectedMunicipality} className="mb-8 max-w-none print:hidden" />
+        )}
 
         {/* 9. RECENT VERIFIED OUTCOMES & DOWNLOADABLE DOSSIER BUILDER */}
-        {showDossier && (
+        {showDossier && (stats.totalReports > 0 || activeSection === 'dossier') && (
           <>
             {serverTelemetry && serverTelemetry.recentOutcomes.length > 0 && (
               <section className="mb-8 rounded-[2rem] border border-slate-200/80 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-7" aria-labelledby="recent-outcomes-title">

@@ -254,8 +254,6 @@ export default function CitizenHelpCenterPage() {
         <a href="tel:112" className="au-btn !bg-rose-600 text-white">{dt('Telefono 112')}</a>
       </section>
 
-      <AdBanner position="inline" slotIndex={1} slotLabel="Ndihma · Mes" className="max-w-none" />
-
       {/* Guides: one column list on the left, filters above. */}
       <AuraSection id="guides" title={dt('Artikujt')} action={<span className="au-sub text-[12px]" role="status">{results.length} {dt('artikuj')}</span>}>
         {results.length === 0 ? (

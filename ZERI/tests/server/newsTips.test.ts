@@ -42,12 +42,17 @@ describe('who may do what with a tip', () => {
     expect(decideTipAction({ actor: editor, stage: 'submitted', action: 'reject', reason: 'Nuk verifikohet.' })).toMatchObject({ outcome: 'allow', to: 'rejected' });
   });
 
-  it('only the newsroom acts: not the municipality, the debate admin, the monitor or a citizen', () => {
-    for (const role of ['municipality', 'debatwp', 'monitor', 'citizen', 'adsadmin']) {
+  it('only the newsroom acts: not the municipality, the debate admin, the monitor, an ungranted agent or a citizen', () => {
+    for (const role of ['municipality', 'debatwp', 'monitor', 'citizen', 'adsadmin', 'agent']) {
       expect(decideTipAction({ actor: { role, permissions: [] }, stage: 'submitted', action: 'accept' })).toMatchObject({ outcome: 'deny', status: 403 });
     }
-    for (const role of ['superadmin', 'admin', 'newsadmin', 'agent']) {
-      expect(decideTipAction({ actor: { role, permissions: [] }, stage: 'submitted', action: 'accept' }).outcome).toBe('allow');
+    for (const actor of [
+      { role: 'superadmin', permissions: [] },
+      { role: 'admin', permissions: [] },
+      { role: 'newsadmin', permissions: [] },
+      { role: 'agent', permissions: ['news'] },
+    ]) {
+      expect(decideTipAction({ actor, stage: 'submitted', action: 'accept' }).outcome).toBe('allow');
     }
   });
 });

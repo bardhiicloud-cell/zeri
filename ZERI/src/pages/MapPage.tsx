@@ -6,10 +6,11 @@ import 'leaflet/dist/leaflet.css';
 import { useStore } from '../lib/store';
 import { formatDistanceToNow } from 'date-fns';
 import { sq } from 'date-fns/locale';
-import { MapPin, Search, Filter, Layers, Clock, X, ChevronRight, Moon, Sun, Maximize, Minimize, LocateFixed, Activity, RotateCcw, Flame, Navigation, Info } from 'lucide-react';
+import { MapPin, Search, Filter, Layers, Clock, X, ChevronRight, Moon, Sun, Maximize, Minimize, LocateFixed, Activity, RotateCcw, Navigation, Info, ArrowRight, ExternalLink } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '../lib/utils';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { CivicEndorseSeal } from '../components/CivicIcons';
 import { KOSOVO_MUNICIPALITIES, KOSOVO_BOUNDS, MUNICIPALITY_COORDINATES } from '../lib/constants';
 import { ALL_KOSOVO_MUNICIPALITY_NEIGHBORHOODS, getMunicipalNeighborhoods } from '../lib/kosovoNeighborhoods';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
@@ -133,7 +134,7 @@ const URGENCY_DESCRIPTIONS: Record<string, { label: string; hint: string; dot: s
 
 export default function MapPage() {
   const location = useLocation();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { t, dt } = useLanguage();
   const reports = useStore(state => state.reports);
   const currentUser = useStore(state => state.currentUser);
@@ -247,6 +248,21 @@ export default function MapPage() {
    * parked on the previous town with a country-wide filter, so the pins on
    * screen and the count in the HUD described different sets of reports.
    */
+  // Deep-link `/harta?report=<id>` flies straight to that problem pin and opens its preview sheet
+  const deepLinkedReportId = searchParams.get('report');
+  React.useEffect(() => {
+    if (!deepLinkedReportId || reports.length === 0) return;
+    const match = reports.find((r) => r.id === deepLinkedReportId);
+    if (!match) return;
+    const lat = Number(match.location?.lat);
+    const lng = Number(match.location?.lng);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      setMapCenter([lat, lng]);
+      setMapZoom(16);
+    }
+    setActivePreviewReport(match);
+  }, [deepLinkedReportId, reports]);
+
   React.useEffect(() => {
     const controller = new AbortController();
 
@@ -567,199 +583,248 @@ export default function MapPage() {
           isFullscreen ? 'flex-1 h-full' : 'h-[72dvh] min-h-[560px] max-h-[820px]',
         )}
       >
-      {/* Mobile Floating Search Bar - Improved styling and functionality */}
+      {/* Mobile Floating Search & Quick Neighborhood Pill Bar */}
       {!isFullscreen && (
-        <div data-tour="map-search" className="lg:hidden absolute top-3 left-3 right-3 z-[2000] pointer-events-none">
-          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-white/10 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none transition-all duration-300 flex items-center p-1.5 pointer-events-auto text-slate-900 dark:text-white">
-            <div className="w-10 h-10 flex items-center justify-center text-slate-400 shrink-0">
-              <Search className="w-5 h-5" />
+        <div data-tour="map-search" className="lg:hidden absolute top-3 left-3 right-3 z-[2000] pointer-events-none space-y-2">
+          <div className="bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl border border-slate-200/85 dark:border-white/15 rounded-2xl shadow-[0_12px_32px_-8px_rgba(15,23,42,0.18)] transition-all duration-300 flex items-center p-1.5 pointer-events-auto text-slate-900 dark:text-white gap-1">
+            <div className="w-9 h-9 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0 pl-1">
+              {selectedMunicipality ? (
+                <MunicipalityShield name={selectedMunicipality} size="sm" />
+              ) : (
+                <Search className="w-4 h-4" />
+              )}
             </div>
-            <div className="flex-1 relative h-10">
+            <div className="flex-1 relative h-10 min-w-0">
               <select aria-label={dt('Komuna')}
                 value={selectedMunicipality}
                 onChange={(e) => handleMunicipalityChange(e.target.value)}
-                className="absolute inset-0 w-full h-full bg-transparent font-bold text-slate-900 dark:text-white text-sm outline-none tracking-wide cursor-pointer appearance-none px-2 z-10"
+                className="absolute inset-0 w-full h-full bg-transparent font-extrabold text-slate-900 dark:text-white text-sm outline-none tracking-tight cursor-pointer appearance-none pl-1.5 pr-6 z-10 truncate"
               >
                 <option value="">{t('map_all_kosovo')} ({KOSOVO_MUNICIPALITIES.length})</option>
                 {KOSOVO_MUNICIPALITIES.map(m => (
                   <option key={m} value={m}>{m}</option>
                 ))}
               </select>
-              <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none z-0">
+              <div className="absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none z-0">
                  <ChevronRight className="w-4 h-4 text-slate-400 rotate-90" />
               </div>
             </div>
             <button 
-              onClick={() => setIsHudOpen(!isHudOpen)}
+              type="button"
+              onClick={() => {
+                triggerHaptic('light');
+                setIsHudOpen(!isHudOpen);
+              }}
               aria-label={isHudOpen ? dt('Mbyll filtrat') : dt('Hap filtrat')}
               aria-expanded={isHudOpen}
               className={cn(
-                "w-10 h-10 rounded-xl flex items-center justify-center transition shrink-0 ml-1",
-                isHudOpen ? "bg-rose-600 text-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none shadow-rose-600/20" : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                "relative inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-xs font-extrabold transition shrink-0",
+                isHudOpen
+                  ? "bg-blue-600 text-white shadow-sm"
+                  : "bg-slate-100/90 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-200/80"
               )}
             >
-              {isHudOpen ? <X className="w-5 h-5" /> : <Filter className="w-5 h-5" />}
+              {isHudOpen ? <X className="w-4 h-4" /> : <Filter className="w-4 h-4" />}
+              <span>Filtrat</span>
+              {(Boolean(selectedTopic) || Boolean(selectedNeighborhood) || activeFilter !== 'map_all' || Object.values(legendFilters).some(v => v === false)) && !isHudOpen && (
+                <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" aria-hidden="true" />
+              )}
             </button>
           </div>
+
+          {selectedMunicipality && currentNeighborhoods.length > 0 && (
+            <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pr-12">
+              <button
+                type="button"
+                onClick={() => handleNeighborhoodSelect('')}
+                className={cn(
+                  "shrink-0 min-h-7 rounded-full px-3 py-1 text-[11px] font-extrabold backdrop-blur-xl border shadow-sm transition active:scale-95",
+                  !selectedNeighborhood
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "bg-white/92 dark:bg-slate-900/92 border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200"
+                )}
+              >
+                Të gjitha lagjet
+              </button>
+              {currentNeighborhoods.slice(0, 10).map((nb) => (
+                <button
+                  key={nb}
+                  type="button"
+                  onClick={() => handleNeighborhoodSelect(nb)}
+                  className={cn(
+                    "shrink-0 min-h-7 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-xl border shadow-sm transition active:scale-95",
+                    selectedNeighborhood === nb
+                      ? "bg-blue-600 border-blue-600 text-white"
+                      : "bg-white/92 dark:bg-slate-900/92 border-slate-200/80 dark:border-white/15 text-slate-700 dark:text-slate-200"
+                  )}
+                >
+                  {nb}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Desktop HUD Container */}
+      {/* Desktop HUD Container (Apple Maps Frosted Glass) */}
       <div className={cn(
-        "hidden lg:flex absolute z-[1000] flex-col gap-3 pointer-events-none transition-all duration-500 max-h-[calc(100%-2rem)]",
+        "hidden lg:flex absolute z-[1000] flex-col gap-2.5 pointer-events-none transition-all duration-500 max-h-[calc(100%-2rem)]",
         selectedReportId && "hidden",
         isHudOpen 
-          ? "top-4 left-4 w-[330px]" 
-          : "top-4 -left-[310px] w-[330px]"
+          ? "top-4 left-4 w-[332px]" 
+          : "top-4 -left-[314px] w-[332px]"
       )}>
         
         {/* Toggle Button for Desktop */}
         <button 
+          type="button"
           onClick={() => setIsHudOpen(!isHudOpen)}
           aria-label={isHudOpen ? dt('Mbyll panelin e hartës') : dt('Hap panelin e hartës')}
           aria-expanded={isHudOpen}
           className={cn(
-            "absolute z-[1001] transition-all duration-500 pointer-events-auto flex items-center justify-center shadow-xl backdrop-blur-md",
+            "absolute z-[1001] transition-all duration-500 pointer-events-auto flex items-center justify-center shadow-lg backdrop-blur-xl",
             isHudOpen 
-              ? "top-3 -right-12 bg-slate-900/90 text-white p-2.5 rounded-2xl border border-white/25 hover:bg-slate-800"
-              : "top-3 left-[326px] bg-white dark:bg-slate-900 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200 dark:border-white/10 shadow-md hover:scale-105"
+              ? "top-3 -right-11 bg-white/95 dark:bg-slate-900/95 text-slate-800 dark:text-white p-2.5 rounded-full border border-slate-200/85 dark:border-white/15 hover:bg-slate-100 dark:hover:bg-slate-800"
+              : "top-3 left-[328px] bg-white/95 dark:bg-slate-900/95 text-slate-900 dark:text-white p-3 rounded-2xl border border-slate-200/85 dark:border-white/15 shadow-md hover:scale-105"
           )}
         >
-          {isHudOpen ? <X className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          {isHudOpen ? <X className="w-4 h-4" /> : <ChevronRight className="w-5 h-5" />}
         </button>
 
-        {/* Main Controls Panel (Desktop) */}
-        <div className="bg-slate-900/90 dark:bg-black/80 backdrop-blur-3xl border border-white/20 dark:border-white/10 rounded-[2rem] shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition duration-300 overflow-hidden pointer-events-auto">
-          <div className="p-5 border-b border-white/10 bg-transparent relative">
-            <div className="flex items-center gap-3 text-white">
-              <div className="w-10 h-10 bg-neutral-100 border border-slate-200 dark:border-white/10 rounded-xl flex items-center justify-center shrink-0">
-                <MapPin className="w-5 h-5 text-rose-600" />
+        {/* Main Controls Panel (Desktop Apple Glass) */}
+        <div className="bg-white/94 dark:bg-slate-900/94 backdrop-blur-2xl border border-slate-200/85 dark:border-white/15 rounded-[24px] shadow-[0_20px_50px_-16px_rgba(15,23,42,0.22)] transition duration-300 overflow-hidden pointer-events-auto text-slate-900 dark:text-white">
+          <div className="px-4 py-3.5 border-b border-slate-200/75 dark:border-white/10 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-9 h-9 bg-blue-50 dark:bg-blue-500/15 border border-blue-100 dark:border-blue-400/20 rounded-xl flex items-center justify-center shrink-0">
+                {selectedMunicipality ? (
+                  <MunicipalityShield name={selectedMunicipality} size="sm" />
+                ) : (
+                  <MapPin className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                )}
               </div>
-              <div>
-                <h2 className="font-bold text-sm md:text-base tracking-wide leading-none text-white">
-                  {t('map_navigator')}
+              <div className="min-w-0">
+                <h2 className="font-black text-sm tracking-tight leading-none text-slate-900 dark:text-white truncate">
+                  {selectedMunicipality ? `Komuna e ${selectedMunicipality}` : t('map_navigator')}
                 </h2>
-                <p className="text-xs font-bold text-slate-300 mt-1 tracking-normal">
-                   {t('map_location_system')}
+                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mt-1 truncate">
+                  {t('map_location_system')}
                 </p>
               </div>
             </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[11px] font-black text-emerald-700 dark:text-emerald-300 shrink-0">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              {filteredReports.length}
+            </span>
           </div>
           
-          <div className="p-4 md:p-5">
-            <div className="flex flex-col gap-4">
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-white tracking-wide ml-1">
-                   {t('map_search_city')}
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <select 
-                      aria-label={dt('Komuna')}
-                      value={selectedMunicipality}
-                      onChange={(e) => handleMunicipalityChange(e.target.value)}
-                      className="w-full pl-9 pr-4 py-3 bg-slate-800 border border-white/10 rounded-xl font-bold text-white! text-sm md:text-xs outline-none transition focus:border-white focus:ring-1 focus:ring-white cursor-pointer tracking-wide appearance-none"
-                    >
-                      <option value="">{t('map_all_kosovo')} ({KOSOVO_MUNICIPALITIES.length})</option>
-                      {KOSOVO_MUNICIPALITIES.map(m => (
-                        <option key={m} value={m}>{m}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label htmlFor="map-topic-filter" className="text-xs font-bold text-white tracking-wide ml-1">{dt('Tema e raportimit')}</label>
-                <select
-                  id="map-topic-filter"
-                  value={selectedTopic}
-                  onChange={event => setSelectedTopic(event.target.value)}
-                  className="w-full px-4 py-3 bg-slate-800 border border-white/10 rounded-xl font-bold text-white! text-sm md:text-xs outline-none transition focus:border-white focus:ring-1 focus:ring-white cursor-pointer tracking-wide"
+          <div className="p-4 space-y-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 ml-0.5">
+                {t('map_search_city')}
+              </label>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
+                <select 
+                  aria-label={dt('Komuna')}
+                  value={selectedMunicipality}
+                  onChange={(e) => handleMunicipalityChange(e.target.value)}
+                  className="w-full pl-8 pr-8 py-2.5 bg-slate-100/80 dark:bg-slate-800/90 border border-slate-200/80 dark:border-white/10 rounded-xl font-bold text-slate-900 dark:text-white text-xs outline-none transition focus:border-blue-500 cursor-pointer"
                 >
-                  <option value="">{dt('Të gjitha temat')}</option>
-                  {REPORT_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>)}
+                  <option value="">{t('map_all_kosovo')} ({KOSOVO_MUNICIPALITIES.length})</option>
+                  {KOSOVO_MUNICIPALITIES.map(m => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
                 </select>
               </div>
+            </div>
 
-              {selectedMunicipality && currentNeighborhoods.length > 0 && (
-                <div className="space-y-1 animate-in fade-in slide-in-from-top-2 duration-300">
-                  <label className="text-xs font-bold text-white tracking-wide ml-1 flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500" />{dt(`Filtro sipas Lagjes`)}
-                  </label>
-                  <div className="relative">
-                    <select 
-                      aria-label={dt('Lagjet e Qytetit')}
-                      value={selectedNeighborhood}
-                      onChange={(e) => handleNeighborhoodSelect(e.target.value)}
-                      className="w-full px-4 py-3 bg-slate-800 border border-white/10 rounded-xl font-bold text-white! text-sm md:text-xs outline-none transition focus:border-white focus:ring-1 focus:ring-white cursor-pointer tracking-wide appearance-none"
-                    >
-                      <option value="">{dt(`TË GJITHA LAGJET`)} ({currentNeighborhoods.length})</option>
-                      {currentNeighborhoods.map(n => (
-                        <option key={n} value={n}>{n}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-              )}
+            {selectedMunicipality && currentNeighborhoods.length > 0 && (
+              <div className="space-y-1 animate-in fade-in slide-in-from-top-1 duration-200">
+                <label className="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 ml-0.5 flex items-center gap-1">
+                  <Navigation className="w-3 h-3" /> {dt('Filtro sipas Lagjes')}
+                </label>
+                <select 
+                  aria-label={dt('Lagjet e Qytetit')}
+                  value={selectedNeighborhood}
+                  onChange={(e) => handleNeighborhoodSelect(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-blue-50/70 dark:bg-slate-800/90 border border-blue-200/80 dark:border-blue-500/25 rounded-xl font-bold text-slate-900 dark:text-white text-xs outline-none transition focus:border-blue-500 cursor-pointer"
+                >
+                  <option value="">{dt('TË GJITHA LAGJET')} ({currentNeighborhoods.length})</option>
+                  {currentNeighborhoods.map(n => (
+                    <option key={n} value={n}>{n}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
-              <div className="flex gap-2">
-                 <button
-                    onClick={() => setMapTheme(getNextMapTheme(mapTheme))}
-                    className="flex-1 py-3 bg-white/10 border border-white/10 rounded-xl font-bold text-xs text-white tracking-wide hover:bg-white/20 transition flex items-center justify-center gap-2"
-                  >
-                    {mapTheme === 'dark' && <><Sun className="w-4 h-4" /> {t('map_theme_day').toUpperCase()}</>}
-                    {mapTheme === 'light' && <><Layers className="w-4 h-4" />{dt(`SATELIT`)}</>}
-                    {mapTheme === 'satellite' && <><Moon className="w-4 h-4" /> {t('map_theme_night').toUpperCase()}</>}
-                  </button>
+            <div className="space-y-1">
+              <label htmlFor="map-topic-filter" className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 ml-0.5">{dt('Tema e raportimit')}</label>
+              <select
+                id="map-topic-filter"
+                value={selectedTopic}
+                onChange={event => setSelectedTopic(event.target.value)}
+                className="w-full px-3 py-2.5 bg-slate-100/80 dark:bg-slate-800/90 border border-slate-200/80 dark:border-white/10 rounded-xl font-bold text-slate-900 dark:text-white text-xs outline-none transition focus:border-blue-500 cursor-pointer"
+              >
+                <option value="">{dt('Të gjitha temat')}</option>
+                {REPORT_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>)}
+              </select>
+            </div>
+
+            {/* 3-Mode Direct Map Layer Switcher */}
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-white/10 rounded-xl">
+              {([
+                { id: 'light', label: 'Ditë', icon: Sun },
+                { id: 'satellite', label: 'Satelit', icon: Layers },
+                { id: 'dark', label: 'Natë', icon: Moon },
+              ] as const).map((mode) => {
+                const ModeIcon = mode.icon;
+                const active = mapTheme === mode.id;
+                return (
                   <button
-                    onClick={() => setIsFullscreen(!isFullscreen)}
-                    className="flex-1 py-3 bg-white/10 border border-white/10 rounded-xl font-bold text-xs text-white tracking-wide hover:bg-white/20 transition flex items-center justify-center gap-2"
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setMapTheme(mode.id)}
+                    className={cn(
+                      "min-h-8 py-1.5 rounded-lg font-extrabold text-[11px] flex items-center justify-center gap-1 transition",
+                      active
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    )}
                   >
-                    {isFullscreen ? <><Minimize className="w-4 h-4" /> {t('map_minimize').toUpperCase()}</> : <><Maximize className="w-4 h-4" /> {t('map_fullscreen').toUpperCase()}</>}
+                    <ModeIcon className="w-3.5 h-3.5" />
+                    <span>{mode.label}</span>
                   </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-900 border border-slate-200 dark:border-white/10 rounded-xl">
-                 {['map_all', 'map_urgent', 'map_critical'].map(f => (
-                   <button 
-                     key={f}
-                     onClick={() => setActiveFilter(f)} 
-                     className={cn(
-                       "py-2 text-xs font-bold tracking-normal transition",
-                       activeFilter === f ? 'bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] text-rose-700 dark:text-rose-400' : 'text-white hover:bg-white/10'
-                     )}
-                   >
-                     {getUrgencyTranslation(f)}
-                   </button>
-                 ))}
-              </div>
+                );
+              })}
             </div>
+
+            <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-white/10 rounded-xl">
+               {['map_all', 'map_urgent', 'map_critical'].map(f => (
+                 <button 
+                   key={f}
+                   type="button"
+                   onClick={() => setActiveFilter(f)} 
+                   className={cn(
+                     "min-h-8 py-1.5 rounded-lg text-[11px] font-extrabold tracking-normal transition",
+                     activeFilter === f
+                       ? 'bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-2xs'
+                       : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                   )}
+                 >
+                   {getUrgencyTranslation(f)}
+                 </button>
+               ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsFullscreen(!isFullscreen)}
+              className="w-full min-h-9 py-2 bg-slate-100/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-white/10 rounded-xl font-bold text-xs text-slate-800 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/80 transition flex items-center justify-center gap-1.5"
+            >
+              {isFullscreen ? <><Minimize className="w-3.5 h-3.5" /> {t('map_minimize')}</> : <><Maximize className="w-3.5 h-3.5" /> {t('map_fullscreen')}</>}
+            </button>
           </div>
         </div>
-
-        {/* Stats Panel (Desktop) */}
-        <div className={cn(
-          "bg-slate-900/90 dark:bg-black/80 backdrop-blur-3xl border border-white/20 dark:border-white/10 p-5 pointer-events-auto flex items-center justify-between transition-all duration-300 shadow-[0_20px_50px_rgba(0,0,0,0.5)] rounded-[2rem]",
-          isHudOpen ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-        )}>
-           <div className="flex items-center gap-2">
-             <div className="w-2 h-2 bg-[#10B981] animate-pulse" />
-             <span className="text-xs font-bold text-slate-300 tracking-wider">{t('active_reports')}</span>
-           </div>
-           <span className="text-2xl font-black text-white drop-shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none">{filteredReports.length} <span className="text-slate-400 text-xs font-bold tracking-normal">
-             {t('nav_report')}
-           </span></span>
-        </div>
-        
-         {isHudOpen && (
-          <div className="pointer-events-auto bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] p-2 border-2 border-slate-200/60 dark:border-white/10 rounded-xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none">
-            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
-              {t('map_legend')}
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Backdrop Dimmer for Mobile Bottom Sheet */}
@@ -770,116 +835,224 @@ export default function MapPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setIsHudOpen(false)}
-            className="lg:hidden fixed inset-0 bg-slate-900/60 md:backdrop-blur-sm z-[10000] cursor-pointer"
+            className="lg:hidden fixed inset-0 bg-slate-950/50 backdrop-blur-xs z-[10000] cursor-pointer"
           />
         )}
       </AnimatePresence>
 
-      {/* Mobile Bottom Sheets / Filter Panel - Professional Style */}
+      {/* Mobile Bottom Sheet Filter Panel — Apple Maps Frosted Glass */}
       <div className={cn(
-        "lg:hidden absolute inset-x-0 bottom-0 z-[10001] bg-slate-900/95 dark:bg-black/95 backdrop-blur-3xl border-t border-white/20 dark:border-white/10 rounded-t-[40px] transition-transform duration-500 pointer-events-auto shadow-[0_-20px_50px_-20px_rgba(0,0,0,0.5)] max-h-[85dvh] overscroll-contain overflow-y-auto",
+        "lg:hidden fixed inset-x-0 bottom-0 z-[10001] bg-white/96 dark:bg-slate-900/96 backdrop-blur-2xl border-t border-slate-200/90 dark:border-white/15 rounded-t-[28px] transition-transform duration-300 ease-out pointer-events-auto shadow-[0_-20px_50px_-16px_rgba(15,23,42,0.35)] max-h-[85dvh] flex flex-col text-slate-900 dark:text-white",
         selectedReportId && "hidden",
         isHudOpen ? "translate-y-0" : "translate-y-full"
       )}>
-        <div className="p-6 md:p-8 pb-10">
-          <div className="w-16 h-1.5 bg-white/20 rounded-full mx-auto mb-8" />
-          <div className="flex justify-between items-center mb-8">
-            <h3 className="font-black text-white tracking-tight text-xl flex items-center gap-2 drop-shadow-sm dark:shadow-none">
-               <Filter className="w-5 h-5 text-rose-600" />
-               {t('map_filters')}
-            </h3>
-            <button aria-label={dt('Mbyll')}  onClick={() => setIsHudOpen(false)} className="w-10 h-10 bg-white/10 hover:bg-white/20 rounded-full flex items-center justify-center text-white transition-colors border border-white/10">
-<X className="w-5 h-5" />
+        <div className="px-5 pt-3 pb-3 border-b border-slate-200/75 dark:border-white/10 shrink-0">
+          <div className="w-10 h-1 bg-slate-300 dark:bg-white/20 rounded-full mx-auto mb-3" />
+          <div className="flex justify-between items-center gap-3">
+            <div>
+              <h3 className="font-black text-slate-900 dark:text-white tracking-tight text-base flex items-center gap-2">
+                <Filter className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                {t('map_filters')}
+              </h3>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Filtro komunën, lagjen, temën dhe ngjyrat e urgjencës
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={dt('Mbyll')}
+              onClick={() => setIsHudOpen(false)}
+              className="w-9 h-9 bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/20 rounded-full flex items-center justify-center text-slate-700 dark:text-white transition-colors shrink-0"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
-          
-          <div className="space-y-6">
-            <div className="space-y-2">
-              <label htmlFor="map-topic-filter-mobile" className="text-xs font-bold text-slate-400 tracking-widest uppercase">{dt('Tema e raportimit')}</label>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
+          {/* 1. Municipality */}
+          <div className="space-y-1.5">
+            <label htmlFor="map-muni-filter-mobile" className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+              Komuna (38)
+            </label>
+            <select
+              id="map-muni-filter-mobile"
+              value={selectedMunicipality}
+              onChange={(e) => handleMunicipalityChange(e.target.value)}
+              className="w-full rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-slate-800/90 px-3.5 py-3 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500"
+            >
+              <option value="">{t('map_all_kosovo')} ({KOSOVO_MUNICIPALITIES.length})</option>
+              {KOSOVO_MUNICIPALITIES.map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* 2. Neighborhood Fly-To */}
+          {selectedMunicipality && currentNeighborhoods.length > 0 && (
+            <div className="space-y-2 rounded-2xl border border-blue-100 bg-blue-50/50 p-3 dark:border-blue-500/20 dark:bg-blue-950/20">
+              <label htmlFor="map-nb-filter-mobile" className="text-[11px] font-extrabold text-blue-700 dark:text-blue-300 tracking-wider uppercase flex items-center gap-1.5">
+                <Navigation className="w-3.5 h-3.5" /> Lagjet e Qytetit ({selectedMunicipality})
+              </label>
               <select
-                id="map-topic-filter-mobile"
-                value={selectedTopic}
-                onChange={event => setSelectedTopic(event.target.value)}
-                className="w-full rounded-2xl border border-white/10 bg-slate-800 px-4 py-3.5 text-sm font-bold text-white! outline-none focus:border-white"
+                id="map-nb-filter-mobile"
+                value={selectedNeighborhood}
+                onChange={(e) => handleNeighborhoodSelect(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-800 border border-blue-200/80 dark:border-white/10 rounded-xl font-bold text-slate-900 dark:text-white text-sm outline-none focus:border-blue-500"
               >
-                <option value="">{dt('Të gjitha temat')}</option>
-                {REPORT_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>)}
+                <option value="">{dt('TË GJITHA LAGJET')} ({currentNeighborhoods.length})</option>
+                {currentNeighborhoods.map(n => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
               </select>
             </div>
-            <div className="space-y-3">
-               <label className="text-xs font-bold text-slate-400 tracking-widest uppercase">{t('map_urgency_level')}</label>
-              <div className="grid grid-cols-3 gap-2">
-                {['map_all', 'map_urgent', 'map_critical'].map(f => (
-                  <button 
-                    key={f}
-                    onClick={() => setActiveFilter(f)}
-                    className={cn(
-                      "py-3 font-bold text-xs sm:text-sm tracking-wide rounded-2xl transition active:scale-[0.98] w-full flex items-center justify-center gap-2 border",
-                      activeFilter === f ? 'bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] text-black dark:text-white border-white shadow-[0_0_15px_rgba(255,255,255,0.3)]' : 'bg-white/5 text-white border-white/10 hover:bg-white/10'
-                    )}
-                  >
-                    {activeFilter === f && <div className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />}
-                    {getUrgencyTranslation(f)}
-                  </button>
-                ))}
-              </div>
-            </div>
+          )}
 
-            {selectedMunicipality && currentNeighborhoods.length > 0 && (
-              <div className="space-y-3 animate-in fade-in duration-300">
-                <label className="text-xs font-bold text-slate-400 tracking-widest uppercase flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-rose-500" />{dt(`Lagjet e Qytetit (`)}{selectedMunicipality})
-                </label>
-                <div className="relative">
-                  <select 
-                    aria-label={dt('Lagjet e Qytetit')}
-                    value={selectedNeighborhood}
-                    onChange={(e) => handleNeighborhoodSelect(e.target.value)}
-                    className="w-full px-4 py-3.5 bg-slate-800 border border-white/10 rounded-2xl font-bold text-white! text-sm outline-none cursor-pointer tracking-wide focus:border-white focus:ring-1 focus:ring-white transition appearance-none"
-                  >
-                    <option value="">{dt(`TË GJITHA LAGJET`)} ({currentNeighborhoods.length})</option>
-                    {currentNeighborhoods.map(n => (
-                      <option key={n} value={n}>{n}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            )}
+          {/* 3. Topic */}
+          <div className="space-y-1.5">
+            <label htmlFor="map-topic-filter-mobile" className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+              {dt('Tema e raportimit')}
+            </label>
+            <select
+              id="map-topic-filter-mobile"
+              value={selectedTopic}
+              onChange={event => setSelectedTopic(event.target.value)}
+              className="w-full rounded-xl border border-slate-200/90 dark:border-white/10 bg-slate-50 dark:bg-slate-800/90 px-3.5 py-3 text-sm font-bold text-slate-900 dark:text-white outline-none focus:border-blue-500"
+            >
+              <option value="">{dt('Të gjitha temat')}</option>
+              {REPORT_TOPICS.map(topic => <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>)}
+            </select>
+          </div>
 
-            <div className="space-y-3">
-              <label className="text-xs font-bold text-slate-400 tracking-widest uppercase">{t('map_display')}</label>
-              <div className="grid grid-cols-2 gap-2 sm:gap-3">
-                <button 
-                  onClick={() => setMapTheme(getNextMapTheme(mapTheme))}
-                  className="py-3.5 bg-white/5 border border-white/10 hover:bg-white/10 rounded-2xl font-bold text-xs sm:text-sm tracking-wider flex items-center justify-center gap-2 active:bg-white/20 transition-colors text-white"
+          {/* 4. Urgency Quick Segmented Control */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+              {t('map_urgency_level')}
+            </label>
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/90">
+              {['map_all', 'map_urgent', 'map_critical'].map(f => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setActiveFilter(f)}
+                  className={cn(
+                    "min-h-9 py-2 font-extrabold text-xs rounded-lg transition active:scale-[0.98] flex items-center justify-center gap-1.5",
+                    activeFilter === f
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
+                      : 'text-slate-600 dark:text-slate-300'
+                  )}
                 >
-                  {mapTheme === 'dark' && <><Sun className="w-4 h-4 text-amber-500" /> {t('map_theme_day').toUpperCase()}</>}
-                  {mapTheme === 'light' && <><Layers className="w-4 h-4 text-indigo-500" />{dt(`SATELIT`)}</>}
-                  {mapTheme === 'satellite' && <><Moon className="w-4 h-4 text-slate-400" /> {t('map_theme_night').toUpperCase()}</>}
+                  {activeFilter === f && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
+                  {getUrgencyTranslation(f)}
                 </button>
-                <button 
-                  onClick={() => setIsFullscreen(!isFullscreen)}
-                  className="py-3.5 bg-white/5 border border-white/10 hover:bg-white/10 rounded-2xl font-bold text-xs sm:text-sm tracking-wider flex items-center justify-center gap-2 active:bg-white/20 transition-colors text-white"
-                >
-                   {isFullscreen ? <><Minimize className="w-4 h-4 text-slate-400" /> {t('map_minimize').toUpperCase()}</> : <><Maximize className="w-4 h-4 text-slate-400" /> {t('map_fullscreen').toUpperCase()}</>}
-                </button>
-              </div>
-            </div>
-
-            <div className="bg-black/40 border border-white/10 p-5 rounded-[2rem] flex justify-between items-center text-white shadow-inner mt-6">
-              <div className="flex items-center gap-3">
-                <div className="relative flex w-3 h-3">
-                  <div className="absolute inline-flex w-full h-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-                  <div className="relative inline-flex rounded-full w-3 h-3 bg-emerald-500" />
-                </div>
-                <span className="text-xs font-bold tracking-widest uppercase text-slate-300">
-
-                   {t('map_results_found').toUpperCase()}
-                </span>
-              </div>
-              <span className="font-bold text-2xl md:text-3xl">{filteredReports.length}</span>
+              ))}
             </div>
           </div>
+
+          {/* 5. Interactive Color Legend inside Mobile Sheet */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+              Ngjyrat e Pikave (Prek për të filtruar)
+            </label>
+            <div className="grid grid-cols-1 gap-1.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-2 dark:border-white/10 dark:bg-slate-800/40">
+              {Object.entries(urgencyColors).map(([level, colorClass]) => {
+                const isActive = legendFilters[level] !== false;
+                const info = URGENCY_DESCRIPTIONS[level];
+                const count = urgencyCounts[level] ?? 0;
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setLegendFilters((prev) => ({ ...prev, [level]: !isActive }));
+                    }}
+                    className={cn(
+                      'flex min-h-10 w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-1.5 text-left transition-all',
+                      isActive
+                        ? 'bg-white shadow-2xs dark:bg-slate-900/90'
+                        : 'opacity-45 grayscale'
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className={cn('flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full ring-2', info?.dot || colorClass)}>
+                        <span className="h-1 w-1 rounded-full bg-white" />
+                      </span>
+                      <div className="min-w-0">
+                        <span className="block text-xs font-extrabold text-slate-900 dark:text-white">
+                          {getUrgencyLabel(level)}
+                        </span>
+                        {info?.hint && (
+                          <span className="block truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                            {info.hint}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6. Direct Map Display Mode */}
+          <div className="space-y-1.5">
+            <label className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 tracking-wider uppercase">
+              {t('map_display')}
+            </label>
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/90">
+              {([
+                { id: 'light', label: 'Ditë', icon: Sun },
+                { id: 'satellite', label: 'Satelit', icon: Layers },
+                { id: 'dark', label: 'Natë', icon: Moon },
+              ] as const).map((mode) => {
+                const ModeIcon = mode.icon;
+                const active = mapTheme === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setMapTheme(mode.id)}
+                    className={cn(
+                      "min-h-9 py-2 rounded-lg font-extrabold text-xs flex items-center justify-center gap-1.5 transition",
+                      active
+                        ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-300"
+                    )}
+                  >
+                    <ModeIcon className="w-3.5 h-3.5" />
+                    <span>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Sticky Mobile Action Footer */}
+        <div className="shrink-0 border-t border-slate-200/80 dark:border-white/10 bg-white/95 dark:bg-slate-900/95 px-5 py-3.5 pb-6 flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              handleResetMap();
+              setSelectedTopic('');
+              setActiveFilter('map_all');
+              setLegendFilters({});
+            }}
+            className="min-h-11 rounded-xl border border-slate-200 dark:border-white/15 px-4 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+          >
+            Rivendos
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsHudOpen(false)}
+            className="flex-1 min-h-11 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black tracking-wide shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2"
+          >
+            <span>Shfaq në Hartë ({filteredReports.length})</span>
+          </button>
         </div>
       </div>
 
@@ -887,7 +1060,11 @@ export default function MapPage() {
       <div
         className={cn(
           'absolute right-3.5 z-[1500] flex flex-col gap-2 pointer-events-none transition-all duration-300',
-          isFullscreen ? 'top-20' : 'top-20 lg:top-4',
+          isFullscreen
+            ? 'top-20'
+            : selectedMunicipality && currentNeighborhoods.length > 0
+              ? 'top-28 lg:top-4'
+              : 'top-18 lg:top-4',
         )}
       >
         <button
@@ -1107,13 +1284,19 @@ export default function MapPage() {
                     )}
                   </div>
 
-                  <h3 className="mb-1.5 line-clamp-2 text-base font-black leading-snug tracking-tight text-slate-900 dark:text-white">
+                  <h3 className="mb-1 line-clamp-2 text-base font-black leading-snug tracking-tight text-slate-900 dark:text-white">
                     {activePreviewReport.title}
                   </h3>
 
+                  {activePreviewReport.description && (
+                    <p className="mb-2.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      {activePreviewReport.description}
+                    </p>
+                  )}
+
                   {getReportTopic(activePreviewReport) && (
-                    <p className="mb-2 inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-200">
-                      {getReportTopic(activePreviewReport)?.icon} {getReportTopic(activePreviewReport) && getReportTopicValueLabel(getReportTopic(activePreviewReport)!.id)}
+                    <p className="mb-2.5 inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-extrabold text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
+                      {getReportTopic(activePreviewReport) && getReportTopicValueLabel(getReportTopic(activePreviewReport)!.id)}
                     </p>
                   )}
 
@@ -1126,24 +1309,24 @@ export default function MapPage() {
                       </span>
                     </p>
                     <p className="flex items-center gap-1.5 truncate">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-cyan-400" />
                       <span className="truncate">{activePreviewReport.location?.address || muni}</span>
                     </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleEndorsePreview(activePreviewReport)}
                       className={cn(
-                        'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-black transition active:scale-95',
+                        'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-black transition active:scale-95',
                         boosted
                           ? 'bg-emerald-600 text-white'
                           : 'border border-slate-200 bg-slate-50 text-slate-900 hover:bg-slate-100 dark:border-white/15 dark:bg-white/10 dark:text-white',
                       )}
                     >
-                      <Flame className={cn('h-3.5 w-3.5', boosted ? 'text-white' : 'text-orange-500')} aria-hidden="true" />
-                      <span>{boosted ? `Mbështetur (${totalSupport})` : `Edhe mua (${totalSupport})`}</span>
+                      <CivicEndorseSeal className="h-4 w-4" active={boosted} />
+                      <span>{totalSupport}</span>
                     </button>
                     <button
                       type="button"
@@ -1151,11 +1334,19 @@ export default function MapPage() {
                         setSelectedReportId(activePreviewReport.id);
                         setActivePreviewReport(null);
                       }}
-                      className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-slate-900 px-3 text-xs font-black text-white transition hover:bg-blue-700 active:scale-95 dark:bg-white dark:text-slate-950"
+                      className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-black text-white shadow-xs transition hover:bg-blue-700 active:scale-95"
                     >
-                      <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('map_details')}</span>
+                      <span>Hap Raportimin</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
+                    <Link
+                      to={`/detailed-registry?report=${encodeURIComponent(activePreviewReport.id)}`}
+                      aria-label="Hap në Regjistrin e Raportimeve"
+                      title="Hap në Regjistër"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/15 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                    </Link>
                   </div>
                 </div>
               </motion.div>
@@ -1246,45 +1437,46 @@ export default function MapPage() {
       </div>
 
       {!isFullscreen && (
-        <div className="space-y-4 border-t border-slate-200/70 bg-(--color-page) px-3 py-5 sm:px-6 dark:border-white/10">
-          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs dark:border-white/10 dark:bg-slate-900">
-              <div className="space-y-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
-                  Harta Interaktive Komunale · {selectedMunicipality || 'Gjithë Kosova'}
-                </span>
-                <h2 className="font-serif text-lg font-black text-slate-900 sm:text-xl dark:text-white">
-                  Çdo pikë në hartë lidhet me një raportim të verifikuar qytetar
+        <div className="border-t border-slate-200/70 bg-(--color-page) px-3 py-4 sm:px-6 dark:border-white/10">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3">
+            <div className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs sm:flex-row sm:items-center dark:border-white/10 dark:bg-slate-900">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                    Harta Komunale · {selectedMunicipality || '38 Komunat'}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                    {filteredReports.length} raportime në pamje
+                  </span>
+                </div>
+                <h2 className="text-sm font-black text-slate-900 sm:text-base dark:text-white">
+                  Klikoni çdo pikë në hartë për foton, urgjencën dhe statusin e zgjidhjes
                 </h2>
-                <p className="text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
-                  Zgjidhni komunën tuaj nga filtri sipër për të parë çështjet aktive të lagjes, urgjencën dhe partnerët lokalë që mbështesin transparencën në atë komunë.
-                </p>
               </div>
-              <AdBanner
-                position="inline"
-                slotIndex={1}
-                slotLabel="Pozicioni 2 · Vitrinë Lokale pranë Hartës"
-                municipality={selectedMunicipality || undefined}
-                className="max-w-none"
-              />
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                <Link
+                  to="/raporto"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+                >
+                  <span>+ Raporto pikë të re</span>
+                </Link>
+                <Link
+                  to="/detailed-registry"
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 text-xs font-bold text-slate-800 transition hover:border-blue-300 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <span>Lista e plotë</span>
+                </Link>
+              </div>
             </div>
 
             <AdBanner
-              position="vertical"
-              slotIndex={2}
-              slotLabel="Pozicioni 3 · Shtylla Vertikale e Hartës"
+              position="banner"
+              slotIndex={1}
+              slotLabel="Partner i Hartës"
               municipality={selectedMunicipality || undefined}
               className="max-w-none"
             />
           </div>
-
-          <AdBanner
-            position="banner"
-            slotIndex={3}
-            slotLabel="Pozicioni 4 · Brezi Përmbyllës i Hartës"
-            municipality={selectedMunicipality || undefined}
-            className="max-w-none"
-          />
         </div>
       )}
 

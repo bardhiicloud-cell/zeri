@@ -4,14 +4,11 @@ import { onAuthStateChanged } from 'firebase/auth';
 import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import {
   AlertTriangle,
-  Building2,
-  CalendarDays,
   Camera,
   Check,
   CheckCircle2,
   ChevronRight,
   Copy,
-  Eye,
   FileText,
   FolderOpen,
   HeartPulse,
@@ -23,8 +20,7 @@ import {
   PlusCircle,
   Search,
   ShieldCheck,
-  Sparkles,
-  Tag,
+  Video,
   Wallet,
   X,
   XCircle,
@@ -46,12 +42,25 @@ import { fetchWithTimeout, isJsonResponse } from '../lib/timeouts';
 import { scanImageForTrackId } from '../lib/aiMediaScanner';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import AdBanner from '../components/AdBanner.tsx';
+import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 
 type Kind = 'report' | 'news' | 'donation' | 'health';
+
+interface RowMedia {
+  type: 'image' | 'video' | 'document' | 'audio';
+  url: string;
+  name?: string;
+}
 
 interface Row {
   trackingId: string;
   title: string;
+  description?: string;
+  category?: string;
+  urgency?: string;
+  address?: string;
+  institution?: string;
+  media?: RowMedia[];
   kind: Kind;
   status: string | null;
   municipality: string;
@@ -316,21 +325,21 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
         </button>
       </div>
 
-      <div className="space-y-5 p-5">
-        <div className={cn('rounded-2xl p-4 ring-1', TONE[plain.tone])}>
-          <p className="flex items-center gap-2 text-base font-black">
+      <div className="space-y-4 p-4 sm:p-5">
+        <div className={cn('rounded-2xl p-3.5 ring-1', TONE[plain.tone])}>
+          <p className="flex items-center gap-2 text-sm font-black sm:text-base">
             {plain.tone === 'done' ? (
-              <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : plain.tone === 'no' ? (
-              <XCircle className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             ) : (
               <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-current" aria-hidden="true" />
             )}
-            <span>Statusi aktual: {plain.headline}</span>
+            <span>{plain.headline}</span>
           </p>
-          <p className="mt-1 text-sm leading-relaxed opacity-90">{plain.detail}</p>
+          <p className="mt-1 text-xs leading-relaxed opacity-90 sm:text-sm">{plain.detail}</p>
           {rejected && report.rejection?.reason && (
-            <p className="mt-2 text-sm">
+            <p className="mt-1.5 text-xs sm:text-sm">
               <b>{dt('Arsyeja')}:</b> {report.rejection.reason}
             </p>
           )}
@@ -344,7 +353,7 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
                 <li key={label} className="text-center">
                   <span
                     className={cn(
-                      'block h-2 rounded-full transition-colors',
+                      'block h-1.5 rounded-full transition-colors',
                       active
                         ? plain.tone === 'done'
                           ? 'bg-emerald-500'
@@ -354,7 +363,7 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
                   />
                   <span
                     className={cn(
-                      'mt-1.5 block text-[11px] font-black sm:text-xs',
+                      'mt-1 block truncate text-[10.5px] font-bold sm:text-xs',
                       active ? 'text-slate-900 dark:text-white' : 'text-slate-400',
                     )}
                   >
@@ -366,36 +375,57 @@ function StatusCard({ report, onClose }: { report: PublicTrackView; onClose: () 
           </ol>
         )}
 
-        <dl className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 text-sm sm:grid-cols-4 dark:border-white/10 dark:bg-slate-800/40">
-          <div className="flex items-start gap-2">
-            <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
-            <div>
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Komuna')}</dt>
-              <dd className="font-bold text-slate-900 dark:text-white">{report.municipality || '—'}</dd>
-            </div>
+        <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4 sm:gap-2.5">
+          <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/50">
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{dt('Komuna')}</dt>
+            <dd className="mt-0.5 truncate font-bold text-slate-900 dark:text-white">{report.municipality || '—'}</dd>
           </div>
-          <div className="flex items-start gap-2">
-            <Tag className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
-            <div>
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Kategoria')}</dt>
-              <dd className="font-bold text-slate-900 dark:text-white">{report.category || '—'}</dd>
-            </div>
+          <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/50">
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{dt('Dërguar')}</dt>
+            <dd className="mt-0.5 truncate font-bold text-slate-900 dark:text-white">{formatDate(report.createdAt)}</dd>
           </div>
-          <div className="flex items-start gap-2">
-            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
-            <div>
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Dërguar')}</dt>
-              <dd className="font-bold text-slate-900 dark:text-white">{formatDate(report.createdAt)}</dd>
-            </div>
+          <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/50">
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{dt('Kategoria')}</dt>
+            <dd className="mt-0.5 line-clamp-1 font-bold text-slate-900 dark:text-white">{report.category || '—'}</dd>
           </div>
-          <div className="flex items-start gap-2">
-            <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
-            <div>
-              <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dt('Institucioni')}</dt>
-              <dd className="font-bold text-slate-900 dark:text-white">{report.institution.name || 'Në caktim'}</dd>
-            </div>
+          <div className="rounded-xl bg-slate-50 p-2.5 dark:bg-slate-800/50">
+            <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{dt('Institucioni')}</dt>
+            <dd className="mt-0.5 line-clamp-1 font-bold text-slate-900 dark:text-white">{report.institution.name || 'Në caktim'}</dd>
           </div>
         </dl>
+
+        {/* Clean Reported Text & Address */}
+        {(report.description || report.address || report.urgency) && (
+          <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-3.5 dark:border-white/10 dark:bg-slate-800/40">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Përshkrimi yt
+              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {report.urgency && (
+                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-extrabold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                    {report.urgency}
+                  </span>
+                )}
+                {report.address && report.address !== 'Nuk ka adresë' && (
+                  <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                    <MapPin className="h-3 w-3 shrink-0 text-blue-600 dark:text-cyan-400" aria-hidden="true" />
+                    <span className="truncate">{report.address}</span>
+                  </span>
+                )}
+              </div>
+            </div>
+            {report.description ? (
+              <p className="whitespace-pre-line text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                {report.description}
+              </p>
+            ) : (
+              <p className="text-xs italic text-slate-500 dark:text-slate-400">
+                Pa përshkrim shtesë.
+              </p>
+            )}
+          </div>
+        )}
 
         {response && (
           <div className="rounded-2xl border border-blue-200/70 bg-blue-50/50 p-4 dark:border-blue-500/25 dark:bg-blue-950/25">
@@ -610,14 +640,31 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
   const photoScanInputRef = useRef<HTMLInputElement | null>(null);
 
   const [deviceRows] = useState<Row[]>(() =>
-    getGuestReportHistory().map((item) => ({
-      trackingId: item.trackingId,
-      title: item.title || dt('Pa titull'),
-      kind: kindOf(item.trackingId),
-      status: item.status ?? null,
-      municipality: item.municipality ?? '',
-      createdAt: item.createdAt ?? null,
-    })),
+    getGuestReportHistory().map((item) => {
+      const normalizedMedia: RowMedia[] = Array.isArray(item.media) && item.media.length > 0
+        ? item.media.filter((m) => Boolean(m?.url)).map((m) => ({
+            url: m.url,
+            type: m.type || 'image',
+            name: m.name,
+          }))
+        : Array.isArray(item.images)
+          ? item.images.filter(Boolean).map((url) => ({ url, type: 'image' as const }))
+          : [];
+      return {
+        trackingId: item.trackingId,
+        title: item.title || dt('Pa titull'),
+        description: item.description || '',
+        category: item.category || '',
+        urgency: item.urgency || '',
+        address: item.address || '',
+        institution: item.responsibleInstitution || '',
+        media: normalizedMedia,
+        kind: kindOf(item.trackingId),
+        status: item.status ?? null,
+        municipality: item.municipality ?? '',
+        createdAt: item.createdAt ?? null,
+      };
+    }),
   );
   const [accountRows, setAccountRows] = useState<Row[]>([]);
   const [uid, setUid] = useState<string | null>(auth.currentUser?.uid ?? null);
@@ -642,17 +689,40 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
             const data = d.data() as {
               trackingId?: string;
               title?: string;
+              description?: string;
+              category?: string;
+              urgency?: string;
+              responsibleInstitution?: string;
               status?: string;
               municipality?: string;
-              location?: { municipality?: string };
+              location?: { municipality?: string; address?: string };
+              images?: string[];
+              media?: Array<{ url?: string; type?: string; name?: string }>;
               createdAt?: unknown;
             };
             const trackingId = typeof data.trackingId === 'string' ? data.trackingId : '';
             if (!trackingId) return [];
+            const rawMedia: RowMedia[] = Array.isArray(data.media) && data.media.length > 0
+              ? data.media
+                  .filter((m): m is { url: string; type?: string; name?: string } => typeof m?.url === 'string' && m.url.length > 0)
+                  .map((m) => ({
+                    url: m.url,
+                    type: m.type === 'video' || m.type === 'audio' || m.type === 'document' ? m.type : 'image',
+                    name: m.name,
+                  }))
+              : Array.isArray(data.images)
+                ? data.images.filter((u): u is string => typeof u === 'string' && u.length > 0).map((url) => ({ url, type: 'image' as const }))
+                : [];
             return [
               {
                 trackingId,
                 title: String(data.title ?? dt('Pa titull')),
+                description: typeof data.description === 'string' ? data.description : '',
+                category: typeof data.category === 'string' ? data.category : '',
+                urgency: typeof data.urgency === 'string' ? data.urgency : '',
+                address: typeof data.location?.address === 'string' ? data.location.address : '',
+                institution: typeof data.responsibleInstitution === 'string' ? data.responsibleInstitution : '',
+                media: rawMedia,
                 kind: 'report' as const,
                 status: typeof data.status === 'string' ? data.status : null,
                 municipality: String(data.location?.municipality ?? data.municipality ?? ''),
@@ -668,7 +738,17 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
   const rows = useMemo(() => {
     const byId = new Map<string, Row>();
     for (const row of [...deviceRows, ...accountRows]) {
-      byId.set(row.trackingId, { ...byId.get(row.trackingId), ...row });
+      const prev = byId.get(row.trackingId);
+      byId.set(row.trackingId, {
+        ...prev,
+        ...row,
+        description: row.description || prev?.description || '',
+        category: row.category || prev?.category || '',
+        urgency: row.urgency || prev?.urgency || '',
+        address: row.address || prev?.address || '',
+        institution: row.institution || prev?.institution || '',
+        media: (row.media && row.media.length > 0) ? row.media : (prev?.media ?? []),
+      });
     }
     return [...byId.values()].sort(
       (a, b) => (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0),
@@ -723,7 +803,78 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
         if (SECTOR_PREFIX.test(trackingId)) {
           setPhase({ kind: 'sector', status: await lookupSector(trackingId) });
         } else {
-          setPhase({ kind: 'found', report: await lookupTrackingId(trackingId, controller.signal) });
+          const ownerRow = rows.find((r) => r.trackingId === trackingId);
+          try {
+            const fetched = await lookupTrackingId(trackingId, controller.signal);
+            const mergedItems =
+              fetched.evidence.items.length > 0
+                ? fetched.evidence.items
+                : (ownerRow?.media ?? []);
+            setPhase({
+              kind: 'found',
+              report: {
+                ...fetched,
+                description: fetched.description || ownerRow?.description || '',
+                category: fetched.category || ownerRow?.category || '',
+                urgency: fetched.urgency || ownerRow?.urgency || null,
+                address: fetched.address || ownerRow?.address || '',
+                evidence: {
+                  ...fetched.evidence,
+                  ownerView: fetched.evidence.ownerView || Boolean(ownerRow),
+                  totalCount: Math.max(fetched.evidence.totalCount, mergedItems.length),
+                  items: mergedItems,
+                },
+              },
+            });
+          } catch (lookupErr) {
+            if ((lookupErr as { name?: string })?.name === 'AbortError') return;
+            if (ownerRow && ownerRow.kind === 'report') {
+              const localItems = ownerRow.media ?? [];
+              setPhase({
+                kind: 'found',
+                report: {
+                  trackingId: ownerRow.trackingId,
+                  title: ownerRow.title,
+                  description: ownerRow.description || '',
+                  category: ownerRow.category || 'Raportim Qytetar',
+                  topic: null,
+                  urgency: ownerRow.urgency || null,
+                  municipality: ownerRow.municipality,
+                  address: ownerRow.address || '',
+                  status: ownerRow.status || 'Pending Review',
+                  createdAt: ownerRow.createdAt,
+                  lastUpdate: ownerRow.createdAt,
+                  isAnonymous: false,
+                  institution: {
+                    name: ownerRow.institution || null,
+                    office: null,
+                    level: null,
+                    responseDueAt: null,
+                  },
+                  evidence: {
+                    published: false,
+                    ownerView: true,
+                    totalCount: localItems.length,
+                    items: localItems,
+                  },
+                  timeline: [],
+                  officialResponses: [],
+                  resolution: {
+                    state: 'none',
+                    resolvedAt: null,
+                    explanation: null,
+                    resolvedBy: null,
+                    verifiedAt: null,
+                    verificationNote: null,
+                    evidenceUrl: null,
+                  },
+                  rejection: null,
+                },
+              });
+              return;
+            }
+            throw lookupErr;
+          }
         }
       } catch (error) {
         if ((error as { name?: string })?.name === 'AbortError') return;
@@ -733,7 +884,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
         });
       }
     },
-    [setSearchParams],
+    [rows, setSearchParams],
   );
 
   useEffect(() => {
@@ -790,11 +941,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
     <div className="page-shell min-h-screen bg-slate-50 px-4 pb-32 pt-6 dark:bg-slate-950 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-4xl space-y-6">
         {/* Executive Search & My Submissions Command Header */}
-        <header className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#071529] via-[#0d2444] to-[#15396e] p-5 text-white shadow-xl sm:p-7">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-cyan-400/15 blur-3xl"
-          />
+        <header className="relative overflow-hidden rounded-[28px] bg-[#0b1f3a] p-5 text-white shadow-sm sm:p-7">
           <div className="relative flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-cyan-200">
@@ -893,8 +1040,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
                 ) : (
                   <Camera className="h-4 w-4 text-amber-300" />
                 )}
-                <span>{scanningPhoto ? 'Skanim AI…' : 'Skano Foto'}</span>
-                <Sparkles className="hidden h-3.5 w-3.5 text-amber-300 sm:inline" />
+                <span>{scanningPhoto ? 'Duke lexuar kodin…' : 'Skano Foto'}</span>
               </button>
             </div>
           </form>
@@ -938,10 +1084,9 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
           </section>
         )}
 
-        {/* Strategic Ad Slot #1 (Top Horizontal Leaderboard — full width, never squished!) */}
-        <AdBanner position="top" slotIndex={0} slotLabel="Pozicioni 1 · Krye Dosja e Raportimeve" className="max-w-none" />
-
         {/* Active Inline Lookup Result */}
+        <CitizenRightsStrip context="mine" />
+
         <div ref={resultRef} className="scroll-mt-24">
           {phase.kind === 'loading' && (
             <div className="flex items-center justify-center gap-2.5 rounded-3xl border border-slate-200 bg-white p-8 text-sm font-bold text-slate-600 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300">
@@ -949,6 +1094,34 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
               {dt('Duke kërkuar…')}
             </div>
           )}
+        {/* Compact 3-Stat Dossier Bar (always cleanly above active dossier & list) */}
+        {rows.length > 0 && (() => {
+          const resolvedOrPublishedCount = rows.filter((r) =>
+            ['Approved', 'Assigned', 'In Progress', 'Resolved', 'Closed', 'approved', 'verified', 'resolved', 'published', 'accepted'].includes(
+              r.status || '',
+            ),
+          ).length;
+          const pendingCount = rows.filter(
+            (r) => !r.status || ['Pending Review', 'pending', 'submitted', 'in_editing'].includes(r.status),
+          ).length;
+          return (
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs dark:border-white/10 dark:bg-slate-900">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">Gjithsej</span>
+                <span className="font-mono text-lg font-black tabular-nums text-slate-900 dark:text-white">{rows.length}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-2xl border border-amber-200/70 bg-amber-50/40 px-4 py-3 shadow-2xs dark:border-amber-500/20 dark:bg-amber-950/15">
+                <span className="text-[11px] font-bold text-amber-800 dark:text-amber-300">Në shqyrtim</span>
+                <span className="font-mono text-lg font-black tabular-nums text-amber-900 dark:text-amber-200">{pendingCount}</span>
+              </div>
+              <div className="flex items-center justify-between rounded-2xl border border-emerald-200/70 bg-emerald-50/40 px-4 py-3 shadow-2xs dark:border-emerald-500/20 dark:bg-emerald-950/15">
+                <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">Miratuar</span>
+                <span className="font-mono text-lg font-black tabular-nums text-emerald-900 dark:text-emerald-200">{resolvedOrPublishedCount}</span>
+              </div>
+            </div>
+          );
+        })()}
+
           {phase.kind === 'error' && (
             <div
               role="alert"
@@ -1053,77 +1226,111 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
                     : SECTOR_STAGE[row.status] ?? row.status
                   : 'Në pritje';
                 const active = openId === row.trackingId;
+                const rowMedia = row.media ?? [];
+                const firstImage = rowMedia.find((m) => m.type === 'image');
+                const firstVideo = rowMedia.find((m) => m.type === 'video');
+                const photoCount = rowMedia.filter((m) => m.type === 'image').length;
+                const videoCount = rowMedia.filter((m) => m.type === 'video').length;
 
                 return (
                   <article
                     key={row.trackingId}
                     onClick={() => void search(row.trackingId)}
                     className={cn(
-                      'group cursor-pointer rounded-2xl border bg-white p-4 shadow-2xs transition hover:shadow-sm sm:p-5 dark:bg-slate-900',
+                      'group cursor-pointer rounded-2xl border bg-white p-4 shadow-2xs transition hover:border-blue-300 hover:shadow-sm dark:bg-slate-900',
                       active
-                        ? 'border-blue-500 ring-2 ring-blue-500/20'
-                        : 'border-slate-200/90 hover:border-blue-300 dark:border-white/10',
+                        ? 'border-blue-500 ring-2 ring-blue-500/15'
+                        : 'border-slate-200/85 dark:border-white/10',
                     )}
                   >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex min-w-0 items-start gap-3">
-                        <span
-                          className={cn(
-                            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
-                            kind.tone,
+                    <div className="flex items-start gap-3.5">
+                      {firstImage ? (
+                        <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl ring-1 ring-slate-200/80 dark:ring-white/10">
+                          <img
+                            src={firstImage.url}
+                            alt={row.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                          {rowMedia.length > 1 && (
+                            <span className="absolute bottom-1 right-1 rounded bg-slate-950/80 px-1 text-[9px] font-black text-white">
+                              +{rowMedia.length - 1}
+                            </span>
                           )}
-                        >
+                        </div>
+                      ) : firstVideo ? (
+                        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-cyan-300">
+                          <Video className="h-5 w-5" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <span className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-xl', kind.tone)}>
                           <Icon className="h-5 w-5" aria-hidden="true" />
                         </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        {/* Row 1: Clean Title + Status Pill */}
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="truncate text-[15.5px] font-black text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">
+                            {row.title}
+                          </h3>
+                          <span
+                            className={cn(
+                              'shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-black ring-1',
+                              TONE[plain.tone],
+                            )}
+                          >
+                            {dt(label)}
+                          </span>
+                        </div>
+
+                        {/* Row 2: Short clean 1-line description */}
+                        {row.description && (
+                          <p className="mt-1 line-clamp-1 text-xs text-slate-600 dark:text-slate-400">
+                            {row.description}
+                          </p>
+                        )}
+
+                        {/* Row 3: Clean compact metadata footer */}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 dark:border-white/5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <CopyId id={row.trackingId} />
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              {kind.label}
-                            </span>
                             {row.municipality && (
-                              <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-300">
+                              <span className="inline-flex items-center gap-1 font-bold text-slate-700 dark:text-slate-300">
                                 <MunicipalityShield name={row.municipality} size="xs" />
                                 <span>{row.municipality}</span>
                               </span>
                             )}
+                            {row.createdAt && (
+                              <span className="text-[11px]">{formatDate(row.createdAt)}</span>
+                            )}
+                            {(photoCount > 0 || videoCount > 0) && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                                {photoCount > 0 && `${photoCount} foto`}
+                                {photoCount > 0 && videoCount > 0 && ' · '}
+                                {videoCount > 0 && `${videoCount} video`}
+                              </span>
+                            )}
                           </div>
-                          <h3 className="mt-1.5 truncate text-base font-black text-slate-900 dark:text-white">
-                            {row.title}
-                          </h3>
-                          <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                            {plain.detail}
-                            {row.createdAt ? ` · Dërguar më ${formatDate(row.createdAt)}` : ''}
-                          </p>
-                        </div>
-                      </div>
 
-                      <div className="flex shrink-0 items-center justify-between gap-2.5 sm:flex-col sm:items-end">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black ring-1',
-                            TONE[plain.tone],
-                          )}
-                        >
-                          {dt(label)}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void search(row.trackingId);
-                          }}
-                          className="inline-flex items-center gap-1 text-xs font-black text-blue-700 group-hover:underline dark:text-cyan-400"
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{active ? 'Duke u shfaqur' : 'Shiko ecurinë'}</span>
-                        </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void search(row.trackingId);
+                            }}
+                            className="inline-flex items-center gap-1 text-xs font-extrabold text-blue-700 group-hover:underline dark:text-cyan-400"
+                          >
+                            <span>{active ? 'Dosja e hapur' : 'Shiko detajet'}</span>
+                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </div>
                     </div>
 
-                    {/* 4-Step Mini Visual Progress Bar on Every Card */}
+                    {/* Clean 4-step progress bar only for active/resolved reports */}
                     {plain.tone !== 'no' && (
-                      <div className="mt-3.5 grid grid-cols-4 gap-1.5 border-t border-slate-100 pt-3 dark:border-white/5">
+                      <div className="mt-3 grid grid-cols-4 gap-1.5">
                         {STEPS.map((sLabel, idx) => {
                           const reached = idx <= plain.step;
                           return (
@@ -1165,15 +1372,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
           </section>
         )}
 
-        {/* Strategic Ad Slot #2 (Mid-Page Executive Showcase) */}
-        <AdBanner
-          position="inline"
-          slotIndex={1}
-          slotLabel="Pozicioni 2 · Partner Lokal në Komunë"
-          className="max-w-none"
-        />
-
-        {/* Quick Helpful Links Footer Card separating Slot #2 and Slot #3 */}
+        {/* Quick Helpful Links Footer Card */}
         <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white p-5 sm:flex-row sm:items-center sm:p-6 dark:border-white/10 dark:bg-slate-900">
           <div className="space-y-1">
             <p className="text-xs font-black uppercase tracking-[0.14em] text-blue-700 dark:text-cyan-400">

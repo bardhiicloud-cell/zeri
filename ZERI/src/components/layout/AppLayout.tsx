@@ -80,7 +80,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
   const searchState = useGlobalSearch();
 
   useEffect(() => {
-    const openProfile = () => setIsProfileModalOpen(true);
+    const openProfile = () => navigate('/profili');
     const openLeaderboard = () => setIsLeaderboardOpen(true);
     const openQuickReport = () => setIsQuickReportOpen(true);
     window.addEventListener('zeri:open-profile', openProfile);
@@ -91,7 +91,7 @@ export function AppLayout({ children }: { children?: ReactNode } = {}) {
       window.removeEventListener('zeri:open-leaderboard', openLeaderboard);
       window.removeEventListener('zeri:open-quick-report', openQuickReport);
     };
-  }, []);
+  }, [navigate]);
 
   // Instantaneous scroll-to-top on route change so mobile browsers never
   // animate scrolling back up from the bottom of the previous page.

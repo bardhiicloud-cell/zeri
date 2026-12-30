@@ -956,7 +956,7 @@ export function registerReportWorkflowRoutes(app: Express, deps: ReportWorkflowD
         return res.status(404).json({ error: 'Raporti nuk u gjet.' });
       }
       const [assignSnap, eventSnap, taskSnap] = await Promise.all([
-        ref.collection('assignments').get(),
+        ref.collection('assignments').limit(500).get(),
         ref.collection('workflowEvents').orderBy('atMs', 'desc').limit(100).get(),
         deps.db().collection(TASKS).where('reportId', '==', snap.id).get(),
       ]);
@@ -1018,7 +1018,7 @@ export function registerReportWorkflowRoutes(app: Express, deps: ReportWorkflowD
       if (!snap.exists) return res.status(404).json({ error: 'Raporti nuk u gjet.' });
       const data = snap.data() as Doc;
       const pool = await loadPool(deps.db(), deps.authAdmin());
-      const assignSnap = await snap.ref.collection('assignments').get();
+      const assignSnap = await snap.ref.collection('assignments').limit(500).get();
       const before = new Set(assignSnap.docs.map(d => String(d.get('uid') ?? '')).filter(Boolean));
       const kind = String(req.query.kind ?? 'work') === 'review' ? 'review' : 'work';
       const ranked = rankCandidates(pool.candidates.map(c => ({ ...c, previouslyOnReport: before.has(c.uid) })), {

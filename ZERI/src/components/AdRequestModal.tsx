@@ -11,7 +11,6 @@ import {
   Send,
   ShieldCheck,
   Sidebar,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -53,7 +52,7 @@ export const AD_PACKAGES: ReadonlyArray<{
 ];
 
 export const AD_FORMAT_CHOICES = [
-  { id: 'all', label: 'Paketa 360° Multi-Format', hint: 'Horizontale + Vertikale + Këndi VIP', icon: Sparkles },
+  { id: 'all', label: 'Paketa 360° Multi-Format', hint: 'Horizontale + Vertikale + Këndi VIP', icon: ShieldCheck },
   { id: 'top', label: 'Brezi Kryesor Horizontal', hint: '1456 × 180 px · Krye Faqeje', icon: PanelTop },
   { id: 'inline', label: 'Vitrina Mes-Faqeje & Fund', hint: '1456 × 280 px · Impakt i Lartë', icon: Rows3 },
   { id: 'vertical', label: 'Shtylla Vertikale', hint: '640 × 720 px · Kolona Anësore', icon: Sidebar },
@@ -301,7 +300,7 @@ export function AdRequestModal({
               </div>
               <div>
                 <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.16em] text-[#f6d982]">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
                   Sporteli Zyrtar i Partneritetit & Reklamimit
                 </span>
                 <h3 className="mt-0.5 font-serif text-lg font-black text-white sm:text-xl">
@@ -484,7 +483,7 @@ export function AdRequestModal({
                 <span className="font-bold text-slate-800 dark:text-slate-200">0€ parapagesë në aplikim</span>
               </div>
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span className="font-bold text-slate-800 dark:text-slate-200">Foto, GIF ose Video HD</span>
               </div>
             </div>

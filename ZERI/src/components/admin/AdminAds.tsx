@@ -1,9 +1,9 @@
 import { dt } from '@/src/lib/dt';
 import React, { useState, useMemo, useEffect } from 'react';
-import { Megaphone, BarChart2, Plus, Globe, MapPin, Eye, MousePointerClick, X, Search, CheckSquare, Square, ChevronLeft, ChevronRight, Pause, Play, Trash2, Edit3, Phone, MessageCircle, ExternalLink, CheckCircle2, AlertCircle, Ruler, Handshake, Upload } from 'lucide-react';
+import { Megaphone, BarChart2, Plus, Globe, MapPin, Eye, MousePointerClick, X, Search, CheckSquare, Square, ChevronLeft, ChevronRight, Pause, Play, Trash2, Edit3, Phone, MessageCircle, ExternalLink, CheckCircle2, AlertCircle, Ruler, Handshake, Upload, Lock, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { AD_POSITION_SPECS, AD_MAX_BYTES, AD_ACCEPT, checkAdFile, formatMb, type AdFileCheck, type AdMediaKind } from '../../lib/adSpecs';
-import { AD_SECTIONS, getAdSectionLabel } from '../../lib/adSections';
+import { AD_POSITION_SPECS, AD_MAX_BYTES, AD_ACCEPT, checkAdFile, optimizeAdImageFile, formatMb, type AdFileCheck, type AdImageFitMode, type AdMediaKind } from '../../lib/adSpecs';
+import { AD_SECTIONS, getAdSectionLabel, getAllowedPositionsForSection } from '../../lib/adSections';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import { collection, query, orderBy, onSnapshot, limit } from 'firebase/firestore';
 import { takeDecision } from '../../lib/decisionsApi';
@@ -15,6 +15,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { askConfirm } from '../../lib/dialogs';
 import AdSettingsTab from './ads/AdSettingsTab';
 import AdRequestsTab from './ads/AdRequestsTab';
+import AdLivePreview from './ads/AdLivePreview';
 
 const AD_POSITION_LABELS: Record<string, string> = {
   top: 'Nën navigimin kryesor',
@@ -22,6 +23,8 @@ const AD_POSITION_LABELS: Record<string, string> = {
   inline: 'Mes seksioneve të përmbajtjes',
   feed: 'Mes kartave në rrjedhë',
   sidebar: 'Kolona anësore',
+  vertical: 'Shtylla vertikale anësore',
+  corner: 'Dritarja VIP në qoshe (Pop-up)',
   bottom: 'Kartë strategjike në fund të faqes',
   banner: 'Kartë strategjike në fund të faqes',
   floating: 'Kolona anësore (fushatë e vjetër)',
@@ -33,6 +36,8 @@ const AD_POSITION_HELP: Record<string, string> = {
   inline: 'Shfaqet mes seksioneve të faqes si kartë, pa mbivendosje.',
   feed: 'Shfaqet mes kartave ose rezultateve në rrjedhën kryesore.',
   sidebar: 'Shfaqet në kolonën anësore të desktopit; në faqe pa kolonë përdoret kartë në rrjedhë.',
+  vertical: 'Kartelë e lartë vertikale në skajin e djathtë të faqeve kryesore.',
+  corner: 'Dritare lundruese jo-penguese në këndin e poshtëm të faqes.',
   banner: 'Shfaqet si kartë strategjike në fund të faqeve që e kanë këtë hapësirë.',
 };
 
@@ -165,8 +170,15 @@ export default function AdminAds() {
   // Create Form State
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [fileCheck, setFileCheck] = useState<AdFileCheck | null>(null);
+  const [fitMode, setFitMode] = useState<AdImageFitMode>('cover');
+  const [rawImageFile, setRawImageFile] = useState<File | null>(null);
   const [pendingRequest, setPendingRequest] = useState<{ id: string; businessName: string } | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const allowedCreatePositions = useMemo(
+    () => getAllowedPositionsForSection(formData.section),
+    [formData.section],
+  );
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -238,22 +250,59 @@ export default function AdminAds() {
     setActiveTab('create');
   };
 
-  /** Checks the chosen file against the placement before anything is uploaded. */
-  const handleFileChosen = async (file: File) => {
+  /** Automatically optimizes images to exact slot HD resolution or validates video/GIF before upload. */
+  const handleFileChosen = async (file: File, overridePosition?: string, overrideFitMode?: AdImageFitMode) => {
+    const targetPosition = overridePosition ?? formData.position;
+    const activeFit = overrideFitMode ?? fitMode;
     const kind: AdMediaKind = formData.mediaType === 'gif' ? 'gif' : formData.mediaType === 'video' ? 'video' : 'image';
-    const check = await checkAdFile(file, formData.position, kind);
+
+    let fileToUpload = file;
+    let check: AdFileCheck;
+
+    if (kind === 'image') {
+      setRawImageFile(file);
+      const tOpt = toast.loading('Po përshtatet rezolucioni HD automatikisht...');
+      try {
+        const optimized = await optimizeAdImageFile(file, targetPosition, activeFit);
+        toast.dismiss(tOpt);
+        fileToUpload = optimized.file;
+        check = {
+          ok: true,
+          errors: [],
+          warnings: optimized.warnings,
+          width: optimized.width,
+          height: optimized.height,
+          originalWidth: optimized.originalWidth,
+          originalHeight: optimized.originalHeight,
+          optimized: true,
+        };
+      } catch (err) {
+        toast.dismiss(tOpt);
+        const msg = err instanceof Error ? err.message : 'Skedari nuk është imazh i vlefshëm.';
+        check = { ok: false, errors: [msg], warnings: [] };
+      }
+    } else {
+      setRawImageFile(null);
+      check = await checkAdFile(file, targetPosition, kind);
+    }
+
     setFileCheck(check);
     if (!check.ok) {
       toast.error(check.errors[0]);
       return;
     }
+
     const tId = toast.loading(dt('Po ngarkohet skedari...'));
     try {
-      const url = await uploadFileToStorage(file, 'reports', { scope: 'ads' });
+      const url = await uploadFileToStorage(fileToUpload, 'reports', { scope: 'ads' });
       toast.dismiss(tId);
-      toast.success(dt('U ngarkua me sukses.'));
+      toast.success(
+        check.optimized
+          ? `Optimizuar në ${check.width} × ${check.height} px HD dhe ngarkuar me sukses.`
+          : dt('U ngarkua me sukses.'),
+      );
       setFormData(prev => ({ ...prev, mediaUrl: url }));
-    } catch (err) {
+    } catch (err: any) {
       toast.dismiss(tId);
       toast.error(err?.message || dt('Gabim gjatë ngarkimit të skedarit.'));
     }
@@ -459,6 +508,126 @@ export default function AdminAds() {
       {/* TAB 1: ACTIVE ADS & MUNICIPALITY-SPECIFIC VIEW */}
       {activeTab === 'active' && (
         <div className="space-y-6">
+          {/* Private Admin-Only Ad Analytics & Client Reporting Bar (NEVER PUBLIC) */}
+          {(() => {
+            const totalViews = filteredAds.reduce((sum, a) => sum + (Number(a.views) || 0), 0);
+            const totalClicks = filteredAds.reduce((sum, a) => sum + (Number(a.clicks) || 0), 0);
+            const avgCtr = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(2) : '0.00';
+            const activeCount = filteredAds.filter((a) => a.status === 'active').length;
+            const nowMs = Date.now();
+            const expiringSoon = filteredAds.filter((a) => {
+              const rawEnd = (a as unknown as { expiresAt?: string; endDate?: string }).expiresAt || (a as unknown as { endDate?: string }).endDate;
+              if (!rawEnd || a.status !== 'active') return false;
+              const diffDays = (Date.parse(rawEnd) - nowMs) / 86_400_000;
+              return Number.isFinite(diffDays) && diffDays <= 5;
+            });
+            const exportPrivateCsv = () => {
+              const header = ['Titulli', 'Komuna/Targeti', 'Rubrika', 'Pozicioni', 'Statusi', 'Shikime', 'Klikime', 'CTR (%)'];
+              const lines = [
+                header.join(','),
+                ...filteredAds.map((a) => {
+                  const v = Number(a.views) || 0;
+                  const c = Number(a.clicks) || 0;
+                  const ctr = v > 0 ? ((c / v) * 100).toFixed(2) : '0.00';
+                  return [
+                    `"${String(a.title || '').replace(/"/g, '""')}"`,
+                    `"${String(a.target || 'Nacionale')}"`,
+                    `"${String(a.section || 'all')}"`,
+                    `"${String(a.position || '')}"`,
+                    a.status,
+                    v,
+                    c,
+                    ctr,
+                  ].join(',');
+                }),
+              ];
+              const blob = new Blob([`\uFEFF${lines.join('\n')}`], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `raport-privat-reklama-${new Date().toISOString().slice(0, 10)}.csv`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              toast.success('Raporti privat i reklamave u eksportua (CSV)!');
+            };
+            return (
+              <section
+                aria-label="Statistikat Private të Reklamave (Vetëm për Admin)"
+                className="rounded-2xl border border-slate-200/85 bg-gradient-to-br from-slate-950 via-slate-900 to-[#0c1b33] p-4 text-white shadow-md sm:p-5"
+              >
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      Statistika Private · Vetëm për Admin / CEO (Jo Publike · Jo Live)
+                    </span>
+                    <h3 className="mt-1 text-base font-black tracking-tight text-white">
+                      Analitika e Brendshme e Fushatave & Raportimi Konfidencial
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={exportPrivateCsv}
+                    className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-white px-3.5 text-xs font-black text-slate-950 transition hover:bg-blue-50"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Eksporto Raport Privat (CSV)</span>
+                  </button>
+                </div>
+
+                {expiringSoon.length > 0 && (
+                  <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-400/30 bg-amber-500/10 px-3.5 py-2 text-xs font-bold text-amber-200">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-amber-400" aria-hidden="true" />
+                    <span>
+                      Kujtesë komerciale: {expiringSoon.length} fushatë(a) skadojnë brenda 5 ditësh ({expiringSoon.map((x) => x.title).slice(0, 3).join(', ')}) — kontaktoni klientët për rinovim.
+                    </span>
+                  </div>
+                )}
+
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                      <Eye className="h-3.5 w-3.5 text-cyan-400" aria-hidden="true" />
+                      Shikime Gjithsej
+                    </span>
+                    <span className="mt-1 block font-mono text-xl font-black tabular-nums text-white">
+                      {totalViews.toLocaleString('de-DE')}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                      <MousePointerClick className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+                      Klikime Gjithsej
+                    </span>
+                    <span className="mt-1 block font-mono text-xl font-black tabular-nums text-white">
+                      {totalClicks.toLocaleString('de-DE')}
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                      <BarChart2 className="h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+                      Mesatarja CTR
+                    </span>
+                    <span className="mt-1 block font-mono text-xl font-black tabular-nums text-emerald-300">
+                      {avgCtr}%
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-white/[0.05] px-3.5 py-2.5">
+                    <span className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-300">
+                      <Megaphone className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
+                      Fushata Aktive
+                    </span>
+                    <span className="mt-1 block font-mono text-xl font-black tabular-nums text-white">
+                      {activeCount} / {filteredAds.length}
+                    </span>
+                  </div>
+                </div>
+              </section>
+            );
+          })()}
+
           {/* Municipality Selector Ribbon */}
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/60 dark:border-white/10 shadow-sm space-y-3">
             <div className="flex items-center justify-between">
@@ -814,9 +983,10 @@ export default function AdminAds() {
         </div>
       )}
 
-      {/* TAB 2: CREATE AD WITH RICH TYPES & MUNICIPALITY SELECTION */}
+      {/* TAB 2: CREATE AD WITH RICH TYPES, PER-SECTION POSITIONS, AUTO-HD & LIVE WEBSITE PREVIEW */}
       {activeTab === 'create' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-sm max-w-4xl mx-auto">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-6 sm:p-8 shadow-sm">
           <div className="border-b border-slate-100 dark:border-white/5 pb-4 mb-6">
             <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight title-serif flex items-center gap-2">
               <Plus className="w-6 h-6 text-rose-600" />
@@ -895,7 +1065,18 @@ export default function AdminAds() {
                 </label>
                 <select
                   value={formData.section}
-                  onChange={e => setFormData({ ...formData, section: e.target.value })}
+                  onChange={e => {
+                    const nextSection = e.target.value;
+                    const allowed = getAllowedPositionsForSection(nextSection);
+                    const nextPosition = allowed.includes(formData.position) ? formData.position : allowed[0] || 'banner';
+                    setFormData({ ...formData, section: nextSection, position: nextPosition });
+                    if (nextPosition !== formData.position) {
+                      setFileCheck(null);
+                      if (rawImageFile && formData.mediaType === 'image') {
+                        void handleFileChosen(rawImageFile, nextPosition);
+                      }
+                    }
+                  }}
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
                 >
                   {AD_SECTIONS.map(sec => (
@@ -903,7 +1084,7 @@ export default function AdminAds() {
                   ))}
                 </select>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                  {dt('Fushata shfaqet vetëm në rubrikën e zgjedhur. Zgjidhni Global për ta vendosur në të gjitha rubrikat ku ka hapësirë përkatëse.')}
+                  Kjo rubrikë ka <strong className="text-slate-700 dark:text-slate-200">{allowedCreatePositions.length} pozicione reale</strong> të përshtatura në website.
                 </p>
               </div>
             </div>
@@ -916,17 +1097,19 @@ export default function AdminAds() {
                 </label>
                 <select 
                   value={formData.position} 
-                  onChange={e => { setFormData({ ...formData, position: e.target.value as any }); setFileCheck(null); }} 
+                  onChange={e => {
+                    const nextPos = e.target.value;
+                    setFormData({ ...formData, position: nextPos as any });
+                    setFileCheck(null);
+                    if (rawImageFile && formData.mediaType === 'image') {
+                      void handleFileChosen(rawImageFile, nextPos);
+                    }
+                  }} 
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
                 >
-                  <option value="top">{getAdPositionLabel('top')}</option>
-                  <option value="article">{getAdPositionLabel('article')}</option>
-                  <option value="inline">{getAdPositionLabel('inline')}</option>
-                  <option value="feed">{getAdPositionLabel('feed')}</option>
-                  <option value="vertical">{getAdPositionLabel('vertical')}</option>
-                  <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
-                  <option value="corner">{getAdPositionLabel('corner')}</option>
-                  <option value="banner">{getAdPositionLabel('banner')}</option>
+                  {allowedCreatePositions.map((posKey) => (
+                    <option key={posKey} value={posKey}>{getAdPositionLabel(posKey)}</option>
+                  ))}
                 </select>
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{dt(AD_POSITION_HELP[formData.position] || '')}</p>
               </div>
@@ -937,7 +1120,7 @@ export default function AdminAds() {
                 </label>
                 <select
                   value={formData.mediaType}
-                  onChange={e => { setFormData({ ...formData, mediaType: e.target.value as any, mediaUrl: '' }); setFileCheck(null); }}
+                  onChange={e => { setFormData({ ...formData, mediaType: e.target.value as any, mediaUrl: '' }); setFileCheck(null); setRawImageFile(null); }}
                   className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
                 >
                   <option value="image">{dt(`Imazh (JPG / PNG / WebP)`)}</option>
@@ -948,7 +1131,7 @@ export default function AdminAds() {
               </div>
             </div>
 
-            {/* Media Upload & URL Input */}
+            {/* Media Upload & Auto-HD Optimizer */}
             <div>
               <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
                 {dt(`7. Skedari i Reklamës (Ngarko Foto/Video ose Vendos URL) *`)}
@@ -957,6 +1140,46 @@ export default function AdminAds() {
               <div className="space-y-3">
                 {formData.mediaType !== 'html' && (
                   <AdSpecGuide position={formData.position} mediaType={formData.mediaType} />
+                )}
+
+                {formData.mediaType === 'image' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-slate-800/60">
+                    <span className="font-bold text-slate-700 dark:text-slate-200">
+                      Përshtatja automatike e rezolucionit HD:
+                    </span>
+                    <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 dark:border-white/10 dark:bg-slate-900">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFitMode('cover');
+                          if (rawImageFile) void handleFileChosen(rawImageFile, formData.position, 'cover');
+                        }}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-bold transition',
+                          fitMode === 'cover'
+                            ? 'bg-slate-900 text-white dark:bg-rose-600'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400',
+                        )}
+                      >
+                        Mbushje e Pastër (Auto-Crop)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFitMode('contain-blur');
+                          if (rawImageFile) void handleFileChosen(rawImageFile, formData.position, 'contain-blur');
+                        }}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-bold transition',
+                          fitMode === 'contain-blur'
+                            ? 'bg-slate-900 text-white dark:bg-rose-600'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400',
+                        )}
+                      >
+                        Pa Prerje (Sfond i Mjegulluar)
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {formData.mediaType !== 'html' && (
@@ -978,7 +1201,9 @@ export default function AdminAds() {
                       {formData.mediaType === 'video' ? dt('Ngarko videon nga pajisja') : formData.mediaType === 'gif' ? dt('Ngarko GIF-in nga pajisja') : dt('Ngarko foton nga pajisja')}
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 block">
-                      {dt('Dimensionet kontrollohen automatikisht para ngarkimit.')}
+                      {formData.mediaType === 'image'
+                        ? 'Çdo JPG/PNG/WebP rregullohet automatikisht në rezolucionin e saktë HD të pozicionit.'
+                        : 'Videoja dhe raporti verifikohen automatikisht dhe përshtaten pastër në kornizë.'}
                     </span>
                   </label>
                 )}
@@ -996,25 +1221,14 @@ export default function AdminAds() {
                     {fileCheck.width && (
                       <p className="font-bold">
                         {fileCheck.ok ? <CheckCircle2 className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" /> : <AlertCircle className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}
-                        {dt('Skedari')}: {fileCheck.width} × {fileCheck.height} px{fileCheck.durationSeconds ? ` · ${fileCheck.durationSeconds}s` : ''}
+                        {fileCheck.optimized && fileCheck.originalWidth
+                          ? `Optimizuar automatikisht: ${fileCheck.originalWidth} × ${fileCheck.originalHeight} px → ${fileCheck.width} × ${fileCheck.height} px (HD e pastër)`
+                          : `${dt('Skedari')}: ${fileCheck.width} × ${fileCheck.height} px${fileCheck.durationSeconds ? ` · ${fileCheck.durationSeconds}s` : ''}`}
                       </p>
                     )}
                     {[...fileCheck.errors, ...fileCheck.warnings].map((msg) => (
-                      <p key={msg} className="mt-1">{dt(msg)}</p>
+                      <p key={msg} className="mt-1">{msg}</p>
                     ))}
-                  </div>
-                )}
-
-                {formData.mediaUrl && formData.mediaType !== 'html' && (
-                  <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
-                    <div className="bg-slate-100 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                      {dt('Parapamja')}
-                    </div>
-                    {formData.mediaType === 'video' ? (
-                      <video src={formData.mediaUrl} muted playsInline controls className="max-h-56 w-full bg-black object-contain" />
-                    ) : (
-                      <img src={formData.mediaUrl} alt="" className="max-h-56 w-full bg-slate-50 object-contain dark:bg-slate-900" />
-                    )}
                   </div>
                 )}
 
@@ -1069,7 +1283,7 @@ export default function AdminAds() {
             <div className="pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-end gap-3">
               <button
                 type="button"
-                onClick={() => { setActiveTab('active'); setPendingRequest(null); setFileCheck(null); setFormData(EMPTY_FORM); }}
+                onClick={() => { setActiveTab('active'); setPendingRequest(null); setFileCheck(null); setRawImageFile(null); setFormData(EMPTY_FORM); }}
                 className="px-5 py-2.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
                 {dt(`Anulo`)}
@@ -1083,6 +1297,21 @@ export default function AdminAds() {
               </button>
             </div>
           </form>
+          </div>
+
+          {/* LIVE WEBSITE PREVIEW COLUMN */}
+          <div className="xl:col-span-5 xl:sticky xl:top-6">
+            <AdLivePreview
+              title={formData.title}
+              section={formData.section}
+              target={formData.target}
+              position={formData.position}
+              mediaType={formData.mediaType}
+              mediaUrl={formData.mediaUrl}
+              targetUrl={formData.targetUrl}
+              posterDataUrl={fileCheck?.posterDataUrl}
+            />
+          </div>
         </div>
       )}
 
@@ -1152,7 +1381,12 @@ export default function AdminAds() {
                   </label>
                   <select
                     value={editingAd.section === 'news' ? 'lajme' : (editingAd.section || 'all')}
-                    onChange={e => setEditingAd({ ...editingAd, section: e.target.value })}
+                    onChange={e => {
+                      const nextSec = e.target.value;
+                      const allowed = getAllowedPositionsForSection(nextSec);
+                      const nextPos = allowed.includes(editingAd.position) ? editingAd.position : allowed[0] || 'banner';
+                      setEditingAd({ ...editingAd, section: nextSec, position: nextPos as any });
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                   >
                     {AD_SECTIONS.map(sec => (
@@ -1177,14 +1411,9 @@ export default function AdminAds() {
                   onChange={e => setEditingAd({ ...editingAd, position: e.target.value as any })}
                   className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-xs font-bold text-slate-900 dark:text-white"
                 >
-                  <option value="top">{getAdPositionLabel('top')}</option>
-                  <option value="article">{getAdPositionLabel('article')}</option>
-                  <option value="inline">{getAdPositionLabel('inline')}</option>
-                  <option value="feed">{getAdPositionLabel('feed')}</option>
-                  <option value="vertical">{getAdPositionLabel('vertical')}</option>
-                  <option value="sidebar">{getAdPositionLabel('sidebar')}</option>
-                  <option value="corner">{getAdPositionLabel('corner')}</option>
-                  <option value="banner">{getAdPositionLabel('banner')}</option>
+                  {getAllowedPositionsForSection(editingAd.section).map((posKey) => (
+                    <option key={posKey} value={posKey}>{getAdPositionLabel(posKey)}</option>
+                  ))}
                   {editingAd.position === 'bottom' && <option value="bottom">{dt('Pozicion i vjetër, shfaqet si kartë strategjike')}</option>}
                   {editingAd.position === 'floating' && <option value="floating">{dt('Fushatë e vjetër, shfaqet në kolonën anësore')}</option>}
                 </select>

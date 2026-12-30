@@ -14,7 +14,6 @@ import {
   Megaphone,
   PlusCircle,
   ShieldCheck,
-  Sparkles,
   Trophy,
   Vote,
 } from 'lucide-react';
@@ -238,149 +237,55 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
 
   return (
     <section
-      aria-label="Pulsi Qytetar Live dhe Pasaporta e Angazhimit"
-      className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white shadow-[0_12px_36px_-18px_rgba(15,23,42,0.14)] dark:border-white/10 dark:bg-slate-900"
+      aria-label="Pulsi Qytetar Live"
+      className="relative overflow-hidden rounded-[26px] border border-slate-200/85 bg-white shadow-[0_10px_32px_-16px_rgba(15,23,42,0.1)] dark:border-white/10 dark:bg-slate-900"
     >
-      {/* Top Apple-Refined Civic Command Header */}
-      <div className="relative isolate overflow-hidden border-b border-slate-200/70 bg-[#09172b] px-4 py-5 text-white sm:px-6 dark:border-white/10">
-        {heroBackdrop && (
-          <img
-            src={heroBackdrop}
-            alt=""
-            aria-hidden="true"
-            loading="lazy"
-            decoding="async"
-            className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover opacity-20 mix-blend-luminosity"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-[#071324] via-[#0b1f3a]/95 to-[#102c52]/88"
-        />
-
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          {/* Left: Citizen Rank Crest & 5-Stage Journey */}
-          <div className="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-4">
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-[#f0c75e] backdrop-blur-md sm:h-15 sm:w-15">
-              <CivicRankCrest rankId={rankInfo.current.id} className="h-8 w-8" />
-              <span className="absolute -bottom-1.5 -right-1.5 rounded-md border border-[#09172b] bg-[#f0c75e] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#09172b]">
-                {rankInfo.current.badgeEmoji}
-              </span>
+      {/* Top Light Apple Civic Header — Clear, Logical & Free of RPG Clutter */}
+      <div className="relative overflow-hidden border-b border-slate-100 bg-gradient-to-r from-blue-50/75 via-white to-cyan-50/55 px-4 py-4 sm:px-6 sm:py-5 dark:border-white/10 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/30">
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          {/* Left: Municipality Crest + Clear Title & Practical Description */}
+          <div className="flex min-w-0 items-start gap-3.5 sm:items-center">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-white shadow-2xs dark:border-white/10 dark:bg-slate-800">
+              <MunicipalityShield name={activeCity || 'Gjithë Kosova'} size="md" />
             </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.15em] text-cyan-200">
-                  <PulseRadarMark className="h-3.5 w-3.5" live />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.14em] text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   Pulsi Qytetar Live
                 </span>
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] font-black tabular-nums text-[#f6d982]">
-                  <Sparkles className="h-3 w-3" aria-hidden="true" />
-                  {totalXp} PIKË
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {activeCity ? `Komuna e ${activeCity}` : '38 Komunat e Kosovës'}
                 </span>
-                {storage.streakDays > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-black tabular-nums text-amber-200">
-                    <Flame className="h-3 w-3 text-amber-300" aria-hidden="true" />
-                    {storage.streakDays} ditë seri
-                  </span>
-                )}
               </div>
 
-              <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <h2 className="text-lg font-black tracking-tight text-white sm:text-xl">
-                  {rankInfo.current.title}
-                </h2>
-                {rankInfo.next ? (
-                  <span className="text-xs font-medium text-slate-300">
-                    · Edhe <strong className="font-black text-[#f6d982]">{rankInfo.xpToNext} pikë</strong> për{' '}
-                    <strong className="font-bold text-white">{rankInfo.next.title}</strong>
-                  </span>
-                ) : (
-                  <span className="text-xs font-bold text-emerald-300">
-                    · Grada më e lartë qytetare e Kosovës
-                  </span>
-                )}
-              </div>
-
-              {/* Sleek 5-Stage Progress Bar */}
-              <div className="mt-2.5 max-w-xl">
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/12">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-sky-400 via-cyan-300 to-[#f0c75e] transition-[width] duration-500 ease-out"
-                    style={{ width: `${Math.max(8, rankInfo.progressPct)}%` }}
-                  />
-                </div>
-                <ol className="mt-1.5 grid grid-cols-5 gap-1 text-[10px]" aria-label="Gradat qytetare">
-                  {CIVIC_RANKS.map((r, idx) => {
-                    const reached = idx <= currentRankIndex;
-                    const isCurrent = idx === currentRankIndex;
-                    return (
-                      <li
-                        key={r.id}
-                        className={cn(
-                          'flex items-center gap-1 truncate font-semibold',
-                          isCurrent ? 'text-[#f6d982]' : reached ? 'text-cyan-200' : 'text-slate-400/75',
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            'inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full font-mono text-[9px] font-black',
-                            isCurrent
-                              ? 'bg-[#f0c75e] text-[#09172b]'
-                              : reached
-                                ? 'bg-cyan-400/20 text-cyan-200'
-                                : 'bg-white/10 text-slate-400',
-                          )}
-                        >
-                          {r.badgeEmoji}
-                        </span>
-                        <span className="hidden truncate sm:inline">{r.title.split(' ')[0]}</span>
-                      </li>
-                    );
-                  })}
-                </ol>
-              </div>
+              <h2 className="mt-1 text-base font-black tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                {activeCity
+                  ? `Çfarë po ndodh sot në ${activeCity}`
+                  : 'Çështjet e ditës, votimet dhe krahasimi i komunave'}
+              </h2>
+              <p className="mt-0.5 text-xs font-medium text-slate-600 dark:text-slate-400">
+                Mbështet çështjet lokale, voto në pyetjet e ditës me 1 klik dhe ndiq transparencën e komunave.
+              </p>
             </div>
           </div>
 
-          {/* Right: Municipality Scope + Champions + Full Radar CTA */}
+          {/* Right: Clean Practical Actions */}
           <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-            {myStanding && (
-              <Link
-                to={myStanding.total > 0 ? '/pulsi?tab=komunat' : '/raporto'}
-                className="flex min-h-10 items-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-1.5 text-left backdrop-blur-md transition hover:bg-white/16"
-              >
-                <MunicipalityShield name={myStanding.municipality} size="sm" />
-                <div className="leading-tight">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-300">
-                    {activeCity ? 'Komuna juaj' : 'Kryeson sot'}
-                  </span>
-                  {myStanding.total > 0 ? (
-                    <span className="block text-xs font-black text-white">
-                      #{myStanding.rank} {myStanding.municipality} · {myStanding.resolutionRate}%
-                    </span>
-                  ) : (
-                    <span className="block text-xs font-black text-[#f6d982]">
-                      {myStanding.municipality} · Nis raportimin
-                    </span>
-                  )}
-                </div>
-              </Link>
-            )}
-
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event('zeri:open-leaderboard'))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-3 text-xs font-bold text-white transition hover:bg-white/15"
+            <Link
+              to="/pulsi?tab=komunat"
+              onClick={() => triggerHaptic('light')}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200/90 bg-white px-3.5 text-xs font-extrabold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-blue-500/40"
             >
-              <Trophy className="h-3.5 w-3.5 text-[#f0c75e]" aria-hidden="true" />
-              <span>Kampionët</span>
-            </button>
+              <PulseRadarMark className="h-3.5 w-3.5 text-blue-600 dark:text-cyan-400" />
+              <span>38 Komunat</span>
+            </Link>
 
             <Link
               to="/pulsi"
               onClick={() => triggerHaptic('light')}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-white px-4 text-xs font-black text-[#09172b] shadow-sm transition hover:bg-slate-100 active:scale-[0.98]"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-black text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100"
             >
               <span>Hap Pulsin e Plotë</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -389,72 +294,61 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
         </div>
       </div>
 
-      {/* Body: Daily Micro-Missions + Full-Bleed Apple Horizontal Card Track with Arrows & Swipe */}
-      <div className="space-y-4 bg-[#F8FAFC] p-4 sm:p-5 dark:bg-slate-900">
-        {/* 3 Daily Civic Missions */}
+      {/* Body: 3 Logical Quick Overview Pills + Horizontal Apple Card Track */}
+      <div className="space-y-4 bg-[#F8FAFC]/80 p-4 sm:p-5 dark:bg-slate-900">
+        {/* 3 Logical Civic Pillars (No RPG XP / Gamification Jargon) */}
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
-          {missions.map((m, idx) => {
-            const pct = Math.min(100, Math.round((m.progress / Math.max(1, m.target)) * 100));
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  triggerHaptic('light');
-                  if (m.id === 'explore_3' || m.id === 'boost_1') navigate('/pulsi');
-                  else navigate('/sondazhet');
-                }}
-                className={cn(
-                  'group flex flex-col justify-between gap-2 rounded-2xl border p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.99]',
-                  m.done
-                    ? 'border-emerald-200 bg-emerald-50/80 dark:border-emerald-500/30 dark:bg-emerald-950/25'
-                    : 'border-slate-200/80 bg-white hover:border-blue-300 dark:border-white/10 dark:bg-slate-800/70',
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {m.done ? (
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </span>
-                    ) : (
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-slate-900 font-mono text-[10px] font-black text-white dark:bg-blue-600">
-                        0{idx + 1}
-                      </span>
-                    )}
-                    <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                      {m.title}
-                    </span>
-                  </div>
-                  <span
-                    className={cn(
-                      'shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-black',
-                      m.done
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300',
-                    )}
-                  >
-                    {m.done ? 'KRYER' : `+${m.xpReward}P`}
-                  </span>
-                </div>
+          <Link
+            to="/pulsi"
+            onClick={() => triggerHaptic('light')}
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-sm dark:border-white/10 dark:bg-slate-800/70"
+          >
+            <div className="min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-blue-600 dark:text-cyan-400">
+                1 · Rrjedha Live
+              </span>
+              <span className="mt-0.5 block truncate text-xs font-black text-slate-900 dark:text-white">
+                {pulseCards.items.length > 0
+                  ? `${pulseCards.items.length} çështje qytetare aktive`
+                  : 'Nis raportimin e parë në komunë'}
+              </span>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-blue-600" aria-hidden="true" />
+          </Link>
 
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
-                    <div
-                      className={cn(
-                        'h-full rounded-full transition-[width] duration-300',
-                        m.done ? 'bg-emerald-500' : 'bg-blue-600',
-                      )}
-                      style={{ width: `${Math.max(m.progress > 0 ? 18 : 6, pct)}%` }}
-                    />
-                  </div>
-                  <span className="font-mono text-[10px] font-bold tabular-nums text-slate-500 dark:text-slate-400">
-                    {m.progress}/{m.target}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
+          <Link
+            to="/pulsi?tab=sondazhe"
+            onClick={() => triggerHaptic('light')}
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-sm dark:border-white/10 dark:bg-slate-800/70"
+          >
+            <div className="min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                2 · Pyetjet e Ditës
+              </span>
+              <span className="mt-0.5 block truncate text-xs font-black text-slate-900 dark:text-white">
+                {CIVIC_FLASH_POLLS.length} sondazhe me 1 klik ({Object.keys(flashVotes).length} të votuara)
+              </span>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" aria-hidden="true" />
+          </Link>
+
+          <Link
+            to="/pulsi?tab=komunat"
+            onClick={() => triggerHaptic('light')}
+            className="group flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-sm dark:border-white/10 dark:bg-slate-800/70"
+          >
+            <div className="min-w-0">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                3 · Indeksi 38 Komuna
+              </span>
+              <span className="mt-0.5 block truncate text-xs font-black text-slate-900 dark:text-white">
+                {myStanding && myStanding.total > 0
+                  ? `${myStanding.municipality}: #${myStanding.rank} (${myStanding.resolutionRate}% zgjidhje)`
+                  : 'Krahaso reagimin dhe transparencën'}
+              </span>
+            </div>
+            <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-amber-600" aria-hidden="true" />
+          </Link>
         </div>
 
         {/* Apple-Style Horizontal Deck Header + Left/Right Controls */}
@@ -594,7 +488,7 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
                         Pyetja e Ditës · 1-Klik
                       </span>
                       <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-black text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
-                        {chosen ? 'VOTUAR ✓' : '+8 PIKË'}
+                        {chosen ? 'VOTUAR' : 'LIVE'}
                       </span>
                     </div>
 
@@ -646,10 +540,10 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
                         {chosen ? 'Rezultati live qytetar' : 'Prek një opsion për votim'}
                       </span>
                       <Link
-                        to="/sondazhet"
+                        to="/pulsi?tab=sondazhe"
                         className="font-black text-blue-600 hover:underline dark:text-sky-400"
                       >
-                        Arena e plotë →
+                        Barometri i plotë →
                       </Link>
                     </div>
                   </article>
@@ -757,7 +651,7 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
                         )}
                       >
                         <CivicEndorseSeal className="h-4 w-4" active={boosted} />
-                        <span>{boosted ? 'Mbështetur ✓' : 'Edhe mua më prek (+5p)'}</span>
+                        <span>{boosted ? 'Mbështetur' : 'Edhe mua më prek'}</span>
                       </button>
                     </div>
                   </article>
@@ -852,11 +746,11 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
                     <article className="relative flex min-h-[252px] w-[280px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[22px] border border-slate-200/90 bg-white p-4 text-slate-900 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:shadow-md sm:w-[292px] dark:border-white/10 dark:bg-slate-800/90 dark:text-white">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
-                          <Sparkles className="h-3 w-3" aria-hidden="true" />
+                          <Vote className="h-3 w-3" aria-hidden="true" />
                           {secondFlashPoll.kicker}
                         </span>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-black text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                          {chosen2 ? 'VOTUAR ✓' : '+8 PIKË'}
+                          {chosen2 ? 'VOTUAR' : '1-KLIK'}
                         </span>
                       </div>
 
@@ -905,7 +799,7 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
                           {secondFlashPoll.category}
                         </span>
                         <Link
-                          to="/sondazhet"
+                          to="/pulsi?tab=sondazhe"
                           className="font-black text-blue-600 hover:underline dark:text-sky-400"
                         >
                           8 pyetjet →

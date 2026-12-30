@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, ZoomControl, Circle } from 'react-leaflet';
+import { deleteDoc, doc } from 'firebase/firestore';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents, ZoomControl, Circle } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { formatDistanceToNow } from 'date-fns';
@@ -26,7 +27,9 @@ import {
   Sun,
   Crosshair,
   CheckCircle2,
+  Trash2,
 } from 'lucide-react';
+import { db } from '../../lib/firebase';
 import { useStore } from '../../lib/store';
 import { cn } from '../../lib/utils';
 import { KOSOVO_MUNICIPALITIES, KOSOVO_BOUNDS, MUNICIPALITY_COORDINATES } from '../../lib/constants';
@@ -84,6 +87,27 @@ const createCustomIcon = (urgency: string, isFocused: boolean) => {
     iconAnchor: [18, 18],
   });
 };
+
+const createClusterIcon = (count: number, hasCritical: boolean, hasHigh: boolean) => {
+  const bg = hasCritical ? 'bg-red-600 ring-red-200' : hasHigh ? 'bg-orange-500 ring-orange-200' : 'bg-blue-600 ring-blue-200';
+  const label = count >= 1000 ? `${(count / 1000).toFixed(1)}K` : String(count);
+  const size = count >= 100 ? 52 : count >= 10 ? 44 : 38;
+  return L.divIcon({
+    className: 'admin-gis-cluster',
+    html: `<div style="width:${size}px;height:${size}px" class="flex items-center justify-center rounded-full text-white font-black text-xs shadow-lg ring-4 transition-transform hover:scale-110 ${bg}">${label}</div>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+};
+
+function MapZoomTracker({ onZoom }: { onZoom: (z: number) => void }) {
+  useMapEvents({
+    zoomend(e) {
+      onZoom(e.target.getZoom());
+    },
+  });
+  return null;
+}
 
 function MapController({ center, zoom }: { center: [number, number]; zoom: number }) {
   const map = useMap();
@@ -257,7 +281,65 @@ export default function AdminGIS() {
 
   const handleFocusReport = (r: Report) => {
     setFocusedReportId(r.id);
+    if (r.location?.lat && r.location?.lng) {
+      setClusterFocus({ center: [r.location.lat, r.location.lng], zoom: 15 });
+    }
   };
+
+  const [currentZoom, setCurrentZoom] = useState(9);
+  const [clusterFocus, setClusterFocus] = useState<{ center: [number, number]; zoom: number } | null>(null);
+  const [visibleListCount, setVisibleListCount] = useState(60);
+  const [deletingSelected, setDeletingSelected] = useState(false);
+
+  const handleBulkDeleteSelected = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || deletingSelected) return;
+    const confirmed = window.confirm(
+      `A jeni të sigurt që dëshironi t'i fshini përfundimisht ${ids.length} raportimet e zgjedhura?`,
+    );
+    if (!confirmed) return;
+    setDeletingSelected(true);
+    try {
+      await Promise.all(ids.map((id) => deleteDoc(doc(db, 'reports', id)).catch(() => {})));
+      useStore.setState((s) => ({
+        reports: s.reports.filter((r) => !selectedIds.has(r.id)),
+      }));
+      setSelectedIds(new Set());
+      showToast(`${ids.length} raportime u fshinë me sukses.`);
+    } finally {
+      setDeletingSelected(false);
+    }
+  };
+
+  // Spatial zoom-aware clustering so 100k+ markers never clog the GIS map
+  const clusteredEntries = useMemo(() => {
+    if (currentZoom >= 14 || geoReports.length <= 1) {
+      return geoReports.map((r) => ({
+        key: r.id,
+        lat: r.location.lat,
+        lng: r.location.lng,
+        items: [r],
+      }));
+    }
+    const cellDeg = Math.max(0.008, 0.35 / Math.pow(2, Math.max(0, currentZoom - 8)));
+    const buckets = new Map<string, { latSum: number; lngSum: number; items: Report[] }>();
+    for (const r of geoReports) {
+      const gx = Math.floor(r.location.lat / cellDeg);
+      const gy = Math.floor(r.location.lng / cellDeg);
+      const key = `${gx}_${gy}`;
+      const cur = buckets.get(key) ?? { latSum: 0, lngSum: 0, items: [] };
+      cur.latSum += r.location.lat;
+      cur.lngSum += r.location.lng;
+      cur.items.push(r);
+      buckets.set(key, cur);
+    }
+    return Array.from(buckets.entries()).map(([key, b]) => ({
+      key,
+      lat: b.latSum / b.items.length,
+      lng: b.lngSum / b.items.length,
+      items: b.items,
+    }));
+  }, [geoReports, currentZoom]);
 
   return (
     <div
@@ -513,17 +595,18 @@ export default function AdminGIS() {
       {/* Main Split: Interactive Map + Departmental Case Queue */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         {/* Left: Interactive Map */}
-        <div className="relative h-[540px] overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-900 shadow-sm xl:col-span-8 dark:border-white/10">
+        <div className="relative h-[560px] overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-900 shadow-sm xl:col-span-7 dark:border-white/10">
           <MapContainer
-            center={mapView.center}
-            zoom={mapView.zoom}
+            center={clusterFocus?.center ?? mapView.center}
+            zoom={clusterFocus?.zoom ?? mapView.zoom}
             scrollWheelZoom={true}
             className="h-full w-full"
             zoomControl={false}
             maxBounds={KOSOVO_BOUNDS}
           >
             <ZoomControl position="bottomright" />
-            <MapController center={mapView.center} zoom={mapView.zoom} />
+            <MapZoomTracker onZoom={setCurrentZoom} />
+            <MapController center={clusterFocus?.center ?? mapView.center} zoom={clusterFocus?.zoom ?? mapView.zoom} />
 
             <TileLayer
               attribution=""
@@ -531,7 +614,28 @@ export default function AdminGIS() {
               className={mapTheme === 'dark' ? 'map-tiles-dark' : ''}
             />
 
-            {geoReports.map((report) => {
+            {clusteredEntries.map((entry) => {
+              if (entry.items.length > 1) {
+                const hasCritical = entry.items.some((r) => r.urgency === 'Kritike');
+                const hasHigh = entry.items.some((r) => r.urgency === 'E lartë');
+                return (
+                  <Marker
+                    key={`cluster_${entry.key}`}
+                    position={[entry.lat, entry.lng]}
+                    icon={createClusterIcon(entry.items.length, hasCritical, hasHigh)}
+                    eventHandlers={{
+                      click: () => {
+                        setClusterFocus({
+                          center: [entry.lat, entry.lng],
+                          zoom: Math.min(16, currentZoom + 3),
+                        });
+                      },
+                    }}
+                  />
+                );
+              }
+
+              const report = entry.items[0];
               const dept = classifyReportDepartment(report);
               const photos = getReportPhotoUrls(report);
               const dtParts = formatDateTimeSq(report.createdAt);
@@ -627,8 +731,8 @@ export default function AdminGIS() {
         </div>
 
         {/* Right: Departmental Case Queue & Selection for Monthly Export */}
-        <div className="flex h-[540px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm xl:col-span-4 dark:border-white/10 dark:bg-slate-900">
-          <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-white/10">
+        <div className="flex h-[560px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm xl:col-span-5 dark:border-white/10 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 px-4 py-3 dark:border-white/10">
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -646,6 +750,17 @@ export default function AdminGIS() {
                     : dt('Zgjidh të gjitha')}
                 </span>
               </button>
+              {selectedIds.size > 0 && (
+                <button
+                  type="button"
+                  disabled={deletingSelected}
+                  onClick={() => void handleBulkDeleteSelected()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  <span>{deletingSelected ? 'Duke fshirë...' : `Fshij (${selectedIds.size})`}</span>
+                </button>
+              )}
             </div>
             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               {filteredReports.length} {dt('raste')}
@@ -664,22 +779,23 @@ export default function AdminGIS() {
                 </p>
               </div>
             ) : (
-              filteredReports.map((report) => {
-                const dept = classifyReportDepartment(report);
-                const photos = getReportPhotoUrls(report);
-                const dtParts = formatDateTimeSq(report.createdAt);
-                const isSelected = selectedIds.has(report.id);
-                const isFocused = focusedReportId === report.id;
-                const hasCoords = Boolean(report.location?.lat && report.location?.lng);
+              <>
+                {filteredReports.slice(0, visibleListCount).map((report) => {
+                  const dept = classifyReportDepartment(report);
+                  const photos = getReportPhotoUrls(report);
+                  const dtParts = formatDateTimeSq(report.createdAt);
+                  const isSelected = selectedIds.has(report.id);
+                  const isFocused = focusedReportId === report.id;
+                  const hasCoords = Boolean(report.location?.lat && report.location?.lng);
 
-                return (
-                  <div
-                    key={report.id}
-                    className={cn(
-                      'flex gap-3 p-3 transition hover:bg-slate-50 dark:hover:bg-slate-800/60',
-                      isFocused && 'bg-blue-50/70 dark:bg-blue-500/10'
-                    )}
-                  >
+                  return (
+                    <div
+                      key={report.id}
+                      className={cn(
+                        'flex gap-3 p-3 transition [content-visibility:auto] hover:bg-slate-50 dark:hover:bg-slate-800/60',
+                        isFocused && 'bg-blue-50/70 dark:bg-blue-500/10'
+                      )}
+                    >
                     <button
                       type="button"
                       onClick={() => toggleSelectOne(report.id)}
@@ -761,9 +877,21 @@ export default function AdminGIS() {
                         )}
                       </div>
                     </div>
+                    </div>
+                  );
+                })}
+                {filteredReports.length > visibleListCount && (
+                  <div className="p-3 text-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleListCount((c) => c + 60)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      Shfaq +60 të tjera ({filteredReports.length - visibleListCount} të mbetura)
+                    </button>
                   </div>
-                );
-              })
+                )}
+              </>
             )}
           </div>
 

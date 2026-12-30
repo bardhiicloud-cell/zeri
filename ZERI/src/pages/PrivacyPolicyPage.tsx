@@ -26,7 +26,7 @@ export default function PrivacyPolicyPage() {
             aside={
               <div className="flex flex-col gap-2">
                 <p className="rounded-xl bg-white/10 px-3 py-2 text-[12px] leading-snug text-white/85">
-                  Versioni 2.0 · Përditësuar 2026 · Ligji Nr. 06/L-082 &amp; GDPR
+                  Botimi Zyrtar · Përditësuar 2026 · Ligji Nr. 06/L-082 &amp; GDPR
                 </p>
                 <button
                   type="button"

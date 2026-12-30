@@ -11,7 +11,7 @@
  * the citizen's Track ID page shows.
  */
 import {
-  arrayUnion, collection, doc, getCountFromServer, getDocFromServer, getDocsFromServer, limit, query, updateDoc, where,
+  arrayUnion, collection, deleteDoc, doc, getCountFromServer, getDocFromServer, getDocsFromServer, limit, query, updateDoc, where,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { API_UNAVAILABLE_CODE, API_UNAVAILABLE_MESSAGE } from './apiBase';
@@ -114,7 +114,7 @@ async function write(id: string, patch: Record<string, unknown>): Promise<void> 
   try {
     await updateDoc(doc(db, 'reports', id), patch);
   } catch (error) {
-    if ((error as { code?: string })?.code === 'permission-denied') throw new Error(PERMISSION_TEXT);
+    if ((error as { code?: string })?.code === 'permission-denied') throw new Error(PERMISSION_TEXT, { cause: error });
     throw error;
   }
 }
@@ -174,4 +174,99 @@ export async function directReopen(id: string, currentStatus: string): Promise<v
     updatedAt: now,
     timeline: arrayUnion({ id: `t_${Date.now().toString(36)}`, status: 'Pending Review', previousStatus: currentStatus, date: now, comment: 'U rikthye për shqyrtim', updatedBy: actorName(), actorRole: 'staff', source: 'admin' }),
   });
+}
+
+/** Ruaj ndryshimet editoriale të raportit (titulli, përshkrimi, komuna, kategoria, urgjenca, adresa). */
+export async function directUpdateReportFields(
+  id: string,
+  fields: {
+    title?: string;
+    description?: string;
+    category?: string;
+    urgency?: string;
+    municipality?: string;
+    address?: string;
+  },
+): Promise<void> {
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = { updatedAt: now };
+  if (fields.title !== undefined) patch.title = fields.title.trim();
+  if (fields.description !== undefined) patch.description = fields.description.trim();
+  if (fields.category !== undefined) patch.category = fields.category.trim();
+  if (fields.urgency !== undefined) patch.urgency = fields.urgency.trim();
+  if (fields.municipality !== undefined) patch['location.municipality'] = fields.municipality.trim();
+  if (fields.address !== undefined) patch['location.address'] = fields.address.trim();
+  await write(id, patch);
+}
+
+/** Kalon raportin direkt në fazën e zgjedhur me regjistrim në histori. */
+export async function directSetReportStage(id: string, currentStatus: string, targetQueue: ReportQueue, note = ''): Promise<void> {
+  const now = new Date().toISOString();
+  const status = targetQueue === 'rejected' ? 'Rejected' : STAGE_STATUS[targetQueue];
+  await write(id, {
+    status,
+    updatedAt: now,
+    ...(targetQueue === 'resolved' ? { resolvedAt: now } : {}),
+    ...(targetQueue === 'closed' ? { closedAt: now } : {}),
+    timeline: arrayUnion({
+      id: `t_${Date.now().toString(36)}`,
+      status,
+      previousStatus: currentStatus,
+      date: now,
+      comment: note || QUEUE_TEXT[targetQueue].label,
+      updatedBy: actorName(),
+      actorRole: 'staff',
+      source: 'admin',
+    }),
+  });
+}
+
+/** Fshin një foto ose video nga raportimi direkt në Firestore. */
+export async function directRemoveReportMedia(id: string, urlToRemove: string, reason: string): Promise<void> {
+  const snap = await getDocFromServer(doc(db, 'reports', id));
+  if (!snap.exists()) throw new Error('Raporti nuk u gjet.');
+  const data = snap.data();
+  const nextImages = (Array.isArray(data.images) ? data.images : []).filter((u: unknown) => u !== urlToRemove);
+  const nextMedia = (Array.isArray(data.media) ? data.media : []).filter((m: { url?: string }) => m?.url !== urlToRemove);
+  const now = new Date().toISOString();
+  await write(id, {
+    images: nextImages,
+    media: nextMedia,
+    updatedAt: now,
+    timeline: arrayUnion({
+      id: `t_${Date.now().toString(36)}`,
+      status: String(data.status ?? 'Pending Review'),
+      date: now,
+      comment: `Media u hoq nga stafi: ${reason}`,
+      updatedBy: actorName(),
+      actorRole: 'staff',
+      source: 'admin',
+    }),
+  });
+}
+
+/** Zëvendëson një foto në raportim direkt në Firestore. */
+export async function directReplaceReportPhoto(id: string, oldUrl: string, newDataUrl: string): Promise<void> {
+  const snap = await getDocFromServer(doc(db, 'reports', id));
+  if (!snap.exists()) throw new Error('Raporti nuk u gjet.');
+  const data = snap.data();
+  const nextImages = (Array.isArray(data.images) ? data.images : []).map((u: unknown) => (u === oldUrl ? newDataUrl : u));
+  const nextMedia = (Array.isArray(data.media) ? data.media : []).map((m: { url?: string; edited?: boolean }) =>
+    m?.url === oldUrl ? { ...m, url: newDataUrl, edited: true } : m,
+  );
+  await write(id, {
+    images: nextImages,
+    media: nextMedia,
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+/** Fshin përgjithmonë një raportim nga Firestore (vetëm administratorët e autorizuar). */
+export async function directDeleteReport(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'reports', id));
+  } catch (error) {
+    if ((error as { code?: string })?.code === 'permission-denied') throw new Error(PERMISSION_TEXT, { cause: error });
+    throw error;
+  }
 }

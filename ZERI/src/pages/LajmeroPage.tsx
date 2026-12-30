@@ -20,7 +20,6 @@ import {
   Users,
   FileText,
   Lock,
-  Sparkles,
   ArrowRight,
   type LucideIcon,
 } from 'lucide-react';
@@ -414,7 +413,7 @@ export default function LajmeroPage() {
                 {form.body.trim().length}/40+ {dt('shenja')}
               </span>
               <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                <Sparkles className="h-3 w-3 text-blue-600" aria-hidden="true" />
+                <CheckCircle2 className="h-3 w-3 text-blue-600" aria-hidden="true" />
                 Verifikim automatik kundër spam-it
               </span>
             </div>
@@ -560,14 +559,6 @@ export default function LajmeroPage() {
             <span>{dt('Dërgo lajmin')}</span>
           </button>
         </form>
-
-        <AdBanner
-          position="inline"
-          slotIndex={1}
-          slotLabel="Pozicioni 2 · Partner i Gazetarisë së Pavarur"
-          municipality={form.municipality || undefined}
-          className="max-w-none"
-        />
 
         <section className="rounded-3xl border border-slate-200/80 bg-slate-50/80 p-5 sm:p-6 dark:border-white/10 dark:bg-slate-900/80">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

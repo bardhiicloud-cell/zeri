@@ -201,7 +201,7 @@ export function LocationDetectorModal() {
 
           {/* Left Side: Presentation (Desktop only so mobile stays compact & thumb-first) */}
           <div className="relative hidden shrink-0 flex-col justify-between overflow-hidden bg-(--color-brand-primary) p-6 text-white dark:bg-blue-700 md:flex md:w-2/5">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none" />
+            <div className="hidden" />
             <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-900/20 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none" />
 
             <div className="relative z-10">

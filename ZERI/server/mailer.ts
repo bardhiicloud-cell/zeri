@@ -22,6 +22,7 @@ export interface MailMessage {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   replyTo?: string;
 }
 
@@ -94,7 +95,10 @@ export function createMailerFromEnv(
           from: from.name ? { email: from.email, name: from.name } : { email: from.email },
           ...(replyTo ? { reply_to: { email: replyTo } } : {}),
           subject: message.subject,
-          content: [{ type: 'text/plain', value: message.text }],
+          content: [
+            { type: 'text/plain', value: message.text },
+            ...(message.html ? [{ type: 'text/html', value: message.html }] : []),
+          ],
         }),
       };
     }
@@ -102,11 +106,19 @@ export function createMailerFromEnv(
       return {
         url: 'https://api.resend.com/emails',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: fromHeader, to: [message.to], subject: message.subject, text: message.text, ...(replyTo ? { reply_to: replyTo } : {}) }),
+        body: JSON.stringify({
+          from: fromHeader,
+          to: [message.to],
+          subject: message.subject,
+          text: message.text,
+          ...(message.html ? { html: message.html } : {}),
+          ...(replyTo ? { reply_to: replyTo } : {}),
+        }),
       };
     }
     const host = String(env.MAILGUN_REGION ?? '').toLowerCase() === 'eu' ? 'api.eu.mailgun.net' : 'api.mailgun.net';
     const form = new URLSearchParams({ from: fromHeader, to: message.to, subject: message.subject, text: message.text });
+    if (message.html) form.set('html', message.html);
     if (replyTo) form.set('h:Reply-To', replyTo);
     return {
       url: `https://${host}/v3/${encodeURIComponent(mailgunDomain)}/messages`,

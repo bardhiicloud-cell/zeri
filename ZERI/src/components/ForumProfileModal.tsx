@@ -2,14 +2,13 @@ import { dt } from '@/src/lib/dt';
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
-  X, User as UserIcon, MessageSquare, Calendar, Megaphone,
-  ShieldCheck, UserPlus, UserCheck, Play, Radio, Share2, Award, MapPin,
-  ExternalLink, Heart, Eye, Sparkles, Lock, Mail, Phone, Globe, Briefcase
+  X, User as UserIcon, MessageSquare, Megaphone,
+  ShieldCheck, UserPlus, UserCheck, Radio, Share2, Award, MapPin,
+  Heart, Lock, Mail, Phone, Globe, Briefcase
 } from 'lucide-react';
-import { addDoc, collection, serverTimestamp, getDocs, query, where, updateDoc, doc, limit } from 'firebase/firestore';
-import { auth, db } from '../lib/firebase';
+import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
+import { db } from '../lib/firebase';
 import { useStore } from '../lib/store';
-import { recordMatchesScope, isSpecificScope } from '../lib/municipalityScope';
 import { PUBLIC_LIMITS } from '../lib/loadLimits';
 import { fetchReelsByAuthor } from '../lib/reelsSocial';
 import type { Reel } from '../lib/reels';
@@ -36,7 +35,16 @@ export function ForumProfileModal({
   authorName: string;
   authorId: string;
   authorAvatar?: string;
-  posts?: any[];
+  posts?: Array<{
+    id?: string;
+    authorId?: string;
+    author?: string;
+    visibility?: string;
+    likes?: unknown[];
+    category?: string;
+    timestamp?: string | number | Date;
+    content?: string;
+  }>;
   followed?: boolean;
   onToggleFollow?: (targetId: string, name: string) => void | Promise<void>;
   onOpenDM?: (user: { id: string; name: string; avatar?: string }) => void;
@@ -46,7 +54,6 @@ export function ForumProfileModal({
   authorProfile?: { bio?: string; forumPrefs?: unknown };
 }) {
   const currentUser = useStore(state => state.currentUser);
-  const userMunicipality = useStore(state => state.userMunicipality);
   const systemSettings = useStore(state => state.systemSettings);
   /*
    * The follower count used to be a hardcoded 142 with an optimistic bump on
@@ -55,9 +62,9 @@ export function ForumProfileModal({
    * carries `followingIds`), and follow/unfollow still adjusts it optimistically
    * from that true base instead of from a fabricated one.
    */
-  const allUsers = useStore(state => (state as any).allForumUsers);
+  const allUsers = useStore(state => (state as unknown as { allForumUsers?: Array<{ followingIds?: string[] }> }).allForumUsers);
   const realFollowerCount = useMemo(
-    () => (Array.isArray(allUsers) ? allUsers.filter((u: any) => Array.isArray(u.followingIds) && u.followingIds.includes(authorId)).length : 0),
+    () => (Array.isArray(allUsers) ? allUsers.filter((u) => Array.isArray(u.followingIds) && u.followingIds.includes(authorId)).length : 0),
     [allUsers, authorId]
   );
   const [followerDelta, setFollowerDelta] = useState(0);
@@ -195,7 +202,7 @@ export function ForumProfileModal({
             className="bg-slate-900 border border-slate-800 rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden text-white relative max-h-[90vh] flex flex-col"
           >
             {/* Header Banner */}
-            <div className="relative h-32 bg-gradient-to-r from-blue-600 via-indigo-600 to-purple-700 shrink-0">
+            <div className="relative h-32 bg-[#0b1f3a] shrink-0">
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.2),transparent_60%)]" />
 
               <div className="absolute top-3 right-3 flex items-center gap-2 z-10">
@@ -215,7 +222,7 @@ export function ForumProfileModal({
               </div>
 
               <div className="absolute top-3 left-4 flex items-center gap-1.5 px-3 py-1 bg-black/30 backdrop-blur-md rounded-full border border-white/20 text-[10px] font-black text-amber-300">
-                <Sparkles className="w-3 h-3 text-amber-400 animate-pulse" />{dt(`Profil Zyrtar I Verifikuar`)}
+                <ShieldCheck className="w-3 h-3 text-sky-400" />{dt(`Profil Zyrtar I Verifikuar`)}
               </div>
             </div>
 
@@ -254,7 +261,7 @@ export function ForumProfileModal({
                     className={`px-5 py-2.5 rounded-2xl font-black text-xs transition shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] flex items-center gap-1.5 cursor-pointer ${
                       followed
                         ? 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700'
-                        : 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-blue-600/30'
+                        : 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
                     }`}
                   >
                     {followed ? <><UserCheck className="w-4 h-4 text-emerald-400" />{dt(`Ndiqet`)}</> : <><UserPlus className="w-4 h-4" />{dt(`Ndiq Profilin`)}</>}
@@ -428,7 +435,7 @@ export function ForumProfileModal({
               {/* Action Button: Ad request */}
               <button 
                 onClick={handleAdvertiseRequest} 
-                className="w-full mt-2 py-3 bg-gradient-to-r from-indigo-900/60 to-purple-900/60 hover:from-indigo-900 hover:to-purple-900 text-indigo-200 font-extrabold rounded-2xl transition border border-indigo-700/50 flex items-center justify-center gap-2 text-xs cursor-pointer shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none"
+                className="w-full mt-2 py-3 bg-slate-900 hover:bg-slate-800 text-slate-100 font-extrabold rounded-2xl transition border border-slate-700 flex items-center justify-center gap-2 text-xs cursor-pointer shadow-xs"
               >
                 <Megaphone className="w-4 h-4 text-indigo-400" />{dt(`Reklamo apo Sponzorizo me këtë Krijues`)}
               </button>

@@ -38,7 +38,7 @@ export function BrandLockup({ size = 'lg' }: { size?: 'md' | 'lg' }) {
   return (
     <div className="flex flex-col items-center text-center">
       <div className="relative">
-        <div className="absolute inset-0 -z-10 scale-150 rounded-full bg-cyan-400/20 blur-3xl" aria-hidden="true" />
+        {/* Clean brand emblem without decorative blur halo */}
         <BrandMark className={lg ? 'h-28 w-28' : 'h-20 w-20'} />
       </div>
       <div className={`mt-4 font-black leading-none text-white ${lg ? 'text-5xl tracking-[0.14em]' : 'text-3xl tracking-[0.14em]'}`}>ZËRI</div>

@@ -1,25 +1,706 @@
 <!doctype html>
 <html lang="sq">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<meta name="theme-color" content="#0A192F" />
-<title>Jeni jashtë linje — Zëri Qytetarëve</title>
-<style>
-  html,body{margin:0;height:100%;background:#0A192F;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-  main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
-  img{width:84px;height:84px;border-radius:20px}
-  h1{font-size:1.4rem;margin:0}
-  p{margin:0;max-width:30rem;line-height:1.5;color:#c7d2e4}
-  a.retry{display:inline-flex;align-items:center;justify-content:center;margin-top:6px;border:0;border-radius:12px;background:#3b82f6;color:#fff;font-size:1rem;font-weight:600;padding:12px 22px;min-height:44px;text-decoration:none}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#071120" />
+  <title>Jashtë linje — Zëri i Qytetarëve</title>
+  <style>
+    :root {
+      --bg-0: #050c18;
+      --bg-1: #0a1628;
+      --surface: rgba(14, 27, 49, 0.88);
+      --surface-elevated: rgba(20, 37, 66, 0.92);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(96, 165, 250, 0.34);
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-strong: #2563eb;
+      --gold: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background:
+        radial-gradient(900px 420px at 50% -10%, rgba(37, 99, 235, 0.22), transparent 65%),
+        radial-gradient(700px 360px at 85% 105%, rgba(245, 158, 11, 0.10), transparent 60%),
+        var(--bg-0);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    main.shell {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 20px 16px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 20px 48px -24px rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(14px);
+    }
+
+    /* ── Header & Institutional Description ── */
+    .status-card {
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .status-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      width: 46px;
+      height: 46px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: #0d1f3c;
+      flex-shrink: 0;
+    }
+
+    .brand-titles h1 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .net-pill {
+      margin-top: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #fca5a5;
+    }
+
+    .net-pill.online {
+      color: #6ee7b7;
+    }
+
+    .net-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--rose);
+      box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.18);
+    }
+
+    .net-pill.online .net-dot {
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+    }
+
+    .actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary, .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 40px;
+      padding: 0 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.12s ease, filter 0.15s ease, background 0.15s ease;
+      border: 0;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      color: #ffffff;
+      box-shadow: 0 8px 20px -8px rgba(59, 130, 246, 0.7);
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-primary:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.11); }
+
+    .status-desc {
+      margin: 0;
+      font-size: 0.86rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      padding-top: 10px;
+      border-top: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .status-desc strong {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    /* ── Segmented Mode Switcher ── */
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 6px;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.81rem;
+      font-weight: 700;
+      padding: 10px 10px;
+      border-radius: 13px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+    }
+
+    .tab-btn:hover {
+      color: #e2e8f0;
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.95), rgba(29, 78, 216, 0.95));
+      color: #ffffff;
+      border-color: rgba(147, 197, 253, 0.3);
+      box-shadow: 0 6px 18px -6px rgba(37, 99, 235, 0.65);
+    }
+
+    /* ── Panels ── */
+    .panel {
+      display: none;
+      padding: 16px 18px 18px;
+    }
+
+    .panel.active {
+      display: block;
+    }
+
+    /* ── Game HUD & Stage ── */
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(30, 58, 138, 0.45);
+      border: 1px solid var(--border-strong);
+      color: #bfdbfe;
+    }
+
+    .badge-gold {
+      background: rgba(245, 158, 11, 0.14);
+      border-color: rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+    }
+
+    .badge-emerald {
+      background: rgba(16, 185, 129, 0.14);
+      border-color: rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+    }
+
+    .metric {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .metric strong {
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric.record strong {
+      color: #fbbf24;
+    }
+
+    .stage-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: #06101f;
+      aspect-ratio: 16 / 7.2;
+      min-height: 230px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    canvas#civic-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .stage-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      background: linear-gradient(180deg, rgba(5, 12, 24, 0.72), rgba(7, 17, 34, 0.88));
+      backdrop-filter: blur(4px);
+      transition: opacity 0.18s ease;
+    }
+
+    .stage-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .overlay-kicker {
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #93c5fd;
+      margin-bottom: 6px;
+    }
+
+    .overlay-title {
+      margin: 0 0 6px;
+      font-size: 1.22rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .overlay-sub {
+      margin: 0 0 14px;
+      max-width: 440px;
+      font-size: 0.83rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .stage-footer {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem;
+    }
+
+    /* ── Quiz Panel ── */
+    .quiz-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .quiz-question {
+      margin: 0 0 14px;
+      font-size: 1.02rem;
+      font-weight: 800;
+      line-height: 1.45;
+      color: #ffffff;
+    }
+
+    .quiz-options {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .quiz-opt {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: 13px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: #e2e8f0;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .quiz-opt:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background: rgba(59, 130, 246, 0.1);
+    }
+
+    .quiz-opt.correct {
+      border-color: rgba(16, 185, 129, 0.65);
+      background: rgba(16, 185, 129, 0.16);
+      color: #d1fae5;
+    }
+
+    .quiz-opt.wrong {
+      border-color: rgba(244, 63, 94, 0.65);
+      background: rgba(244, 63, 94, 0.16);
+      color: #ffe4e6;
+    }
+
+    .quiz-explain {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+      display: none;
+    }
+
+    .quiz-explain.visible {
+      display: block;
+    }
+
+    .quiz-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    /* ── Offline Field Draft Memo ── */
+    .draft-intro {
+      margin: 0 0 12px;
+      font-size: 0.83rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
+
+    .draft-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #94a3b8;
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(5, 12, 24, 0.7);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 0.86rem;
+    }
+
+    .field textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    .draft-bar {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .draft-status {
+      font-size: 0.78rem;
+      color: #6ee7b7;
+      font-weight: 600;
+    }
+
+    /* ── Emergency Contacts (Offline Cellular Voice) ── */
+    .emergency-card {
+      padding: 15px 18px 17px;
+    }
+
+    .section-eyebrow {
+      margin: 0 0 11px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .emergency-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    .emerg-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 8px;
+      border-radius: var(--radius-md);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .emerg-item:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .emerg-num {
+      font-size: 1.22rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .emerg-label {
+      margin-top: 3px;
+      font-size: 0.73rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    @media (max-width: 640px) {
+      .tabs { grid-template-columns: 1fr; }
+      .draft-grid { grid-template-columns: 1fr; }
+      .emergency-grid { grid-template-columns: repeat(2, 1fr); }
+      .status-top { align-items: flex-start; }
+      .actions-row { width: 100%; }
+      .actions-row .btn-primary { flex: 1; }
+    }
+  </style>
 </head>
 <body>
-<main>
-  <img src="/icon-192.png" alt="" />
-  <h1>Jeni jashtë linje</h1>
-  <p>Nuk ka lidhje me internetin. Raportet dhe Track ID kërkojnë lidhje për t’u dërguar ose parë. Provoni përsëri kur lidhja të kthehet.</p>
-  <a class="retry" href="/">Provo përsëri</a>
-</main>
+  <main class="shell">
+    <!-- 1. Institutional Offline Header & Clear Civic Explanation -->
+    <section class="card status-card" aria-labelledby="offline-title">
+      <div class="status-top">
+        <div class="brand-row">
+          <img class="brand-logo" src="/icon-192.png" alt="Zëri i Qytetarëve" />
+          <div class="brand-titles">
+            <h1 id="offline-title">Zëri i Qytetarëve · Modaliteti Jashtë Linje</h1>
+            <div id="net-indicator" class="net-pill" role="status" aria-live="polite">
+              <span class="net-dot" aria-hidden="true"></span>
+              <span id="net-text">Pa lidhje interneti — po monitorohet rikthimi i rrjetit...</span>
+            </div>
+          </div>
+        </div>
+        <div class="actions-row">
+          <a id="retry-link" class="btn-primary" href="/">Rifresko dhe Hyr</a>
+        </div>
+      </div>
+      <p class="status-desc">
+        <strong>Pajisja juaj aktualisht nuk ka qasje në rrjet.</strong> Dërgimi i raportimeve me dëshmi dhe verifikimi në kohë reale i kodeve <strong>Track ID</strong> kërkojnë lidhje aktive për të garantuar integritetin ligjor dhe ruajtjen e sigurt. Ndërkohë mund të ruani një <strong>shënim terreni</strong> në pajisje, të kontaktoni shërbimet emergjente përmes rrjetit celular, ose të eksploroni modulet qytetare më poshtë derisa sinjali të rikthehet automatikisht.
+      </p>
+    </section>
+
+    <!-- 2. Three-Module Switcher -->
+    <nav class="card tabs" aria-label="Aktivitetet jashtë linje">
+      <button type="button" class="tab-btn active" data-tab="patrol">Patrulla e 38 Komunave</button>
+      <button type="button" class="tab-btn" data-tab="quiz">Kuizi Qytetar i Kosovës</button>
+      <button type="button" class="tab-btn" data-tab="draft">Shënim Raportimi (Draft)</button>
+    </nav>
+
+    <!-- MODULE A: Patrulla e 38 Komunave (HD Canvas Civic Runner) -->
+    <section id="panel-patrol" class="card panel active" aria-label="Patrulla Qytetare e 38 Komunave">
+      <div class="hud-bar">
+        <div class="hud-left">
+          <span class="badge" id="hud-muni">Komuna 1/38 · Prishtinë</span>
+          <span class="badge badge-emerald" id="hud-combo">Seria x1</span>
+          <span class="badge badge-gold" id="hud-shield" hidden>Mburojë Aktive</span>
+        </div>
+        <div class="hud-right">
+          <span class="metric">Pikë: <strong id="hud-score">0</strong></span>
+          <span class="metric record">Rekordi: <strong id="hud-best">0</strong></span>
+        </div>
+      </div>
+
+      <div class="stage-wrap" id="stage-wrap">
+        <canvas id="civic-canvas" width="760" height="340" aria-label="Simulimi interaktiv i Patrullës Qytetare nëpër 38 komunat e Kosovës"></canvas>
+        <div class="stage-overlay" id="stage-overlay">
+          <span class="overlay-kicker" id="ov-kicker">Itinerari Mbarëkombëtar · 38 Komuna</span>
+          <h2 class="overlay-title" id="ov-title">Patrulla Qytetare e Infrastrukturës</h2>
+          <p class="overlay-sub" id="ov-sub">
+            Udhëtoni me njësinë e terrenit nëpër të gjitha 38 komunat e Kosovës, shmangni dëmtimet rrugore dhe mblidhni pikët e ndriçimit publik e verifikimit qytetar.
+          </p>
+          <button type="button" class="btn-primary" id="start-game-btn">Nis Itinerarin</button>
+        </div>
+      </div>
+
+      <div class="stage-footer">
+        <span>Kontrolli: <span class="kbd">Space</span> / <span class="kbd">↑</span> ose prek ekranin për kërcim të dyfishtë · <span class="kbd">↓</span> ulje e shpejtë</span>
+        <span id="hud-speed">Shpejtësia 1.0x</span>
+      </div>
+    </section>
+
+    <!-- MODULE B: Kuizi Qytetar & Kushtetues i Kosovës -->
+    <section id="panel-quiz" class="card panel" aria-label="Kuizi Qytetar i Kosovës">
+      <div class="quiz-header">
+        <div class="hud-left">
+          <span class="badge" id="quiz-cat">Institucione & Komuna</span>
+          <span class="badge badge-emerald" id="quiz-progress">Pyetja 1 / 12</span>
+        </div>
+        <div class="hud-right">
+          <span class="metric">Saktë: <strong id="quiz-score">0</strong></span>
+          <span class="metric record">Rekordi: <strong id="quiz-best">0</strong></span>
+        </div>
+      </div>
+
+      <h2 class="quiz-question" id="quiz-q">Duke ngarkuar pyetjen...</h2>
+      <div class="quiz-options" id="quiz-opts"></div>
+      <div class="quiz-explain" id="quiz-explain"></div>
+      <div class="quiz-actions">
+        <button type="button" class="btn-primary" id="quiz-next-btn" hidden>Pyetja Tjetër</button>
+      </div>
+    </section>
+
+    <!-- MODULE C: Shënim Raportimi Offline (Saved Locally on Device) -->
+    <section id="panel-draft" class="card panel" aria-label="Shënim Raportimi Offline">
+      <p class="draft-intro">
+        Ndodheni në terren pa internet? Ruani detajet e problemit këtu në memorien lokale të pajisjes suaj. Sapo të rikthehet lidhja, mund ta kopjoni tekstin me një klikim te faqja zyrtare <strong>/raporto</strong>.
+      </p>
+      <div class="draft-grid">
+        <div class="field">
+          <label for="draft-muni">Komuna</label>
+          <select id="draft-muni"></select>
+        </div>
+        <div class="field">
+          <label for="draft-title">Titulli / Rruga ose Lagjja</label>
+          <input id="draft-title" type="text" maxlength="140" placeholder="p.sh. Rr. Agim Ramadani — ndriçimi publik" />
+        </div>
+      </div>
+      <div class="field">
+        <label for="draft-body">Përshkrimi i gjendjes në terren</label>
+        <textarea id="draft-body" maxlength="1500" placeholder="Përshkruani shkurtimisht problemin, pikën orientuese dhe urgjencën..."></textarea>
+      </div>
+      <div class="draft-bar">
+        <span class="draft-status" id="draft-status">Ruhet vetëm në pajisjen tuaj (100% privat).</span>
+        <div class="actions-row">
+          <button type="button" class="btn-secondary" id="draft-copy-btn">Kopjo Tekstin</button>
+          <button type="button" class="btn-primary" id="draft-save-btn">Ruaj në Pajisje</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Emergency Direct-Dial Numbers (Work via GSM Cellular Without Internet) -->
+    <section class="card emergency-card" aria-label="Numrat Emergjentë Kombëtarë">
+      <p class="section-eyebrow">
+        <span>Linjat Emergjente të Republikës së Kosovës</span>
+        <span>Thirrje direkte celulare · Pa internet</span>
+      </p>
+      <div class="emergency-grid">
+        <a class="emerg-item" href="tel:112">
+          <span class="emerg-num">112</span>
+          <span class="emerg-label">Qendra Unike Emergjente</span>
+        </a>
+        <a class="emerg-item" href="tel:192">
+          <span class="emerg-num">192</span>
+          <span class="emerg-label">Policia e Kosovës</span>
+        </a>
+        <a class="emerg-item" href="tel:193">
+          <span class="emerg-num">193</span>
+          <span class="emerg-label">Zjarrfikësit &amp; Shpëtimi</span>
+        </a>
+        <a class="emerg-item" href="tel:194">
+          <span class="emerg-num">194</span>
+          <span class="emerg-label">Urgjenca Mjekësore</span>
+        </a>
+      </div>
+    </section>
+  </main>
+  <script src="/offline.js" defer></script>
 </body>
 </html>

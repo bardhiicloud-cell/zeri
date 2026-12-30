@@ -107,6 +107,7 @@ export default function LajmePage() {
   const [adminNews, setAdminNews] = useState<NewsArticle[]>([]);
   const [scopeToMine, setScopeToMine] = useState(false);
   const [newsLoadError, setNewsLoadError] = useState(false);
+  const [readerTextSize, setReaderTextSize] = useState<'normal' | 'large'>('normal');
 
   /**
    * Only published articles are read, and only the newest batch.
@@ -579,10 +580,10 @@ export default function LajmePage() {
             </Link>
           </div>
 
-          {/* Origin + categories: a glass segmented control, then clean pill chips. */}
-          <div className="-mx-3 mt-3 rounded-b-2xl border-t border-slate-200/70 bg-slate-50/60 px-3 py-3 dark:border-white/10 dark:bg-white/[0.03]">
-            <div className="flex items-center gap-2">
-              <div role="tablist" aria-label={dt('Burimi i lajmit')} className="flex min-w-0 flex-1 rounded-full sm:flex-none bg-slate-200/60 p-1 dark:bg-white/10">
+          {/* Compact Origin + Category Pill Rail */}
+          <div className="-mx-3 mt-2.5 flex flex-col gap-2.5 rounded-b-2xl border-t border-slate-200/70 bg-slate-50/70 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03] lg:flex-row lg:items-center">
+            <div className="flex shrink-0 items-center gap-2">
+              <div role="tablist" aria-label={dt('Burimi i lajmit')} className="flex min-w-0 flex-1 rounded-xl bg-slate-200/70 p-0.5 sm:flex-none dark:bg-white/10">
                 {([
                   { id: 'all', label: 'Të gjitha' },
                   { id: 'platform', label: 'Në platformë' },
@@ -601,7 +602,7 @@ export default function LajmePage() {
                         setScopeToMine(false);
                       }}
                       className={cn(
-                        'relative flex-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[12px] font-semibold transition-colors sm:flex-none sm:px-3.5 sm:text-[13px]',
+                        'relative flex-1 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[12px] font-bold transition-colors sm:flex-none',
                         on ? 'text-slate-900 dark:text-white' : 'text-slate-600 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                       )}
                     >
@@ -609,7 +610,7 @@ export default function LajmePage() {
                         <motion.span
                           layoutId="news-origin-pill"
                           aria-hidden="true"
-                          className="absolute inset-0 rounded-full bg-white shadow-[0_1px_3px_rgba(15,23,42,0.15)] dark:bg-slate-700"
+                          className="absolute inset-0 rounded-lg bg-white shadow-xs dark:bg-slate-700"
                           transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                         />
                       )}
@@ -622,17 +623,17 @@ export default function LajmePage() {
                 type="button"
                 onClick={() => setShowAdvancedFilters((open) => !open)}
                 aria-expanded={showAdvancedFilters}
-                aria-label={dt('Filtra')} className="ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-semibold text-slate-600 transition-colors hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                aria-label={dt('Filtra')} className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-300 lg:hidden"
               >
-                <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">{dt('Filtra')}</span>
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dt('Filtra')}</span>
                 {resolutionFilter !== 'all' && <span className="h-1.5 w-1.5 rounded-full bg-blue-600" aria-label={dt('Filtra aktivë')} />}
               </button>
             </div>
 
             <nav
               aria-label={dt('Kategoritë e publikimeve')}
-              className="-mx-3 mt-3 flex items-center gap-2 overflow-x-auto px-3 pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {categoryRail.filter((item) => item.kind !== 'stream').map((item) => {
                 const on = activeRailId === item.id;
@@ -791,15 +792,41 @@ export default function LajmePage() {
             {leadArticle ? (
               <div>
                 <button type="button" onClick={() => openArticle(leadArticle)} className="group block w-full text-left">
-                  <div className="au-photo overflow-hidden rounded-2xl" style={{ aspectRatio: '16/10' }}>
-                    {leadArticle.imageUrl && <img loading="lazy" src={leadArticle.imageUrl} alt="" decoding="async" />}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
-                    <span className="absolute left-3 top-3 z-10 rounded-full bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white">{dt(leadArticle.category)}</span>
-                    {leadArticle.isDemo && <span className="absolute right-3 top-3 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Demo</span>}
-                    <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-5">
-                      <h3 className="text-[20px] font-semibold leading-tight text-white sm:text-[26px]">{leadArticle.title}</h3>
-                      <p className="mt-1.5 line-clamp-2 max-w-xl text-[13px] leading-relaxed text-white/80">{leadArticle.summary}</p>
-                      <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-white/70">{leadArticle.municipality} · {formatNewsDate(leadArticle.date)}</p>
+                  <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-900 shadow-md dark:border-white/10">
+                    {leadArticle.imageUrl ? (
+                      <img
+                        loading="lazy"
+                        src={leadArticle.imageUrl}
+                        alt={leadArticle.title}
+                        decoding="async"
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-gradient-to-br from-[#071426] via-[#0b1f3a] to-[#163a70]" />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent" />
+                    <div className="absolute left-3.5 top-3.5 z-10 flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-black uppercase tracking-wider text-white shadow-sm">
+                        {dt(leadArticle.category)}
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-sm">
+                        <MunicipalityShield name={leadArticle.municipality} size="xs" />
+                        <span>{leadArticle.municipality}</span>
+                      </span>
+                    </div>
+                    {leadArticle.isDemo && <span className="absolute right-3.5 top-3.5 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-900">Demo</span>}
+                    <div className="absolute inset-x-0 bottom-0 z-10 p-4 sm:p-6">
+                      <h3 className="font-serif text-[21px] font-black leading-tight tracking-tight text-white group-hover:text-cyan-200 transition-colors sm:text-[28px]">
+                        {leadArticle.title}
+                      </h3>
+                      <p className="mt-2 line-clamp-2 max-w-2xl text-[13px] leading-relaxed text-slate-200 sm:text-sm">
+                        {leadArticle.summary}
+                      </p>
+                      <p className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-slate-300">
+                        <span>{formatNewsDate(leadArticle.date)}</span>
+                        <span>·</span>
+                        <span>{leadArticle.readTime || '3 min lexim'}</span>
+                      </p>
                     </div>
                   </div>
                 </button>
@@ -815,14 +842,36 @@ export default function LajmePage() {
                 )}
               </div>
             ) : (
-              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 bg-white px-6 py-10 text-center dark:border-white/10 dark:bg-slate-900">
-                <Newspaper className="h-9 w-9 text-slate-300 dark:text-slate-600" aria-hidden="true" />
-                <h3 className="mt-3 font-serif text-lg font-black text-slate-800 dark:text-slate-100">
-                  {newsLoadError ? dt('Lajmet nuk u ngarkuan') : dt('Lajmet e reja së shpejti')}
+              <div className="flex min-h-64 flex-col items-center justify-center rounded-[24px] border border-slate-200/85 bg-gradient-to-br from-white via-slate-50/70 to-blue-50/40 px-6 py-10 text-center shadow-2xs dark:border-white/10 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20">
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
+                  <Newspaper className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <span className="mt-3 rounded-full bg-slate-900 px-3 py-0.5 text-[10px] font-black uppercase tracking-wider text-white dark:bg-white dark:text-slate-950">
+                  Redaksia e Hapur · 38 Komunat
+                </span>
+                <h3 className="mt-2.5 font-serif text-xl font-black text-slate-950 dark:text-white">
+                  {newsLoadError ? dt('Lajmet nuk u ngarkuan') : 'Redaksia e verifikuar qytetare është e hapur'}
                 </h3>
-                <p className="mt-1 max-w-sm text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                  {newsLoadError ? dt('Nuk mundëm të marrim publikimet nga serveri. Ju lutemi provoni përsëri më vonë.') : dt('Publikimet e redaksisë do të shfaqen këtu sapo të jenë gati.')}
+                <p className="mt-1.5 max-w-md text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                  {newsLoadError
+                    ? dt('Nuk mundëm të marrim publikimet nga serveri. Ju lutemi provoni përsëri më vonë.')
+                    : 'Keni një lajm, zhvillim komunal apo sinjalizim të dokumentuar nga qyteti juaj? Dërgojeni me konfidencialitet të plotë dhe merrni kodin LJ-.'}
                 </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <Link
+                    to="/lajmero"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-slate-950 px-4 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+                  >
+                    <span>Dërgo Lajm / Sinjalizim</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to="/detailed-registry"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-800 transition hover:border-blue-300 dark:border-white/10 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <span>Shiko Raportimet Publike</span>
+                  </Link>
+                </div>
               </div>
             )}
           </div>
@@ -968,7 +1017,9 @@ export default function LajmePage() {
           </section>
         )}
 
-        <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
+        {filteredNews.length > 0 && (
+          <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
+        )}
 
         <section aria-labelledby="all-news-heading">
           <div className="mb-5 flex items-end justify-between gap-4 border-b border-slate-200 pb-3 dark:border-white/10">
@@ -1130,7 +1181,9 @@ export default function LajmePage() {
             </article>
             {(index + 1) % 6 === 0 && index + 1 < archiveArticles.length && (
               <div className="sm:col-span-2 xl:col-span-3">
-                <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
+                {filteredNews.length > 0 && (
+          <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
+        )}
               </div>
             )}
             </React.Fragment>
@@ -1205,24 +1258,35 @@ export default function LajmePage() {
         )}
         </section>
 
-        <AdBanner
-          position="banner"
-          slotIndex={3}
-          slotLabel="Lajme · Pozicioni 4 (Fund)"
-          municipality={mineMunicipality || undefined}
-          className="max-w-none"
-        />
+        {allNews.length > 0 && (
+          <AdBanner
+            position="banner"
+            slotIndex={3}
+            slotLabel="Lajme · Pozicioni 4 (Fund)"
+            municipality={mineMunicipality || undefined}
+            className="max-w-none"
+          />
+        )}
 
         {activeArticle && (
           <div ref={readerRef} role="dialog" aria-modal="true" aria-label={activeArticle.title} className="fixed inset-0 z-[100] overflow-y-auto bg-slate-50 dark:bg-slate-950">
             <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 md:backdrop-blur dark:border-white/10 dark:bg-slate-950/95">
               <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-[3px] bg-transparent">
-                <div className="h-full bg-gradient-to-r from-blue-600 via-violet-500 to-rose-500" style={{ width: `${readProgress}%` }} />
+                <div className="h-full bg-blue-600" style={{ width: `${readProgress}%` }} />
               </div>
               <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
                 <button type="button" onClick={closeArticle} className="font-serif font-black text-slate-900 dark:text-white">{dt('Zëri i Qytetarëve')} <span className="text-blue-700 dark:text-blue-300">/ Lajme</span></button>
                 <div className="flex items-center gap-2">
                   <span className="hidden text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400 sm:inline">{readProgress}%</span>
+                  <button
+                    type="button"
+                    onClick={() => setReaderTextSize(s => s === 'normal' ? 'large' : 'normal')}
+                    aria-label="Ndrysho madhësinë e tekstit"
+                    title="Ndrysho madhësinë e tekstit"
+                    className="inline-flex h-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2.5 text-xs font-black text-slate-700 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {readerTextSize === 'normal' ? 'A+' : 'A−'}
+                  </button>
                   <button type="button" onClick={() => handleShare(activeArticle)} aria-label={dt('Më shumë mënyra shpërndarjeje')} className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 transition hover:bg-blue-100 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"><Share2 className="h-4 w-4" aria-hidden="true" /></button>
                   <BackLink onClick={closeArticle} label="Lajmet" />
                 </div>
@@ -1267,7 +1331,10 @@ export default function LajmePage() {
                 <article className="order-2 min-w-0">
                   <p className="border-l-4 border-blue-600 pl-5 font-serif text-xl font-semibold leading-relaxed text-slate-700 dark:border-blue-400 dark:text-slate-200 sm:text-2xl sm:leading-relaxed">{activeArticle.summary}</p>
 
-                  <div className="prose prose-slate mt-9 max-w-none whitespace-pre-line text-base leading-8 text-slate-700 first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:font-serif first-letter:text-6xl first-letter:font-black first-letter:leading-[0.85] first-letter:text-blue-700 dark:prose-invert dark:text-slate-300 dark:first-letter:text-blue-300 sm:text-[18px] sm:leading-9">
+                  <div className={cn(
+                    'prose prose-slate mt-9 max-w-none whitespace-pre-line text-slate-700 first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:font-serif first-letter:text-6xl first-letter:font-black first-letter:leading-[0.85] first-letter:text-blue-700 dark:prose-invert dark:text-slate-300 dark:first-letter:text-blue-300',
+                    readerTextSize === 'large' ? 'text-lg leading-9 sm:text-[21px] sm:leading-10' : 'text-base leading-8 sm:text-[18px] sm:leading-9',
+                  )}>
                     {activeArticle.content}
                   </div>
 
@@ -1277,7 +1344,9 @@ export default function LajmePage() {
                     return (
                       <>
                         {inlineUrl && (
-                          <figure className="mt-8"><img src={inlineUrl} alt="" loading="lazy" className="w-full rounded-2xl bg-slate-200 object-cover dark:bg-slate-800" /></figure>
+                          <figure className="mt-8 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100 dark:border-white/10 dark:bg-slate-900">
+                            <img src={inlineUrl} alt={activeArticle.title} loading="lazy" className="aspect-[16/9] w-full object-cover" />
+                          </figure>
                         )}
                         {videoUrl && (() => {
                           let youtubeEmbed: string | null = null;
@@ -1332,8 +1401,7 @@ export default function LajmePage() {
                   )}
 
                   {/* Call to action */}
-                  <section className="relative mt-8 overflow-hidden rounded-3xl bg-gradient-to-br from-[#0b2b57] to-[#14408a] p-6 text-white sm:p-8">
-                    <div aria-hidden="true" className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-sky-300/20 blur-2xl" />
+                  <section className="relative mt-8 overflow-hidden rounded-3xl border border-blue-800/40 bg-gradient-to-br from-[#0b2b57] to-[#14408a] p-6 text-white sm:p-8">
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-blue-200">{dt('Zëri juaj ka rëndësi')}</p>
                     <h2 className="mt-2 font-serif text-2xl font-black leading-tight sm:text-3xl">{dt('Keni një problem në komunën tuaj?')}</h2>
                     <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100">{dt('Raportojeni dhe ndiqeni me Track-ID derisa të zgjidhet.')}</p>
@@ -1376,8 +1444,14 @@ export default function LajmePage() {
                   <h2 id="related-heading" className="mb-5 font-serif text-2xl font-black text-slate-950 dark:text-white">{dt('Lexo gjithashtu')}</h2>
                   <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
                     {relatedArticles.map(related => (
-                      <button key={related.id} type="button" onClick={() => openArticle(related)} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg dark:border-white/10 dark:bg-slate-900">
-                        {related.imageUrl && <img src={related.imageUrl} alt="" loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.03]" />}
+                      <button key={related.id} type="button" onClick={() => openArticle(related)} className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-lg dark:border-white/10 dark:bg-slate-900">
+                        {related.imageUrl ? (
+                          <img src={related.imageUrl} alt={related.title} loading="lazy" className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                        ) : (
+                          <div className="flex aspect-[16/10] w-full items-center justify-center bg-gradient-to-br from-[#071426] to-[#122e56] text-white/70">
+                            <Newspaper className="h-7 w-7" aria-hidden="true" />
+                          </div>
+                        )}
                         <span className="block p-4">
                           <span className="block text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">{dt(related.category)}</span>
                           <span className="mt-1.5 line-clamp-3 block text-sm font-extrabold leading-snug text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-300">{related.title}</span>

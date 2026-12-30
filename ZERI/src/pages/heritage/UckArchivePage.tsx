@@ -14,6 +14,7 @@ import { Photo } from '../../components/heritage/Photo';
 import { photoCreditText } from '../../lib/heritage/photoCredits';
 import NotFoundPage from '../NotFoundPage';
 import { AccountabilitySection, FamiliesSection, HagueLeadersSection, JashariSection, LiberationSection, MartyrsSection } from '../../components/heritage/Memorial';
+import { UckRemembranceBand } from '../../components/heritage/HeritageInteractive';
 
 /**
  * /historia-e-uck and /historia-e-uck/:section — the KLA historical archive.
@@ -142,8 +143,15 @@ export default function UckArchivePage() {
           )}
           <div className="relative flex flex-col gap-5 p-5 pb-9 sm:flex-row sm:items-center sm:gap-10 sm:p-10 sm:pb-12 lg:p-12">
             {!section && (
-              <img src="/heritage/emblema-uck.webp" alt={lang === 'sq' ? 'Emblema e UÇK-së' : 'KLA emblem'} width={150} height={170}
-                className="h-24 w-auto max-w-none shrink-0 self-start object-contain drop-shadow-[0_14px_30px_rgba(0,0,0,.6)] sm:h-44" />
+              <div className="shrink-0 self-start rounded-[28px] border border-white/15 bg-white/[0.06] p-3.5 shadow-[0_18px_40px_rgba(0,0,0,0.55)] backdrop-blur-md sm:p-4">
+                <img
+                  src="/heritage/emblema-uck.webp"
+                  alt={lang === 'sq' ? 'Emblema e UÇK-së' : 'KLA emblem'}
+                  width={150}
+                  height={170}
+                  className="h-24 w-auto max-w-none object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,.55)] sm:h-40"
+                />
+              </div>
             )}
             <div className="space-y-4">
               <p className="hx-eyebrow" style={{ color: '#ff8a98' }}>{section ? `${lang === 'sq' ? 'Kapitulli' : 'Chapter'} ${section.numeral}` : (lang === 'sq' ? 'Ushtria Çlirimtare e Kosovës' : 'Kosovo Liberation Army')}</p>
@@ -194,6 +202,7 @@ export default function UckArchivePage() {
               </div>
             </nav>
 
+            <UckRemembranceBand lang={lang} />
             <LiberationSection lang={lang} />
             <JashariSection lang={lang} />
             <MartyrsSection lang={lang} />

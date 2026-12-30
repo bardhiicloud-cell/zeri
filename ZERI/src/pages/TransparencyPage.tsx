@@ -343,16 +343,6 @@ export default function TransparencyPage() {
             </section>
           )}
 
-          <div className="print:hidden">
-            <AdBanner
-              position="inline"
-              slotIndex={1}
-              slotLabel="Pozicioni 2 · Partner i Transparencës Komunale"
-              municipality={filters.municipality || undefined}
-              className="max-w-none"
-            />
-          </div>
-
           <details className="rounded-2xl border border-slate-200 bg-white p-5 print:open dark:border-white/10 dark:bg-slate-900" open>
             <summary className="flex cursor-pointer items-center gap-2 text-sm font-bold text-slate-900 dark:text-white"><Info className="h-4 w-4 text-blue-600 dark:text-blue-400" aria-hidden="true" />{dt('Si llogariten numrat')}</summary>
             <dl className="mt-3 space-y-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">

@@ -3,8 +3,10 @@ import { useNavigate, Link } from 'react-router-dom';
 import { 
   Building2, Search, MapPin, Users, Phone, Mail, 
   ExternalLink, CheckCircle2, AlertCircle, ArrowRight,
-  ShieldAlert, Sparkles, Filter, ChevronRight
+  ShieldAlert, Filter, ChevronRight, Sun, Moon, Check, X
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { ALL_SCOPE, isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
@@ -299,12 +301,27 @@ const DETAILED_MUNICIPALITIES: MunicipalityDetail[] = [
   }
 ];
 
+const REGION_BY_MUNICIPALITY: Record<string, string> = {
+  'Prishtinë': 'Prishtinë', 'Podujevë': 'Prishtinë', 'Drenas': 'Prishtinë', 'Lipjan': 'Prishtinë', 'Fushë Kosovë': 'Prishtinë', 'Obiliq': 'Prishtinë', 'Graçanicë': 'Prishtinë', 'Artanë': 'Gjilan', 'Novobërdë': 'Gjilan',
+  'Prizren': 'Prizren', 'Suharekë': 'Prizren', 'Malishevë': 'Prizren', 'Dragash': 'Prizren', 'Mamushë': 'Prizren',
+  'Pejë': 'Pejë', 'Klinë': 'Pejë', 'Deçan': 'Pejë', 'Istog': 'Pejë', 'Junik': 'Gjakovë',
+  'Gjakovë': 'Gjakovë', 'Rahovec': 'Gjakovë',
+  'Mitrovicë': 'Mitrovicë', 'Vushtrri': 'Mitrovicë', 'Skenderaj': 'Mitrovicë', 'Mitrovicë e Veriut': 'Mitrovicë', 'Zveçan': 'Mitrovicë', 'Leposaviq': 'Mitrovicë', 'Zubin Potok': 'Mitrovicë',
+  'Gjilan': 'Gjilan', 'Kamenicë': 'Gjilan', 'Viti': 'Gjilan', 'Ranillug': 'Gjilan', 'Partesh': 'Gjilan', 'Kllokot': 'Gjilan',
+  'Ferizaj': 'Ferizaj', 'Kaçanik': 'Ferizaj', 'Shtime': 'Ferizaj', 'Hani i Elezit': 'Ferizaj', 'Shtërpcë': 'Ferizaj',
+};
+
+const KOSOVO_REGIONS = ['Të gjitha', 'Prishtinë', 'Prizren', 'Pejë', 'Gjakovë', 'Mitrovicë', 'Gjilan', 'Ferizaj'] as const;
+
 export default function KomunatPage() {
   const navigate = useNavigate();
   const reports = useStore((state) => state.reports || []);
+  const userMunicipality = useStore((state) => state.userMunicipality);
+  const setUserMunicipality = useStore((state) => state.setUserMunicipality);
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<string>('Të gjitha');
   const [photoViewMode, setPhotoViewMode] = useState<'auto' | 'day' | 'night'>('auto');
-    const [expandedMuni, setExpandedMuni] = useState<string | null>(null);
+  const [expandedMuni, setExpandedMuni] = useState<string | null>(null);
 
   // Add all other 18 municipalities dynamically if not present in detailed array
   const fullMunicipalitiesList = useMemo(() => {
@@ -313,13 +330,11 @@ export default function KomunatPage() {
 
     KOSOVO_MUNICIPALITIES.forEach(name => {
       if (!existingNames.has(name.toLowerCase())) {
+        const reg = REGION_BY_MUNICIPALITY[name];
         list.push({
           name,
           code: name.slice(0, 3).toUpperCase(),
-          region: 'Komunë e Republikës së Kosovës',
-          // Placeholder population, area, phone, email, website and postal code used to be
-          // generated here for every municipality without a hand-written entry. They were
-          // invented, so they are left empty and the card simply omits them.
+          region: reg ? `Rajoni i ${reg === 'Pejë' ? 'Pejës' : reg === 'Prishtinë' ? 'Prishtinës' : reg === 'Gjakovë' ? 'Gjakovës' : reg === 'Mitrovicë' ? 'Mitrovicës' : `${reg}t`}` : 'Komunë e Republikës së Kosovës',
           population: '',
           area: '',
           mayor: '',
@@ -327,7 +342,7 @@ export default function KomunatPage() {
           email: '',
           website: '',
           postalCode: '',
-          description: `Komuna e ${name}.`
+          description: `Komuna e ${name} — pjesë e rrjetit kombëtar të raportimit qytetar dhe transparencës lokale.`
         });
       }
     });
@@ -339,15 +354,16 @@ export default function KomunatPage() {
     }));
   }, []);
 
-  // Filter municipalities
+  // Filter municipalities by search & region
   const filteredMunicipalities = useMemo(() => {
     return fullMunicipalitiesList.filter(item => {
       const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           item.region.toLowerCase().includes(searchQuery.toLowerCase());
-
-      return matchSearch;
+      const itemRegion = REGION_BY_MUNICIPALITY[item.name] || '';
+      const matchRegion = selectedRegion === 'Të gjitha' || itemRegion === selectedRegion || item.region.toLowerCase().includes(selectedRegion.toLowerCase());
+      return matchSearch && matchRegion;
     });
-  }, [fullMunicipalitiesList, searchQuery]);
+  }, [fullMunicipalitiesList, searchQuery, selectedRegion]);
 
   // Calculate real reports per municipality
   const getReportCount = (muniName: string) => {
@@ -378,7 +394,7 @@ export default function KomunatPage() {
           {dt('Popullsia dhe sipërfaqja janë të dhëna referuese dhe jo të verifikuara nga platforma; kryetari, telefoni dhe emaili nuk shfaqen sepse ndryshojnë dhe nuk kemi burim të verifikuar. Për informacion zyrtar shihni faqen e komunës.')}
         </p>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-5">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-white/10 dark:bg-slate-900 sm:p-5 space-y-3.5">
           {/* Search & Day/Night Gallery Mode Toolbar */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
@@ -398,24 +414,66 @@ export default function KomunatPage() {
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-100/80 p-1 text-xs font-bold dark:border-white/10 dark:bg-slate-800/80"
             >
               {([
-                { id: 'auto', label: 'Auto' },
-                { id: 'day', label: 'Ditë (38)' },
-                { id: 'night', label: 'Natë (38)' },
-              ] as const).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => setPhotoViewMode(opt.id)}
-                  className={
-                    photoViewMode === opt.id
-                      ? 'rounded-full bg-white px-3.5 py-1.5 text-slate-950 shadow-2xs transition dark:bg-slate-900 dark:text-white'
-                      : 'rounded-full px-3.5 py-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                  }
-                >
-                  {opt.label}
-                </button>
-              ))}
+                { id: 'auto', label: 'Auto', icon: Filter },
+                { id: 'day', label: 'Ditë (38)', icon: Sun },
+                { id: 'night', label: 'Natë (38)', icon: Moon },
+              ] as const).map((opt) => {
+                const OptIcon = opt.icon;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setPhotoViewMode(opt.id)}
+                    className={cn(
+                      'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3.5 py-1.5 transition',
+                      photoViewMode === opt.id
+                        ? 'bg-white text-slate-950 shadow-2xs dark:bg-slate-900 dark:text-white'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                    )}
+                  >
+                    <OptIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          {/* 7 Regions Quick Filter Pills + Active Unfocus Pill */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              {KOSOVO_REGIONS.map((reg) => {
+                const active = selectedRegion === reg;
+                return (
+                  <button
+                    key={reg}
+                    type="button"
+                    onClick={() => setSelectedRegion(reg)}
+                    className={cn(
+                      'shrink-0 min-h-8 rounded-full px-3.5 py-1 text-xs font-bold transition',
+                      active
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-2xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                    )}
+                  >
+                    {reg === 'Të gjitha' ? 'Të gjitha (38)' : `Rajoni ${reg}`}
+                  </button>
+                );
+              })}
+            </div>
+            {isSpecificScope(userMunicipality) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setUserMunicipality(ALL_SCOPE);
+                  toast.success('Fokusimi u hoq — po shfaqet Gjithë Kosova (38 komuna).');
+                }}
+                className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 text-xs font-extrabold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/15 dark:text-rose-300"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Hiq fokusimin ({scopeKey(userMunicipality)})</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -560,22 +618,49 @@ export default function KomunatPage() {
                 )}
 
                 {/* Bottom Action Buttons */}
-                <div className="mx-5 mt-5 mb-5 pt-4 border-t border-slate-100 dark:border-white/5 flex items-center justify-between gap-2">
-                  {reportsCount > 0 ? (
-                    <button
-                      onClick={() => navigate(`/detailed-registry?komuna=${encodeURIComponent(muni.name)}`)}
-                      className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 flex items-center gap-1 cursor-pointer"
-                    >
-                      <span>{dt('Raportimet')} ({reportsCount})</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  ) : <span />}
+                <div className="mx-5 mt-5 mb-5 pt-4 border-t border-slate-100 dark:border-white/5 flex flex-wrap items-center justify-between gap-2">
+                  {(() => {
+                    const isFocused = isSpecificScope(userMunicipality) && scopeKey(userMunicipality) === muni.name;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (isFocused) {
+                            setUserMunicipality(ALL_SCOPE);
+                            toast.success('Fokusimi u hoq — po shfaqet Gjithë Kosova (38 komuna).');
+                          } else {
+                            setUserMunicipality(muni.name);
+                            toast.success(`Komuna aktive: ${muni.name}`);
+                          }
+                        }}
+                        className={cn(
+                          "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-extrabold transition cursor-pointer",
+                          isFocused
+                            ? "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                        )}
+                      >
+                        {isFocused ? <X className="w-3.5 h-3.5" /> : <MapPin className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />}
+                        <span>{isFocused ? 'Hiq fokusimin' : 'Fokuso'}</span>
+                      </button>
+                    );
+                  })()}
 
                   <div className="flex items-center gap-2">
+                    {reportsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/detailed-registry?komuna=${encodeURIComponent(muni.name)}`)}
+                        className="min-h-8 px-2.5 py-1.5 rounded-lg text-xs font-bold text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40 transition cursor-pointer"
+                      >
+                        {dt('Raportimet')} ({reportsCount})
+                      </button>
+                    )}
                     <button
+                      type="button"
                       onClick={() => setExpandedMuni(expandedMuni === muni.name ? null : muni.name)}
                       className={cn(
-                        "px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border",
+                        "min-h-8 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer border",
                         expandedMuni === muni.name
                           ? "border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-500/40 dark:bg-blue-950/40 dark:text-blue-300"
                           : "border-transparent bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -584,8 +669,9 @@ export default function KomunatPage() {
                       {expandedMuni === muni.name ? dt('Mbyll') : dt('Detaje')}
                     </button>
                     <button
+                      type="button"
                       onClick={() => navigate(`/raporto?komuna=${encodeURIComponent(muni.name)}`)}
-                      className="px-3 py-1.5 bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 hover:bg-blue-600 hover:text-white rounded-lg text-xs font-bold transition cursor-pointer"
+                      className="min-h-8 px-3 py-1.5 bg-blue-600 text-white hover:bg-blue-700 rounded-lg text-xs font-extrabold transition cursor-pointer shadow-2xs"
                     >
                       {dt('Raporto')}
                     </button>

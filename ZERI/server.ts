@@ -64,6 +64,7 @@ import { registerReportCaseRoutes } from './server/reportCase';
 import { registerTrackLookupRoutes } from './server/trackLookup';
 import { registerAiMediaScannerRoutes } from './server/aiMediaScanner';
 import { registerAiContentVerifierRoutes, verifySubmissionContent } from './server/aiContentVerifier';
+import { registerEmailOtpRoutes } from './server/emailOtp';
 import { registerHealthSubmissionRoutes } from './server/healthSubmissions';
 import { checkDuplicateAndBurst, hashIpForRateLimit, isHoneypotTripped, isTooFastSubmission } from './server/antiSpam';
 import { startRejectedPurge } from './server/rejectedPurge';
@@ -92,7 +93,10 @@ import { registerSupportDeskRoutes } from './server/supportDesk';
 import { publishDueScheduled, registerScheduledPostRoutes } from './server/scheduledPosts';
 import { registerStoryRoutes } from './server/storyViews';
 import { registerPaymentRoutes } from './server/paymentRoutes';
+import { registerRewardRoutes } from './server/rewards';
 import { registerDebateAdminRoutes } from './server/debateAdmin';
+import { registerDebatiPlatformRoutes } from './server/debatiPlatform';
+import { registerCeoIntelligenceRoutes } from './server/ceoIntelligence';
 import { registerHeritageRoutes } from './server/heritage';
 import { registerDebateInsightsRoutes } from './server/debateInsights';
 import { buildRoleClaims } from './server/roleClaims';
@@ -2336,6 +2340,17 @@ registerReportCaseRoutes(app, { requireAuth, db, actingUser, audit });
 registerTrackLookupRoutes(app, { db, verifyToken: async (token) => (await authAdmin().verifyIdToken(token)).uid });
 registerAiMediaScannerRoutes(app, { generateContent: generateContentWithFallback, limiter: aiRateLimiter });
 registerAiContentVerifierRoutes(app, { limiter: aiRateLimiter });
+registerEmailOtpRoutes(app, {
+  db,
+  requireAuth,
+  mailer: createMailerFromEnv(),
+  markEmailVerified: async (uid) => {
+    await authAdmin().updateUser(uid, { emailVerified: true });
+  },
+  generatePasswordResetLink: async (email, continueUrl) => {
+    return authAdmin().generatePasswordResetLink(email, { url: continueUrl, handleCodeInApp: false });
+  },
+});
 registerPublicReportRoutes(app, { db });
 registerGuestNumberRoutes(app, { requireAuth, db });
 registerReportPhotoRoutes(app, { requireAuth, db });
@@ -2362,6 +2377,8 @@ registerForumSocialRoutes(app, { requireAuth, requireUsersSection: requireSectio
 registerForumAnalyticsRoutes(app, { requireAuth, db });
 registerDirectMessageRoutes(app, { requireAuth, db });
 registerForumPostRoutes(app, { requireAuth, db });
+registerDebatiPlatformRoutes(app, { db, requireAuth, optionalUid, audit });
+registerCeoIntelligenceRoutes(app, { db, requireAuth, hasAdminCredentials, resolveGeminiApiKey, audit });
 registerAdRoutes(app, { db });
 registerForumFeedRoutes(app, { requireAuth, db });
 registerForumPeopleRoutes(app, { requireAuth, db });
@@ -2972,6 +2989,9 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
     }
   });
 
+  // Server-authoritative civic reward redemption (ENG-004).
+  registerRewardRoutes(app, { requireAuth, db, audit });
+
   // Anything under /api that no route claimed is a JSON 404. Without this the
   // SPA fallback below answered unknown API GETs with index.html and a 200.
   app.use('/api', (_req, res) => {
@@ -3043,6 +3063,7 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
           normalized.endsWith('/sw.js') ||
           normalized.endsWith('/version.json') ||
           normalized.endsWith('/offline.html') ||
+          normalized.endsWith('/offline.js') ||
           normalized.endsWith('/manifest.webmanifest')
         ) {
           res.setHeader('Cache-Control', revalidate);
@@ -3106,18 +3127,22 @@ Kthe VETËM JSON me çelësin "alerts", që përmban një array të stringjeve.`
     }
   });
 
-  // Scheduled posts go live within a minute of their time. Overlapping workers are safe: each
-  // post is published in one transaction. (scripts/publish-scheduled-posts.ts does the same from a scheduler.)
-  if (!isPrototypeSandbox) {
-    setInterval(() => { void publishDueScheduled(db()).catch((e) => console.warn('[SCHEDULE] run failed:', e?.message)); }, 60_000).unref();
+  // Background Firestore jobs only run when Admin credentials are configured;
+  // otherwise gRPC retries spam logs and starve the local dev event loop.
+  if (hasAdminCredentials) {
+    // Scheduled posts go live within a minute of their time. Overlapping workers are safe: each
+    // post is published in one transaction. (scripts/publish-scheduled-posts.ts does the same from a scheduler.)
+    if (!isPrototypeSandbox) {
+      setInterval(() => { void publishDueScheduled(db()).catch((e) => console.warn('[SCHEDULE] run failed:', e?.message)); }, 60_000).unref();
+    }
+    // Deadlines and escalation. Every run is idempotent (each escalation is one document keyed by its step), so overlapping workers
+    // are safe, and it only touches work items, so it also runs in the sandbox (where the manager console would otherwise show a stale scheduler).
+    startWorkScheduler(db);
+    startWorkflowSweeper(db, authAdmin);
+    // A rejected report, its files and its work items are erased 24 hours after the rejection.
+    startRejectedPurge(db, storageBucket);
+    startSupportNotifier(db, authAdmin);
   }
-  // Deadlines and escalation. Every run is idempotent (each escalation is one document keyed by its step), so overlapping workers
-  // are safe, and it only touches work items, so it also runs in the sandbox (where the manager console would otherwise show a stale scheduler).
-  startWorkScheduler(db);
-  startWorkflowSweeper(db, authAdmin);
-  // A rejected report, its files and its work items are erased 24 hours after the rejection.
-  startRejectedPurge(db, storageBucket);
-  startSupportNotifier(db, authAdmin);
 
   // Keep sockets from outliving a rolling deploy, so Cloud Run can drain the
   // worker instead of resetting in-flight requests.

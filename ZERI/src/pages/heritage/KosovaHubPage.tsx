@@ -12,6 +12,7 @@ import { entryPhotoFor, sectionPhotoFor } from '../../lib/heritage/sectionPhotos
 import { EvidenceBadge, entryPath, sectionPath, useHeritageLang, Crumbs } from '../../components/heritage/Atoms';
 import { EntryCard } from '../../components/heritage/Blocks';
 import { TourismSection, WhyVisitSection } from '../../components/heritage/Memorial';
+import { KosovoEraExplorer, KosovoHistoryQuiz } from '../../components/heritage/HeritageInteractive';
 import AdBanner from '../../components/AdBanner';
 
 /**
@@ -83,11 +84,24 @@ export default function KosovaHubPage() {
                 : photoCreditText('bjeshket') && <p className="text-xs text-white/60">© {photoCreditText('bjeshket')}</p>}
             </div>
             <div className="hx-rise relative hidden items-center justify-center lg:flex" style={{ ['--i' as string]: 2 }}>
-              <span className="absolute h-72 w-72 rounded-full bg-[#e8c36e]/15 blur-3xl" aria-hidden="true" />
-              <img src="/heritage/stema-kosoves.png" alt={lang === 'sq' ? 'Stema e Republikës së Kosovës' : 'Coat of arms of the Republic of Kosovo'} width={426} height={472}
-                className="relative h-auto w-56 max-w-none self-center object-contain drop-shadow-[0_18px_40px_rgba(0,0,0,.55)] xl:w-64" />
+              <span className="hidden" aria-hidden="true" />
+              <div className="relative rounded-[32px] border border-white/15 bg-white/[0.06] p-6 shadow-[0_24px_60px_-24px_rgba(0,0,0,0.65)] backdrop-blur-md">
+                <img
+                  src="/heritage/stema-kosoves.png"
+                  alt={lang === 'sq' ? 'Stema e Republikës së Kosovës' : 'Coat of arms of the Republic of Kosovo'}
+                  width={220}
+                  height={244}
+                  className="h-auto w-48 max-w-none self-center object-contain drop-shadow-[0_14px_30px_rgba(0,0,0,.45)] xl:w-56"
+                />
+              </div>
             </div>
-            <img src="/heritage/stema-kosoves.png" alt="" width={64} height={71} className="absolute right-5 top-5 h-14 w-auto self-start object-contain opacity-90 lg:hidden" />
+            <img
+              src="/heritage/stema-kosoves.png"
+              alt=""
+              width={56}
+              height={62}
+              className="absolute right-5 top-5 h-14 w-auto self-start object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,.4)] lg:hidden"
+            />
           </div>
         </section>
 
@@ -105,6 +119,10 @@ export default function KosovaHubPage() {
             ))}
           </dl>
         </section>
+
+        {/* ── Interactive 5-Era Explorer & Verified History Challenge ──────── */}
+        <KosovoEraExplorer lang={lang} />
+        <KosovoHistoryQuiz lang={lang} />
 
         {/* ── Why visit, then the places ──────────────────────────────────── */}
         <WhyVisitSection lang={lang} />

@@ -103,7 +103,7 @@ export const FULL_ACCESS: readonly AdminSection[] = [
   'dashboard', 'updates', 'reports', 'workfacts', 'health', 'donations', 'users',
   'agents', 'municipalities', 'monitoring', 'monitorim', 'agentpanel', 'komunapanel', 'moderim',
   'roles',
-  'ads', 'videos', 'notifications', 'forum', 'debate', 'support', 'polls', 'news', 'heritage', 'security', 'settings', 'categories',
+  'ads', 'videos', 'notifications', 'support', 'polls', 'news', 'heritage', 'security', 'settings', 'categories',
 ];
 
 /**
@@ -118,54 +118,33 @@ export const BY_ROLE: Partial<Record<UserRole, readonly AdminSection[]>> = {
   admin: FULL_ACCESS,
   superadmin: FULL_ACCESS,
 
-  // Municipal approver: works the incoming queue, not the platform settings.
-  approver: ['dashboard', 'reports', 'workfacts', 'health', 'donations', 'notifications', 'forum', 'polls', 'categories', 'support'],
+  // Municipal approver: works ONLY the incoming approval queues — never CEO executive dashboard.
+  approver: ['reports', 'workfacts', 'health', 'donations', 'notifications', 'polls', 'categories', 'support'],
 
-  // Commercial: ad inventory and the campaigns it appears in. Nothing else.
-  adsadmin: ['dashboard', 'ads', 'videos', 'notifications'],
+  // Commercial: ONLY ad inventory, videos and ad notifications. Nothing else.
+  adsadmin: ['ads', 'videos', 'notifications'],
 
-  // Editorial: publishes news and moderates the public debate.
-  newsadmin: ['dashboard', 'notifications', 'news', 'heritage', 'videos', 'forum', 'polls'],
+  // Editorial: ONLY news, heritage, videos, polls and editorial notifications.
+  newsadmin: ['notifications', 'news', 'heritage', 'videos', 'polls'],
 
-  // Public debate: owns the debate's payments, verification ticks, ads and post moderation.
-  // Deliberately no reports, users, health or platform settings.
-  debatwp: ['dashboard', 'debate', 'forum'],
+  // Public debate: ONLY Debati Qytetar console.
+  debatwp: ['debate'],
 
-  // Frontline staff: handle the queue, moderate the public debate, publish
-  // notices and answer citizen support — change no platform setting.
-  // `forum`, `news` and `support` are granted so a section lead can spread the
-  // work without granting full admin. Removing one is a single-array edit.
-  agent: ['dashboard', 'reports', 'support', 'forum', 'news', 'notifications', 'agentpanel'],
-  responder: ['dashboard', 'reports', 'support', 'forum', 'agentpanel'],
-  dispatcher: ['dashboard', 'reports', 'support', 'forum', 'notifications', 'agentpanel'],
+  // Frontline staff: ONLY their assigned operational scope.
+  agent: ['reports', 'support', 'notifications', 'agentpanel'],
+  responder: ['reports', 'support', 'agentpanel'],
+  dispatcher: ['reports', 'support', 'notifications', 'agentpanel'],
 
   /**
-   * Paying municipal account.
-   *
-   * Deliberately narrow. A municipality is the *subject* of the reporting, so it
-   * gets the tools to answer and to correct facts, and nothing that removes
-   * content:
-   *
-   *   - `reports`  : read the queue for its own municipality and respond to it
-   *   - `health`   : the same for the health registry
-   *   - `donations`: acknowledge and co-sign donation appeals
-   *
-   * It does NOT get `users`, `agents`, `monitoring`, `security`, `settings`,
-   * `ads` or `news`. Those would let a customer see citizen identities, watch
-   * staff, or shape what gets published — each one a censorship path.
-   *
-   * The remaining restrictions live in editorialFirewall.ts, which denies the
-   * destructive actions even where a section is otherwise visible.
+   * Paying municipal account: ONLY its own municipality's reports, health cases and donations.
+   * Never CEO dashboard, users, agents, ads, news or settings.
    */
-  municipality: ['dashboard', 'reports', 'health', 'donations'],
+  municipality: ['reports', 'health', 'donations'],
 
   /**
-   * Oversight. Reads the reports queue, the monitoring consoles and the audit
-   * trail; every write path (status changes, assignments, moderation, user
-   * management) refuses this role on the server, so these sections open in a
-   * read-only state. It has no health, donations, users, ads, news or settings.
+   * Oversight (read-only): reports, monitoring consoles, updates and security audit trail.
    */
-  monitor: ['dashboard', 'reports', 'monitorim', 'updates', 'security'],
+  monitor: ['reports', 'monitorim', 'updates', 'security'],
 };
 
 export const STAFF_ROLES: readonly StaffRole[] = [
@@ -198,41 +177,39 @@ export function canAccessSection(
 ): boolean {
   if (!user) return false;
 
-  if (section === 'inbox') return canAccessSection(user, 'dashboard');
-  if (section === 'work') return canAccessSection(user, 'dashboard');
+  // Work inbox & work queue open for every authorized staff member,
+  // and each item inside is strictly filtered to their own department/municipality.
+  if (section === 'inbox') return isStaffRole(user.role);
+  if (section === 'work') return isStaffRole(user.role);
   if (section === 'workflow') {
+    // Only CEO/Admin, Approvers, and News/Health/Donation heads open multi-department approvals.
+    // Field agents (`agent`, `responder`, `dispatcher`) and `monitor` (`Menaxher.KS`) have their own dedicated queues.
+    if (user.role === 'agent' || user.role === 'responder' || user.role === 'dispatcher' || user.role === 'monitor') {
+      return false;
+    }
     return (['reports', 'donations', 'health', 'news'] as const).some(s => canAccessSection(user, s));
   }
 
-  // A full admin always has every section.
+  // Only the CEO / Owner (superadmin) and full admin can open the Executive Dashboard.
   if (user.role === 'admin' || user.role === 'superadmin') return true;
   if (LEGACY_FULL_ACCESS_EMAILS.includes(user.email ?? '')) return true;
 
-  // An explicit per-section grant from the backend wins over the role defaults,
-  // so an administrator can widen a single staffer's access without inventing
-  // a new role.
-  if (Array.isArray(user.permissions) && user.permissions.includes(section as never)) {
-    return true;
-  }
-
-  /**
-   * Alias: the sidebar section and the page grant are spelled differently.
-   *
-   * The pages live at `/monitorim`, `/agent` and `/komuna`, while the sidebar
-   * sections are `monitorim`, `agentpanel` and `komunapanel`. An operator
-   * ticking "Paneli i Agjentit" stores `agents` (the grant the route checks),
-   * so without this mapping the menu item never appears even though the page
-   * itself would open — the exact "I granted it and nothing happened" report.
-   */
+  // Strict Least-Privilege RBAC: when the owner/CEO has assigned an explicit
+  // `permissions` list to a staffer, ONLY those granted sections are visible.
+  // The CEO Executive Dashboard (`dashboard`) is NEVER auto-granted to workers.
   const GRANT_ALIASES: Partial<Record<AdminSection, readonly string[]>> = {
     agentpanel: ['agents', 'agent'],
     komunapanel: ['municipalities', 'komuna'],
     monitorim: ['monitorim', 'monitoring'],
     moderim: ['moderim', 'moderation', 'monitoring'],
   };
-  const aliases = GRANT_ALIASES[section];
-  if (aliases && Array.isArray(user.permissions)) {
-    if (aliases.some((alias) => user.permissions!.includes(alias as never))) return true;
+
+  if (Array.isArray(user.permissions) && user.permissions.length > 0) {
+    if (section === 'dashboard') return false;
+    if (user.permissions.includes(section as never)) return true;
+    const aliases = GRANT_ALIASES[section];
+    if (aliases && aliases.some((alias) => user.permissions!.includes(alias as never))) return true;
+    return false;
   }
 
   if (!isStaffRole(user.role)) return false;

@@ -208,7 +208,7 @@ export function InstallPrompt() {
                     <button
                       type="button"
                       onClick={install}
-                      className="min-h-[44px] flex-1 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white shadow-lg shadow-blue-600/30 active:scale-[0.98]"
+                      className="min-h-[44px] flex-1 rounded-xl bg-blue-600 px-4 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
                     >
                       {dt('Shto tani')}
                     </button>

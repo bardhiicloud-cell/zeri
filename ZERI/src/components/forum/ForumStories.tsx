@@ -20,7 +20,7 @@ import {
   CirclePlay,
   ImagePlus,
   Plus,
-  Sparkles,
+  SlidersHorizontal,
   Type,
   Upload,
   X,
@@ -324,7 +324,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
         aria-label={`Shiko Debat Story të ${story.authorName}`}
         className="group flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 text-center"
       >
-        <span className="rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-violet-600 p-[2px] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
+        <span className="rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 p-[2px] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
           <img loading="lazy" decoding="async"
             src={story.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(story.authorName)}`}
             alt=""
@@ -416,7 +416,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                   onDrop={(event) => { event.preventDefault(); setIsDropping(false); pickFile(event.dataTransfer.files?.[0] ?? null); }}
                   className={`mx-4 mb-4 flex min-h-[26rem] flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-2 border-dashed p-8 text-center transition-colors sm:aspect-[9/14] sm:flex-none ${isDropping ? 'border-blue-400 bg-blue-500/10' : 'border-white/15 bg-white/5 hover:border-white/30 hover:bg-white/10'}`}
                 >
-                  <span className="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-tr from-amber-400 via-rose-500 to-violet-600 shadow-lg shadow-rose-500/20">
+                  <span className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-600 shadow-sm">
                     <ImagePlus className="h-9 w-9 text-white" aria-hidden="true" />
                   </span>
                   <span className="text-xl font-black">{dt('Zgjidh foto ose video')}</span>
@@ -462,7 +462,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                       aria-label={dt('Efektet')}
                       className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${tool === 'filters' ? 'bg-white text-black' : 'bg-black/40 hover:bg-black/60'}`}
                     >
-                      <Sparkles className="h-5 w-5" />
+                      <SlidersHorizontal className="h-5 w-5" />
                     </button>
                     <button type="button" onClick={resetComposer} aria-label={dt('Mbyll')} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 backdrop-blur hover:bg-black/60">
                       <X className="h-5 w-5" />

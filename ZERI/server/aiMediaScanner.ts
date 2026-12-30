@@ -537,6 +537,10 @@ Detyra jote:
    - LJ-XXXXXXXX (për lajme)
    - DN-XXXXXXXX (për donacione)
    - HC-XXXXXXXX-XXXX (për raste shëndetësore)
+   - SH-XXXXXXXX (për mungesë barnash)
+   - ID-XXXXXXXX (për ide qytetare)
+   - PP-XXXXXXXX (për propozime sondazhesh)
+   - FB-XXXXXXXX (për vlerësime)
 3. Kthe kodin e saktë në fushën "trackingId" dhe të gjithë tekstin relevant ku u gjet kodi në "extractedText". Nëse nuk ka asnjë Track ID në foto, lëre "trackingId" bosh dhe shpjego arsye në "reasonSq".`;
 
       const response = await deps.generateContent({

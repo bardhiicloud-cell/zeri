@@ -107,35 +107,38 @@ export function LiveNoticesFeed({ className }: { className?: string } = {}) {
   return (
     <section
       aria-label={dt('Njoftime Live')}
-      className={cn('flex flex-col overflow-hidden', events.length > 0 && 'min-h-[28rem]', 'overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_18px_50px_-24px_rgba(15,23,42,0.35)] dark:border-white/10 dark:bg-slate-900', className ?? 'max-h-[36rem]')}
+      className={cn(
+        'flex flex-col self-start overflow-hidden rounded-3xl border border-slate-200/85 bg-white shadow-[0_14px_38px_-22px_rgba(15,23,42,0.3)] dark:border-white/10 dark:bg-slate-900',
+        events.length > 0 ? (className ?? 'max-h-[34rem]') : 'h-auto',
+      )}
     >
       {/* Masthead */}
-      <header className="relative overflow-hidden bg-gradient-to-br from-[#0b2b57] via-[#0f3a75] to-[#1d4ed8] px-5 pb-5 pt-5 text-white">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+      <header className="relative overflow-hidden bg-gradient-to-br from-[#0b1f3a] via-[#10356b] to-[#1d4ed8] px-4 pb-4 pt-4 text-white">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-blue-50">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-[0.16em] text-blue-50">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-rose-400" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
-              {dt('Drejtpërdrejt')}
+              {dt('Drejtpërdrejt')} · {events.length > 0 ? `${events.length} njoftime` : '38 Komuna'}
             </span>
-            <h3 className="mt-3 font-serif text-2xl font-black leading-none tracking-tight">{dt('Njoftime')}</h3>
-            <p className="mt-1.5 text-xs leading-snug text-blue-100/90">{dt('Përgjigjet zyrtare të institucioneve ndaj raportimeve të qytetarëve.')}</p>
+            <h3 className="mt-2 font-serif text-lg font-black leading-tight tracking-tight">Njoftimet e Raportimeve</h3>
+            <p className="mt-1 text-xs leading-snug text-blue-100/90">{dt('Përgjigjet zyrtare të institucioneve ndaj raportimeve të qytetarëve.')}</p>
           </div>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/20">
-            <Radio className="h-5 w-5" aria-hidden="true" />
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/15 ring-1 ring-white/20">
+            <Radio className="h-4 w-4" aria-hidden="true" />
           </span>
         </div>
 
         {/* Commune filter: the 38 Kosovo municipalities */}
-        <div className="relative mt-4">
+        <div className="relative mt-3">
           <select
             value={municipality}
             onChange={(e) => setMunicipality(e.target.value)}
             aria-label={dt('Filtro sipas komunës')}
-            className="w-full appearance-none rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 pr-9 text-xs font-bold text-white outline-none backdrop-blur transition focus:border-white/60 focus:ring-2 focus:ring-white/30 [&>option]:bg-white [&>option]:text-slate-900"
+            className="w-full appearance-none rounded-xl border border-white/20 bg-white/10 px-3 py-2 pr-9 text-xs font-bold text-white outline-none transition focus:border-white/60 focus:ring-2 focus:ring-white/30 [&>option]:bg-white [&>option]:text-slate-900"
           >
             <option value={ALL_MUNICIPALITIES_OPTION}>{dt(ALL_MUNICIPALITIES_OPTION)}</option>
             {KOSOVO_MUNICIPALITIES.map((m) => (
@@ -146,16 +149,34 @@ export function LiveNoticesFeed({ className }: { className?: string } = {}) {
         </div>
       </header>
 
-      {/* Timeline: scrolls inside the panel so the column runs the full height of the archive. */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [scrollbar-width:thin]">
+      {/* Timeline or Compact Actionable Empty State (zero blank void) */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin]">
         {events.length === 0 ? (
-          <div className="flex h-full min-h-28 flex-col items-center justify-center gap-2 px-4 text-center">
-            <span className="grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-600 dark:text-slate-400 dark:bg-slate-800">
-              <Radio className="h-5 w-5" aria-hidden="true" />
-            </span>
-            <p className="text-xs font-bold text-slate-600 dark:text-slate-400">
-              {dt('Ende pa përgjigje publike për këtë komunë.')}
-            </p>
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-white/10 dark:bg-slate-800/50">
+              <p className="text-xs font-black text-slate-900 dark:text-white">
+                {municipality === ALL_MUNICIPALITIES_OPTION
+                  ? 'Kanali Zyrtar i Përgjigjeve është Aktiv'
+                  : `Ende pa përgjigje publike në ${municipality}`}
+              </p>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                Sapo një komunë ose drejtori publikon një përgjigje ose zgjidhje për një raportim qytetar, njoftimi shfaqet automatikisht këtu.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              <Link
+                to="/raporto"
+                className="inline-flex min-h-9 items-center justify-center rounded-xl bg-slate-900 px-3 text-xs font-black text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+              >
+                + Raporto & Merr Përgjigje Zyrtare
+              </Link>
+              <Link
+                to="/detailed-registry"
+                className="inline-flex min-h-9 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+              >
+                Shiko Regjistrin e Raportimeve →
+              </Link>
+            </div>
           </div>
         ) : (
           <ol className="relative space-y-3 before:absolute before:bottom-2 before:left-[9px] before:top-2 before:w-px before:bg-slate-200 dark:before:bg-white/10">

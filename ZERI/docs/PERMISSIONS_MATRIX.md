@@ -9,7 +9,7 @@ Rasti përfaqësues për çdo rresht është te `CASES` në skedarin e mësipër
 | Veprimi | Superadmin | Administrator | Agjent | Agjent me fusha të dhëna | Dispatcher | Menaxher (monitorim) | Komunë (Bazë) | Komunë (Pro) | Qytetar |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | **Raportimet** ||||||||||
-| Hap listën e raportimeve | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | · |
+| Hap listën e raportimeve | ✓ | ✓ | ✓ | · | ✓ | ✓ | ✓ | ✓ | · |
 | Merr përsipër një raport të ri (claim) | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | · |
 | Aprovon dhe e dërgon te komuna | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | · |
 | Refuzon (me arsye) | ✓ | ✓ | · | · | · | · | · | · | · |
@@ -28,9 +28,9 @@ Rasti përfaqësues për çdo rresht është te `CASES` në skedarin e mësipër
 | **Përmbajtja** ||||||||||
 | Aprovon ose refuzon një donacion | ✓ | ✓ | · | ✓ | · | · | · | · | · |
 | Verifikon një rast shëndetësor | ✓ | ✓ | · | ✓ | · | · | · | ✓ | · |
-| Publikon një lajm | ✓ | ✓ | ✓ | ✓ | · | · | · | · | · |
+| Publikon një lajm | ✓ | ✓ | · | ✓ | · | · | · | · | · |
 | Aprovon një kërkesë reklame | ✓ | ✓ | · | ✓ | · | · | · | · | · |
-| Fsheh një postim në forum (me arsye) | ✓ | ✓ | ✓ | ✓ | ✓ | · | · | · | · |
+| Fsheh një postim në forum (me arsye) | ✓ | ✓ | · | · | · | · | · | · | · |
 | **Njerëzit dhe sistemi** ||||||||||
 | Ndalon një llogari qytetari | ✓ | ✓ | · | · | · | · | · | · | · |
 | Cakton ose ndryshon rolin e stafit | ✓ | ✓ | · | · | · | · | · | · | · |

@@ -1,10 +1,11 @@
 import { dt } from '@/src/lib/dt';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlarmClock, BellRing, Clock, Flame, Heart, HeartPulse, FileText, Headphones, MapPin,
-  Megaphone, Newspaper, ShieldAlert, ShieldCheck, Users, Activity, ArrowRight, CheckCircle2,
-  Search, X, Zap,
+  AlarmClock, BellRing, Building2, Clock, Crown, Flame, Heart, HeartPulse, FileText, Headphones,
+  Kanban, MapPin, Megaphone, Newspaper, ShieldAlert, ShieldCheck, Users, Activity, ArrowRight,
+  CheckCircle2, Search, Vote, X, Zap,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { collection, onSnapshot, orderBy, query, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { useStore } from '../../lib/store';
@@ -40,6 +41,7 @@ import {
   type PipelineSegment,
   type Tone,
 } from './dashboard/DashboardParts';
+import { CeoIntelligencePanel } from './CeoIntelligencePanel';
 
 type MunicipalityFilter = 'all' | 'active' | 'pending' | 'health';
 
@@ -90,9 +92,15 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
       security: canAccessSection(currentUser, 'security'),
       updates: canAccessSection(currentUser, 'updates'),
       categories: canAccessSection(currentUser, 'categories'),
+      workflow: canAccessSection(currentUser, 'workflow'),
+      municipalities: canAccessSection(currentUser, 'municipalities'),
+      polls: canAccessSection(currentUser, 'polls'),
+      roles: canAccessSection(currentUser, 'roles'),
     }),
     [currentUser]
   );
+
+  const isExecutiveOwner = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
 
   // ── Time ───────────────────────────────────────────────────────────────────
   // Ages ("pending for 3 days") move without any data changing, so the clock is
@@ -313,6 +321,55 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
   const [muniSearch, setMuniSearch] = useState('');
   const [muniFilter, setMuniFilter] = useState<MunicipalityFilter>('all');
   const [showAllMunis, setShowAllMunis] = useState(false);
+  const [staffSearch, setStaffSearch] = useState('');
+
+  // CEO-only Staff Work & Accountability Matrix computed strictly from real auditLogs
+  const isOwnerCeo = currentUser?.role === 'superadmin' || currentUser?.role === 'admin';
+  const staffPerformanceRows = useMemo(() => {
+    if (!isOwnerCeo) return [];
+    const byActor = new Map<
+      string,
+      {
+        key: string;
+        name: string;
+        email: string;
+        total: number;
+        approvals: number;
+        rejections: number;
+        lastAction: string;
+        lastAt: string;
+      }
+    >();
+    for (const log of auditLogs) {
+      const name = String(log.userName || log.userEmail || 'Staf').trim();
+      const email = String(log.userEmail || '').trim();
+      const key = email || name;
+      if (!key || key === 'Sistemi') continue;
+      const cur = byActor.get(key) ?? {
+        key,
+        name,
+        email,
+        total: 0,
+        approvals: 0,
+        rejections: 0,
+        lastAction: String(log.action || ''),
+        lastAt: String(log.createdAt || ''),
+      };
+      cur.total += 1;
+      const actLower = String(log.action || '').toLowerCase();
+      if (/mirat|aprov|zgjidh|publik|aktiviz/.test(actLower)) cur.approvals += 1;
+      if (/refuz|fshi|bllok|pezull|kufiz/.test(actLower)) cur.rejections += 1;
+      if ((Date.parse(String(log.createdAt || '')) || 0) >= (Date.parse(cur.lastAt) || 0)) {
+        cur.lastAction = String(log.action || '');
+        cur.lastAt = String(log.createdAt || '');
+      }
+      byActor.set(key, cur);
+    }
+    const q = staffSearch.trim().toLowerCase();
+    return Array.from(byActor.values())
+      .filter((r) => !q || `${r.name} ${r.email} ${r.lastAction}`.toLowerCase().includes(q))
+      .sort((a, b) => b.total - a.total);
+  }, [auditLogs, isOwnerCeo, staffSearch]);
 
   const visibleRows = useMemo(() => {
     const needle = muniSearch.trim().toLowerCase();
@@ -358,8 +415,7 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
   return (
     <div className="mx-auto min-h-full max-w-[1600px] space-y-6">
       {/* ── Header ─────────────────────────────────────────────────────────── */}
-      <header className="relative overflow-hidden rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-900 via-slate-900 to-slate-950 p-6 text-white shadow-xl">
-        <div className="pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-rose-600/10 blur-3xl" aria-hidden="true" />
+      <header className="relative overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white shadow-xl">
         <div className="relative z-10 flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-center">
           <div className="min-w-0">
             <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-rose-500/20 bg-rose-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-rose-300">
@@ -422,11 +478,165 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
         </div>
       </header>
 
+      {/* CEO Exclusive: Free-Thinking Real-Time Executive Intelligence (Top of Dashboard — bardhiicloud@gmail.com only) */}
+      {isOwnerCeo && (
+        <div id="ceo-intelligence">
+          <CeoIntelligencePanel />
+        </div>
+      )}
+
       {reportsStatus === 'error' && (
         <div role="alert" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-200">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{reportsError || dt(`Raportet nuk u ngarkuan. Numrat e mëposhtëm mund të jenë të paplotë.`)}</span>
         </div>
+      )}
+
+      {/* ── CEO Executive Command Center & Connected Corporate Divisions ─────── */}
+      {isExecutiveOwner && (
+        <section
+          aria-label="Qendra Ekzekutive e CEO-së dhe Departamentet e Lidhura"
+          className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs dark:border-white/10 dark:bg-slate-900"
+        >
+          <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 lg:flex-row lg:items-center lg:justify-between dark:border-white/10">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-950 text-amber-400 shadow-xs dark:bg-white dark:text-slate-950">
+                <Crown className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-[11px] font-black uppercase tracking-[0.16em] text-blue-700 dark:text-cyan-400">
+                  Komanda Ekzekutive 360° · Të Gjithë Sektorët të Lidhur
+                </p>
+                <h3 className="text-base font-black tracking-tight text-slate-950 sm:text-lg dark:text-white">
+                  Mbikëqyrja e Departamenteve, Workflow-it & Konsolave të Stafit
+                </h3>
+              </div>
+            </div>
+
+            {/* 1-Click CEO Role Console Switcher */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to="/agent"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-blue-400 hover:bg-blue-50/70 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <span>Konsola e Agjentëve</span>
+              </Link>
+              <Link
+                to="/menagjer"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-blue-400 hover:bg-blue-50/70 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <span>Konsola e Menaxherit</span>
+              </Link>
+              <Link
+                to="/komuna"
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-extrabold text-slate-800 transition hover:border-emerald-400 hover:bg-emerald-50/70 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+              >
+                <Building2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                <span>Konsola e Komunave</span>
+              </Link>
+              <button
+                type="button"
+                onClick={() => onTabChange('roles')}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Rregullorja & Rolet</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 7 Connected Operational Divisions */}
+          <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+            {[
+              {
+                tab: 'workflow' as AdminSection,
+                label: 'Bordi Workflow',
+                metric: (pendingReports.value ?? 0) + pendingDonations,
+                sub: 'Aprovime në 1 vend',
+                icon: Kanban,
+                tone: 'bg-blue-50 text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300',
+              },
+              {
+                tab: 'reports' as AdminSection,
+                label: 'Raportimet ZQ',
+                metric: pendingReports.value ?? 0,
+                sub: 'Në pritje shqyrtimi',
+                icon: FileText,
+                tone: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300',
+              },
+              {
+                tab: 'municipalities' as AdminSection,
+                label: '38 Komunat',
+                metric: 38,
+                sub: 'Llogari & Mur Editorial',
+                icon: Building2,
+                tone: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
+              },
+              {
+                tab: 'health' as AdminSection,
+                label: 'Shëndetësia HC',
+                metric: urgentHealth.value ?? 0,
+                sub: 'Urgjente & Barnat SH',
+                icon: HeartPulse,
+                tone: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
+              },
+              {
+                tab: 'donations' as AdminSection,
+                label: 'Donacionet DN',
+                metric: pendingDonations,
+                sub: 'Verifikim 0% komision',
+                icon: Heart,
+                tone: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300',
+              },
+              {
+                tab: 'news' as AdminSection,
+                label: 'Lajme & Sondazhe',
+                metric: counts.reportsActive ?? 0,
+                sub: 'Redaksia LJ & Polls',
+                icon: Newspaper,
+                tone: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+              },
+              {
+                tab: 'ads' as AdminSection,
+                label: 'Reklama & ROI',
+                metric: activeAds,
+                sub: 'Fushata & Kërkesa RK',
+                icon: Megaphone,
+                tone: 'bg-cyan-50 text-cyan-700 dark:bg-cyan-500/15 dark:text-cyan-300',
+              },
+            ].map((div) => {
+              const Icon = div.icon;
+              return (
+                <button
+                  key={div.tab}
+                  type="button"
+                  onClick={() => onTabChange(div.tab)}
+                  className={cn(
+                    'group flex flex-col justify-between rounded-2xl border border-slate-200/85 bg-slate-50/60 p-3.5 text-left transition-all hover:-translate-y-0.5 hover:border-blue-400 hover:bg-white hover:shadow-sm dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]',
+                    FOCUS_RING,
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={cn('flex h-8 w-8 items-center justify-center rounded-xl', div.tone)}>
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <span className="font-mono text-lg font-black tabular-nums text-slate-950 dark:text-white">
+                      {div.metric}
+                    </span>
+                  </div>
+                  <div className="mt-2.5">
+                    <p className="text-xs font-black text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">
+                      {div.label}
+                    </p>
+                    <p className="mt-0.5 truncate text-[10.5px] font-medium text-slate-500 dark:text-slate-400">
+                      {div.sub}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* ── Needs attention ────────────────────────────────────────────────── */}
@@ -858,6 +1068,79 @@ export default function AdminDashboard({ onTabChange }: { onTabChange: (tab: Adm
           )}
         </div>
       </div>
+
+      {/* CEO Exclusive: Detailed Staff Accountability & Work Audit Matrix */}
+      {isOwnerCeo && (
+        <Panel
+          title="Kontrolli Ekzekutiv i Punës së Stafit (Vetëm CEO / Owner)"
+          icon={Crown}
+          iconClassName="text-amber-500"
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  type="search"
+                  value={staffSearch}
+                  onChange={(e) => setStaffSearch(e.target.value)}
+                  placeholder="Kërko punëtorin ose veprimin..."
+                  className="rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 focus:border-blue-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => onTabChange('agents')}
+                className="rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-700"
+              >
+                Menaxho Punëtorët →
+              </button>
+            </div>
+          }
+        >
+          <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+            Çdo punëtor sheh vetëm sektorin e tij (Komuna, Reklamat, Lajmet, Debati, Agjentët). Këtu si CEO keni pasqyrën e plotë të çdo veprimi të kryer nga stafi në kohë reale.
+          </p>
+          {staffPerformanceRows.length === 0 ? (
+            <div className="rounded-xl border border-slate-200/70 bg-slate-50 p-6 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-slate-950/60">
+              Ende nuk ka veprime të regjistruara nga punëtorët në periudhën aktuale.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-400 dark:border-slate-800">
+                    <th className="py-2 pr-3 font-bold">Punëtori / Stafi</th>
+                    <th className="px-3 py-2 font-bold">Veprime Gjithsej</th>
+                    <th className="px-3 py-2 font-bold">Miratime / Zgjidhje</th>
+                    <th className="px-3 py-2 font-bold">Refuzime / Kufizime</th>
+                    <th className="px-3 py-2 font-bold">Veprimi i Fundit</th>
+                    <th className="py-2 pl-3 text-right font-bold">Koha</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {staffPerformanceRows.slice(0, 15).map((row) => (
+                    <tr key={row.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="py-2.5 pr-3">
+                        <div className="font-bold text-slate-900 dark:text-white">{row.name}</div>
+                        {row.email && row.email !== row.name && (
+                          <div className="text-[11px] text-slate-400">{row.email}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 font-black text-slate-900 dark:text-white">{row.total}</td>
+                      <td className="px-3 py-2.5 font-bold text-emerald-600 dark:text-emerald-400">{row.approvals}</td>
+                      <td className="px-3 py-2.5 font-bold text-rose-600 dark:text-rose-400">{row.rejections}</td>
+                      <td className="max-w-xs truncate px-3 py-2.5 text-slate-600 dark:text-slate-300">{row.lastAction}</td>
+                      <td className="py-2.5 pl-3 text-right text-[11px] text-slate-400">
+                        <AgeText iso={row.lastAt} now={now} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Panel>
+      )}
     </div>
   );
 }

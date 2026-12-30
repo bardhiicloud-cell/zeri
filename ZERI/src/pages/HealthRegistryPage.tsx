@@ -24,8 +24,9 @@ import { MedicineShortages } from '../components/health/MedicineShortages';
 import { HealthCaseWizard, type HealthFormState } from '../components/health/HealthCaseWizard';
 import { CATEGORY_META, URGENCY_META, categoryMeta, statusMeta, urgencyMeta } from '../lib/healthCategories';
 import toast from 'react-hot-toast';
-import { withTimeout } from '../lib/timeouts';
-import { saveGuestReportHistory } from '../lib/session';
+import { fetchWithTimeout, isJsonResponse, withTimeout } from '../lib/timeouts';
+import { apiReady } from '../lib/apiAvailability';
+import { getGuestReportHistory, saveGuestReportHistory } from '../lib/session';
 import { TrackIdIssuedModal } from '../components/TrackIdIssuedModal';
 
 import { HealthCase } from '../types';
@@ -58,6 +59,98 @@ export default function HealthRegistryPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [issuedTrackingId, setIssuedTrackingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'cases' | 'municipalStats' | 'hospitalDirectory' | 'shortages'>('cases');
+
+  // Inline HC- Case Status Lookup (works even without login)
+  const [hcTrackInput, setHcTrackInput] = useState('');
+  const [hcTrackLoading, setHcTrackLoading] = useState(false);
+  const [hcTrackResult, setHcTrackResult] = useState<{
+    reference: string;
+    stage: string;
+    hospitalNotified?: boolean;
+    rejected?: boolean;
+    municipality?: string;
+    createdAt?: string | null;
+  } | null>(null);
+  const [hcTrackError, setHcTrackError] = useState<string | null>(null);
+
+  const handleLookupHealthCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = hcTrackInput.trim().toUpperCase();
+    setHcTrackError(null);
+    setHcTrackResult(null);
+    if (!cleaned.startsWith('HC-')) {
+      setHcTrackError('Shkruani kodin tuaj shëndetësor që fillon me HC- (p.sh. HC-8K4M2P9Q).');
+      return;
+    }
+
+    // 1. Check loaded personal cases first
+    const owned = cases.find((c) => (c.trackingId || '').toUpperCase() === cleaned);
+    if (owned) {
+      setHcTrackResult({
+        reference: cleaned,
+        stage: owned.status === 'resolved' ? 'U trajtua / Përfunduar' : owned.status === 'verified' ? 'U verifikua nga stafi mjekësor' : owned.status === 'rejected' ? 'Kërkon rishikim' : 'Në shqyrtim konfidencial',
+        hospitalNotified: Boolean(owned.hospitalNotified),
+        rejected: owned.status === 'rejected',
+        municipality: owned.municipality,
+        createdAt: owned.createdAt,
+      });
+      return;
+    }
+
+    // 2. Check device history
+    const localSaved = getGuestReportHistory().find((item) => item.trackingId?.toUpperCase() === cleaned);
+
+    setHcTrackLoading(true);
+    try {
+      if (await apiReady()) {
+        const res = await fetchWithTimeout(
+          `/api/v1/public/submission-status?ref=${encodeURIComponent(cleaned)}`,
+          { cache: 'no-store' },
+          15000,
+        );
+        if (isJsonResponse(res) && res.ok) {
+          const data = (await res.json()) as {
+            reference: string;
+            stage: string;
+            rejected?: boolean;
+            createdAt?: string | null;
+          };
+          setHcTrackResult({
+            reference: data.reference || cleaned,
+            stage: data.stage || 'Në shqyrtim konfidencial',
+            rejected: Boolean(data.rejected),
+            municipality: localSaved?.municipality,
+            createdAt: data.createdAt ?? localSaved?.createdAt ?? null,
+          });
+          return;
+        }
+      }
+      if (localSaved) {
+        setHcTrackResult({
+          reference: cleaned,
+          stage: 'Ruajtur në pajisje · Në shqyrtim nga koordinatori shëndetësor',
+          rejected: false,
+          municipality: localSaved.municipality,
+          createdAt: localSaved.createdAt,
+        });
+        return;
+      }
+      setHcTrackError('Nuk u gjet asnjë rast me këtë kod HC-. Kontrolloni shkronjat dhe provoni përsëri.');
+    } catch {
+      if (localSaved) {
+        setHcTrackResult({
+          reference: cleaned,
+          stage: 'Ruajtur në pajisje · Në shqyrtim nga koordinatori shëndetësor',
+          municipality: localSaved.municipality,
+          createdAt: localSaved.createdAt,
+        });
+      } else {
+        setHcTrackError('Shërbimi i verifikimit nuk u përgjigj tani. Provoni përsëri pas pak.');
+      }
+    } finally {
+      setHcTrackLoading(false);
+    }
+  };
 
   // Hospital notification modal
   const [hospitalModalCase, setHospitalModalCase] = useState<HealthCase | null>(null);
@@ -695,7 +788,108 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
           <strong>{dt('Shënim i rëndësishëm:')}</strong> {dt('Regjistri koordinon kërkesat qytetare dhe nuk zëvendëson këshillën, diagnozën apo kujdesin urgjent mjekësor.')}
         </AuraNote>
 
-        <AdBanner position="inline" slotIndex={1} slotLabel="Shëndetësia · Mes" className="max-w-none" />
+        {/* Inline HC- Case Status Tracker — Direct citizen-to-admin healthcare loop */}
+        <section
+          aria-label="Gjurmo kodin shëndetësor HC-"
+          className="rounded-[24px] border border-rose-200/80 bg-white/95 p-4 shadow-xs sm:p-5 dark:border-rose-500/20 dark:bg-slate-900/90"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Gjurmim Konfidencial i Rastit · Lidhje Direkte me Koordinatorin
+              </span>
+              <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-white">
+                Keni dërguar një rast mjekësor? Kontrolloni fazën me kodin HC-
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                Funksionon edhe pa llogari. Asnjë e dhënë mjekësore nuk shfaqet publikisht — shihni vetëm fazën zyrtare të trajtimit.
+              </p>
+            </div>
+
+            <form onSubmit={handleLookupHealthCode} className="flex w-full max-w-md items-center gap-2">
+              <label htmlFor="hc-inline-lookup" className="sr-only">
+                Kodi shëndetësor HC-
+              </label>
+              <input
+                id="hc-inline-lookup"
+                type="text"
+                value={hcTrackInput}
+                onChange={(e) => setHcTrackInput(e.target.value)}
+                placeholder="p.sh. HC-8K4M2P9Q"
+                className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-xs font-bold uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-white/15 dark:bg-slate-800 dark:text-white"
+              />
+              <button
+                type="submit"
+                disabled={hcTrackLoading}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-extrabold text-white shadow-xs transition hover:bg-rose-700 disabled:opacity-60"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{hcTrackLoading ? 'Po kërkohet…' : 'Kontrollo'}</span>
+              </button>
+            </form>
+          </div>
+
+          {hcTrackError && (
+            <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50/80 px-3.5 py-2 text-xs font-semibold text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+              {hcTrackError}
+            </p>
+          )}
+
+          {hcTrackResult && (
+            <div className="mt-3.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/55 p-4 dark:border-emerald-500/25 dark:bg-emerald-950/20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-black text-white dark:bg-white dark:text-slate-950">
+                    {hcTrackResult.reference}
+                  </span>
+                  <span
+                    className={cn(
+                      'rounded-full px-3 py-1 text-xs font-extrabold',
+                      hcTrackResult.rejected
+                        ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
+                        : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200',
+                    )}
+                  >
+                    {hcTrackResult.stage}
+                  </span>
+                  {hcTrackResult.municipality && (
+                    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                      · {hcTrackResult.municipality}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHcTrackResult(null)}
+                  className="inline-flex min-h-7 items-center gap-1 rounded-lg px-2 text-xs font-bold text-slate-500 hover:bg-white/80 hover:text-slate-800 dark:text-slate-400"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Mbyll</span>
+                </button>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {[
+                  { step: '1. Regjistruar', active: true },
+                  { step: '2. Verifikim Mjekësor', active: !hcTrackResult.stage.toLowerCase().includes('pritje') },
+                  { step: '3. Spitali / QKMF', active: Boolean(hcTrackResult.hospitalNotified) || hcTrackResult.stage.toLowerCase().includes('trajtua') },
+                  { step: '4. Përfunduar', active: hcTrackResult.stage.toLowerCase().includes('përfunduar') || hcTrackResult.stage.toLowerCase().includes('trajtua') },
+                ].map((item) => (
+                  <div key={item.step} className="rounded-xl bg-white/85 px-3 py-2 ring-1 ring-slate-200/70 dark:bg-slate-900/75 dark:ring-white/10">
+                    <div className={cn('mb-1.5 h-1.5 rounded-full', item.active ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700')} />
+                    <span className={cn('text-[11px] font-extrabold', item.active ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-500')}>
+                      {item.step}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        {cases.length > 0 && (
+          <AdBanner position="inline" slotIndex={1} slotLabel="Shëndetësia · Mes" className="max-w-none" />
+        )}
 
         {/* Key figures: one strip instead of five cards */}
         {totalCount > 0 && <dl className="au-tile grid grid-cols-2 divide-[var(--au-line)] sm:grid-cols-5 sm:divide-x" aria-label={dt('Të dhëna personale të mbrojtura')}>
@@ -746,7 +940,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                   {KOSOVO_MUNICIPALITIES.map(m => (<option key={m} value={m}>{m} ({municipalityStats[m]?.total || 0} raste)</option>))}
                 </select>
                 <select aria-label={dt('Urgjenca')} value={selectedUrgency} onChange={e => setSelectedUrgency(e.target.value)} className="au-input sm:!w-52">
-                  <option value="all">{dt('⚡ Të gjitha Nivelet e Urgjencës')}</option>
+                  <option value="all">Të gjitha Nivelet e Urgjencës</option>
                   {URGENCY_META.map((item) => (<option key={item.id} value={item.id}>{dt(item.label)}</option>))}
                 </select>
               </div>
@@ -785,15 +979,21 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
 
             {/* Cases Grid */}
             {displayedCases.length === 0 ? (
-              <div className="au-tile px-6 py-10 text-center">
-                <HeartPulse className="mx-auto h-7 w-7 opacity-40" aria-hidden="true" />
-                <h3 className="mt-3 text-[15px] font-semibold">
-                  {searchQuery || selectedMunicipality !== 'Të Gjitha' || selectedCategory !== 'all' || selectedUrgency !== 'all' ? 'Nuk u gjetën raste për filtrat e zgjedhur' : 'Nuk ke ende raste të regjistruara'}
+              <div className="rounded-[26px] border border-rose-200/75 bg-gradient-to-br from-rose-50/75 via-white to-emerald-50/40 px-6 py-9 text-center shadow-xs dark:border-rose-500/20 dark:from-rose-950/20 dark:via-slate-900 dark:to-emerald-950/15">
+                <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100/90 text-rose-600 shadow-xs dark:bg-rose-500/20 dark:text-rose-300">
+                  <HeartPulse className="h-7 w-7" aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-black tracking-tight text-slate-900 dark:text-white">
+                  {searchQuery || selectedMunicipality !== 'Të Gjitha' || selectedCategory !== 'all' || selectedUrgency !== 'all'
+                    ? 'Nuk u gjetën raste për filtrat e zgjedhur'
+                    : 'Hapësira juaj e sigurt dhe konfidenciale shëndetësore'}
                 </h3>
-                <p className="au-sub mx-auto mt-1 max-w-sm text-[13px]">
-                  {currentUser && auth.currentUser ? 'Regjistro një rast për të ndjekur shqyrtimin dhe hapat e mbështetjes.' : 'Dërgo kërkesë shëndetësore anonime ose me identitet. Merrni një Track ID për ta ndjekur.'}
+                <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  {currentUser && auth.currentUser
+                    ? 'Regjistroni një rast mjekësor për ndihmë ose koordinim spitalor. Dokumentet tuaja ruhen plotësisht private me 0% komision.'
+                    : 'Dërgoni kërkesë shëndetësore anonime ose me identitet të mbrojtur dhe merrni menjëherë kodin HC- për ta gjurmuar hap pas hapi.'}
                 </p>
-                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   {(searchQuery || selectedMunicipality !== 'Të Gjitha' || selectedCategory !== 'all' || selectedUrgency !== 'all') && (
                     <button
                       type="button"
@@ -808,7 +1008,26 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                       {dt('Pastro filtrat')}
                     </button>
                   )}
-                  <button type="button" onClick={openRegisterModal} className="au-btn au-btn-primary">{dt('Regjistro Rast të Ri')}</button>
+                  <button type="button" onClick={openRegisterModal} className="au-btn au-btn-primary">
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    <span>{dt('Regjistro Rast të Ri')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('hospitalDirectory')}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-extrabold text-slate-800 transition hover:border-rose-300 dark:border-white/15 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <Stethoscope className="h-4 w-4 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                    <span>Spitalet & QKMF (38)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('shortages')}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 text-xs font-extrabold text-slate-800 transition hover:border-emerald-300 dark:border-white/15 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <Pill className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <span>Mungesat e Barnave</span>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -1113,7 +1332,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                             {st.total}
                           </span>
                         </td>
-                        <td className="py-3 px-4 text-center text-purple-600 dark:text-purple-400 font-bold">
+                        <td className="py-3 px-4 text-center text-blue-700 dark:text-sky-400 font-bold">
                           {st.cancer > 0 ? st.cancer : '-'}
                         </td>
                         <td className="py-3 px-4 text-center text-rose-600 dark:text-rose-400 font-bold">
@@ -1378,7 +1597,7 @@ ${c.imageUrl ? 'Dokument Mjekësor / Epikriza: E bashkangjitur në sistem' : ''}
                   type="button"
                   disabled={isNotifyingHospital}
                   onClick={handleConfirmHospitalNotify}
-                  className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md shadow-rose-600/20 active:scale-95 transition"
+                  className="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>{isNotifyingHospital ? 'Duke regjistruar...' : 'Konfirmo Njoftimin e Spitalit'}</span>

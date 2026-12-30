@@ -48,6 +48,8 @@ const PrivacyPolicyPage = React.lazy(() => import('./pages/PrivacyPolicyPage'));
 const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 const ZeriQytetarPage = React.lazy(() => import('./pages/ZeriQytetarPage'));
 const CivicPulsePage = React.lazy(() => import('./pages/CivicPulsePage.tsx'));
+const ProfilePage = React.lazy(() => import('./pages/ProfilePage.tsx'));
+const DebatiShell = React.lazy(() => import('./pages/debati/DebatiShell'));
 const KosovaHubPage = React.lazy(() => import('./pages/heritage/KosovaHubPage'));
 const KosovaSectionPage = React.lazy(() => import('./pages/heritage/KosovaSectionPage'));
 const HeritageEntryPage = React.lazy(() => import('./pages/heritage/HeritageEntryPage'));
@@ -59,6 +61,7 @@ const MonitoringPage = React.lazy(() => import('./pages/MonitoringPage.tsx'));
 const TransparencyPage = React.lazy(() => import('./pages/TransparencyPage.tsx'));
 const LoginPage = React.lazy(() => import('./pages/LoginPage.tsx'));
 const RegisterPage = React.lazy(() => import('./pages/RegisterPage.tsx'));
+const AuthActionPage = React.lazy(() => import('./pages/AuthActionPage.tsx'));
 import { useStore, DEMO_REPORTS } from './lib/store';
 import { isLive as isBroadcastLive } from './lib/notificationPlacements';
 import { realContactOrEmpty } from './lib/placeholderContacts';
@@ -179,6 +182,9 @@ const ROUTE_TITLES: Record<string, string> = {
   '/raportet-e-mia': 'Raportet e mia',
   '/zeri-qytetar': 'Zëri i Qytetarëve — çka bëjmë ne',
   '/pulsi': 'Pulsi Qytetar Live',
+  '/profili': 'Profili Im',
+  '/debati': 'Debati Qytetar — Rrjeti Social',
+  '/forum': 'Debati Qytetar — Rrjeti Social',
   '/kosova': 'Kosova — një popull, një histori, një e ardhme',
   '/historia-e-uck': 'Historia e UÇK-së',
   '/login': 'Hyrja',
@@ -234,7 +240,7 @@ export function RouteTitle() {
   const { pagePath } = parseLocalePath(pathname);
   const key = pagePath.length > 1 ? pagePath.replace(/\/+$/, '') : pagePath;
   // Chapters and entries of the Kosovo archives set their own, more specific title; this is the fallback.
-  const title = ROUTE_TITLES[key] ?? (key.startsWith('/kosova/') ? ROUTE_TITLES['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_TITLES['/historia-e-uck'] : undefined);
+  const title = ROUTE_TITLES[key] ?? (key.startsWith('/debati/') ? ROUTE_TITLES['/debati'] : key.startsWith('/kosova/') ? ROUTE_TITLES['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_TITLES['/historia-e-uck'] : undefined);
   const isVerifiedLocale = ['sq', 'en', 'de', 'sr', 'bs', 'tr'].includes(language);
   usePageMeta(dt(title ?? 'Faqja nuk u gjet', language), title === undefined ? undefined : dt(ROUTE_DESCRIPTIONS[key] ?? (key.startsWith('/kosova/') ? ROUTE_DESCRIPTIONS['/kosova'] : key.startsWith('/historia-e-uck/') ? ROUTE_DESCRIPTIONS['/historia-e-uck'] : DEFAULT_DESCRIPTION), language), { noindex: !isVerifiedLocale || (title === undefined && !isKnownPagePath(pathname)) });
   return null;
@@ -905,8 +911,16 @@ export default function App() {
               <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
+            <Route path="/auth/action" element={<AuthActionPage />} />
+            <Route path="/reset-password" element={<AuthActionPage />} />
+            <Route path="/debati" element={<DebatiShell />} />
+            <Route path="/debati/:section" element={<DebatiShell />} />
+            <Route path="/forum" element={<DebatiShell />} />
             <Route path="/:lang/login" element={<LangAuthRoute element={<LoginPage />} />} />
             <Route path="/:lang/register" element={<LangAuthRoute element={<RegisterPage />} />} />
+            <Route path="/:lang/debati" element={<LangAuthRoute element={<DebatiShell />} />} />
+            <Route path="/:lang/debati/:section" element={<LangAuthRoute element={<DebatiShell />} />} />
+            <Route path="/:lang/forum" element={<LangAuthRoute element={<DebatiShell />} />} />
             <Route element={<AppLayout />}>
               <Route path="/" element={<Dashboard />} />
               <Route path="/detailed-registry" element={<DetailedRegistryPage />} />
@@ -949,6 +963,7 @@ export default function App() {
               <Route path="/partneret" element={<PartnersPage />} />
               <Route path="/zeri-qytetar" element={<ZeriQytetarPage />} />
               <Route path="/pulsi" element={<CivicPulsePage />} />
+              <Route path="/profili" element={<ProfilePage />} />
               <Route path="/kosova" element={<KosovaHubPage />} />
               <Route path="/kosova/:section" element={<KosovaSectionPage />} />
               <Route path="/kosova/:section/:id" element={<HeritageEntryPage />} />

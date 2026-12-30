@@ -64,6 +64,7 @@ const NAV_COPY: Record<string, NavCopy> = {
   '/kosova': { title: 'Kosova, historia dhe pavarësia', body: 'Historia, pavarësia dhe arkivi i UÇK-së në një vend.' },
   '/Idea': { title: 'Banka e ideve', body: 'Propozoni një ide për komunën tuaj. Të tjerët mund ta mbështesin dhe idetë më të mira shkojnë te institucionet.' },
   '/sondazhet': { title: 'Sondazhe dhe votime', body: 'Shprehni mendimin për çështje publike dhe shihni rezultatet.' },
+  '/debati': { title: 'Debati Qytetar', body: 'Rrjeti social i qytetarëve: postime, Reels 9:16, Stories, grupe lagjesh, mesazhe dhe debate PRO/KUNDËR me të njëjtën llogari.' },
   '/projektet': { title: 'Projektet qytetare', body: 'Nisma dhe projekte komunitare: ndiqni çfarë po bëhet dhe përfshihuni.' },
   '/statistikat': { title: 'Statistikat dhe analiza', body: 'Sa raporte janë dërguar dhe sa janë zgjidhur, sipas komunës dhe temës, të përditësuara vazhdimisht.' },
   '/kontakt-numrat': { title: 'Numrat dhe institucionet', body: 'Numrat emergjentë (112) dhe kontaktet e institucioneve, gati për t’u telefonuar me një prekje.' },
@@ -90,7 +91,7 @@ const menuStep = (href: string, section: string, device: TourDevice, panel?: Tou
 const MOBILE_MENU_ORDER: [string, string][] = [
   ['/raporto', 'Kryesore'], ['/harta', 'Kryesore'], ['/detailed-registry', 'Kryesore'], ['/raportet-e-mia', 'Kryesore'], ['/lajme', 'Kryesore'],
   ['/kosova', 'Kosova & Historia'],
-  ['/Idea', 'Pjesëmarrja qytetare'], ['/sondazhet', 'Pjesëmarrja qytetare'], ['/projektet', 'Pjesëmarrja qytetare'],
+  ['/Idea', 'Pjesëmarrja qytetare'], ['/sondazhet', 'Pjesëmarrja qytetare'], ['/debati', 'Komuniteti'], ['/projektet', 'Pjesëmarrja qytetare'],
   ['/statistikat', 'Shërbime & transparencë'], ['/kontakt-numrat', 'Shërbime & transparencë'], ['/shendetesia', 'Shërbime & transparencë'],
   ['/donacion', 'Shërbime & transparencë'], ['/ndihma', 'Shërbime & transparencë'], ['/sherbimet', 'Shërbime & transparencë'], ['/komunat', 'Shërbime & transparencë'],
   ['/trackid', 'Të tjera'], ['/kontakt', 'Të tjera'], ['/rreth-projektit', 'Të tjera'], ['/partneret', 'Të tjera'],
@@ -101,7 +102,7 @@ const DESKTOP_MENU_ORDER: [string, string][] = [
   ['/trackid', 'Shiriti lart'],
   ['/harta', 'Shiriti anësor'], ['/detailed-registry', 'Shiriti anësor'], ['/kosova', 'Shiriti anësor'], ['/sondazhet', 'Shiriti anësor'],
   ['/statistikat', 'Shiriti anësor'], ['/kontakt-numrat', 'Shiriti anësor'], ['/shendetesia', 'Shiriti anësor'], ['/donacion', 'Shiriti anësor'], ['/ndihma', 'Shiriti anësor'],
-  ['/raportet-e-mia', 'Shiriti anësor'], ['/Idea', 'Shiriti anësor'], ['/partneret', 'Shiriti anësor'],
+  ['/raportet-e-mia', 'Shiriti anësor'], ['/Idea', 'Shiriti anësor'], ['/debati', 'Shiriti anësor'], ['/partneret', 'Shiriti anësor'],
   ['/komunat', 'Shiriti lart'], ['/sherbimet', 'Shiriti lart'], ['/projektet', 'Shiriti lart'], ['/lajme', 'Shiriti lart'], ['/kontakt', 'Shiriti lart'], ['/rreth-projektit', 'Shiriti lart'],
 ];
 

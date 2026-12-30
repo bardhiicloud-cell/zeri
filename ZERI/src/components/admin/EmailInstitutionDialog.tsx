@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { CheckCircle2, Clock, Loader2, Mail, RotateCw, XCircle, X } from 'lucide-react';
+import { CheckCircle2, Clock, FileText, Loader2, Mail, RotateCw, Scale, XCircle, X } from 'lucide-react';
+import { escapeHtml } from '../../lib/escapeHtml';
 import { dt } from '@/src/lib/dt';
 import { cn } from '../../lib/utils';
 import { getMailStatus, listReportEmails, retryEmail, sendReportEmail, type MailStatus, type SentEmail } from '../../lib/institutionMailApi';
@@ -82,6 +83,31 @@ export default function EmailInstitutionDialog({ reportId, reportTitle, contact,
     }
   };
 
+  const openOfficialDispatchLetter = () => {
+    const today = new Date().toLocaleDateString('sq-AL', { day: 'numeric', month: 'long', year: 'numeric' });
+    const html = `<!doctype html><html lang="sq"><head><meta charset="utf-8"/><title>Shkresë Zyrtare - ${escapeHtml(reportId)}</title>
+<style>body{font-family:Georgia,serif;max-width:760px;margin:36px auto;padding:0 24px;color:#0f172a;line-height:1.6}
+.top{border-bottom:3px solid #0b1f3a;padding-bottom:16px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-end}
+.brand{font-family:system-ui,sans-serif;font-weight:900;font-size:18px;letter-spacing:.04em;color:#0b1f3a}
+.meta{font-family:system-ui,sans-serif;font-size:12px;color:#475569;text-align:right}
+.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:18px 0;font-family:system-ui,sans-serif;font-size:13px}
+.law{background:#eff6ff;border-left:4px solid #1d4ed8;padding:12px 16px;margin:20px 0;font-size:13px}
+@media print{.no-print{display:none}}</style></head><body>
+<div class="top"><div><div class="brand">ZËRI I QYTETARËVE · REPUBLIKA E KOSOVËS</div><div style="font-size:12px;color:#64748b">Platformë e Transparencës dhe Llogaridhënies Qytetare</div></div>
+<div class="meta">Data: <strong>${escapeHtml(today)}</strong><br/>Referenca: <strong>${escapeHtml(reportId)}</strong></div></div>
+<p><strong>Drejtuar:</strong> ${escapeHtml(contact.institution)} (${escapeHtml(contact.name)} · ${escapeHtml(contact.email)})</p>
+<h1 style="font-size:20px;margin:16px 0 8px">Kërkesë Zyrtare për Trajtim dhe Përgjigje: ${escapeHtml(reportTitle)}</h1>
+<div class="box">${note.trim() ? escapeHtml(note.trim()) : 'Kërkohet shqyrtimi në terren dhe informimi publik mbi hapat konkretë të ndërmarrë për zgjidhjen e këtij raportimi qytetar.'}</div>
+<div class="law"><strong>Baza Ligjore:</strong> Kjo shkresë përcillet në mbështetje të <strong>Nenit 41 të Kushtetutës së Republikës së Kosovës</strong>, <strong>Ligjit Nr. 06/L-081 për Qasjen në Dokumente Publike</strong> (afat ligjor përgjigjeje 7 ditë pune) dhe <strong>Ligjit Nr. 03/L-040 për Vetëqeverisjen Lokale</strong>. Identiteti i qytetarit mbetet i mbrojtur sipas <strong>Ligjit Nr. 06/L-085</strong>.</div>
+<p style="margin-top:32px;font-size:13px;color:#475569">Përgjigjen zyrtare mund ta ktheni përmes emailit zyrtar ose direkt në Konsolën Komunale në <strong>zeriqytetarve.com/komuna</strong>.</p>
+<p class="no-print" style="margin-top:24px"><button onclick="window.print()" style="background:#0b1f3a;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer">Printo / Ruaj si PDF</button></p>
+</body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
   return (
     <div className="fixed inset-0 z-[570] flex items-center justify-center bg-slate-950/60 p-4 md:backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={dt('Dërgo te institucioni')}>
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl dark:bg-slate-900">
@@ -103,7 +129,23 @@ export default function EmailInstitutionDialog({ reportId, reportTitle, contact,
           )}
 
           <div>
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400" htmlFor="mail-note">{dt('Shënim nga ju (opsional)')}</label>
+            <div className="flex items-center justify-between gap-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400" htmlFor="mail-note">{dt('Shënim nga ju (opsional)')}</label>
+              <button
+                type="button"
+                onClick={() =>
+                  setNote((prev) =>
+                    prev.includes('06/L-081')
+                      ? prev
+                      : `${prev ? `${prev.trim()}\n` : ''}Bazuar në Ligjin Nr. 06/L-081 për Qasjen në Dokumente Publike, kërkojmë përgjigje zyrtare dhe veprim brenda afatit ligjor 7-ditor.`,
+                  )
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[11px] font-extrabold text-blue-700 transition hover:bg-blue-100 dark:bg-blue-500/15 dark:text-cyan-300"
+              >
+                <Scale className="h-3 w-3" aria-hidden="true" />
+                <span>Shto bazën ligjore 06/L-081</span>
+              </button>
+            </div>
             <textarea id="mail-note" value={note} onChange={event => setNote(event.target.value)} rows={3} maxLength={600} placeholder={dt('p.sh. Ka rrezik për kalimtarët, ju lutemi trajtoni sa më parë.')} className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm dark:border-white/10 dark:bg-slate-800 dark:text-white" />
             <p className="mt-1 text-[11px] text-slate-400">{dt('Mesazhi përmban raportimin me foto dhe vendndodhje, por kurrë emrin e atij që e ka raportuar.')}</p>
           </div>
@@ -119,7 +161,32 @@ export default function EmailInstitutionDialog({ reportId, reportTitle, contact,
                 {history.map(row => {
                   const state = STATE[row.status] ?? STATE.queued;
                   const Icon = state.icon;
-                  return (
+                  const openOfficialDispatchLetter = () => {
+    const today = new Date().toLocaleDateString('sq-AL', { day: 'numeric', month: 'long', year: 'numeric' });
+    const html = `<!doctype html><html lang="sq"><head><meta charset="utf-8"/><title>Shkresë Zyrtare - ${escapeHtml(reportId)}</title>
+<style>body{font-family:Georgia,serif;max-width:760px;margin:36px auto;padding:0 24px;color:#0f172a;line-height:1.6}
+.top{border-bottom:3px solid #0b1f3a;padding-bottom:16px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-end}
+.brand{font-family:system-ui,sans-serif;font-weight:900;font-size:18px;letter-spacing:.04em;color:#0b1f3a}
+.meta{font-family:system-ui,sans-serif;font-size:12px;color:#475569;text-align:right}
+.box{background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:16px;margin:18px 0;font-family:system-ui,sans-serif;font-size:13px}
+.law{background:#eff6ff;border-left:4px solid #1d4ed8;padding:12px 16px;margin:20px 0;font-size:13px}
+@media print{.no-print{display:none}}</style></head><body>
+<div class="top"><div><div class="brand">ZËRI I QYTETARËVE · REPUBLIKA E KOSOVËS</div><div style="font-size:12px;color:#64748b">Platformë e Transparencës dhe Llogaridhënies Qytetare</div></div>
+<div class="meta">Data: <strong>${escapeHtml(today)}</strong><br/>Referenca: <strong>${escapeHtml(reportId)}</strong></div></div>
+<p><strong>Drejtuar:</strong> ${escapeHtml(contact.institution)} (${escapeHtml(contact.name)} · ${escapeHtml(contact.email)})</p>
+<h1 style="font-size:20px;margin:16px 0 8px">Kërkesë Zyrtare për Trajtim dhe Përgjigje: ${escapeHtml(reportTitle)}</h1>
+<div class="box">${note.trim() ? escapeHtml(note.trim()) : 'Kërkohet shqyrtimi në terren dhe informimi publik mbi hapat konkretë të ndërmarrë për zgjidhjen e këtij raportimi qytetar.'}</div>
+<div class="law"><strong>Baza Ligjore:</strong> Kjo shkresë përcillet në mbështetje të <strong>Nenit 41 të Kushtetutës së Republikës së Kosovës</strong>, <strong>Ligjit Nr. 06/L-081 për Qasjen në Dokumente Publike</strong> (afat ligjor përgjigjeje 7 ditë pune) dhe <strong>Ligjit Nr. 03/L-040 për Vetëqeverisjen Lokale</strong>. Identiteti i qytetarit mbetet i mbrojtur sipas <strong>Ligjit Nr. 06/L-085</strong>.</div>
+<p style="margin-top:32px;font-size:13px;color:#475569">Përgjigjen zyrtare mund ta ktheni përmes emailit zyrtar ose direkt në Konsolën Komunale në <strong>zeriqytetarve.com/komuna</strong>.</p>
+<p class="no-print" style="margin-top:24px"><button onclick="window.print()" style="background:#0b1f3a;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-weight:700;cursor:pointer">Printo / Ruaj si PDF</button></p>
+</body></html>`;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  };
+
+  return (
                     <li key={row.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-100 p-2 text-xs dark:border-white/5">
                       <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-bold', state.tone)}><Icon className="h-3 w-3" aria-hidden="true" /> {dt(state.label)}</span>
                       <span className="min-w-0 flex-1 truncate text-slate-600 dark:text-slate-300">{row.institution || row.to}</span>
@@ -139,7 +206,13 @@ export default function EmailInstitutionDialog({ reportId, reportTitle, contact,
         </div>
 
         <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 p-4 dark:border-white/10">
-          <button type="button" onClick={onUseMailProgram} className="text-xs font-semibold text-slate-500 underline-offset-2 hover:underline">{dt('Hap programin tim të emailit')}</button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="button" onClick={onUseMailProgram} className="text-xs font-semibold text-slate-500 underline-offset-2 hover:underline">{dt('Hap programin tim të emailit')}</button>
+            <button type="button" onClick={openOfficialDispatchLetter} className="inline-flex items-center gap-1 text-xs font-extrabold text-blue-700 underline-offset-2 hover:underline dark:text-cyan-400">
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Shkresa Zyrtare (PDF)</span>
+            </button>
+          </div>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 dark:border-white/10 dark:text-slate-300">{dt('Mbyll')}</button>
             <button type="button" disabled={busy} onClick={() => void send()} className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-40">

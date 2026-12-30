@@ -53,11 +53,37 @@ const urlLanguage = parseLocalePath(window.location.pathname).language;
 const initialLanguage = urlLanguage !== 'sq' ? urlLanguage : readStoredLanguage();
 ensureTranslationTables(initialLanguage).catch(() => undefined).finally(mount);
 
-// Installable app + offline fallback. Production only: a service worker in dev would serve stale modules.
+// Installable app + offline fallback + instant deploy refresh so returning visitors
+// never stay stuck on stale cached bundles after a new release goes live.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    try {
+      const key = 'zeri_sw_reloaded_at';
+      const last = Number(sessionStorage.getItem(key) || '0');
+      if (Date.now() - last < 15_000) return;
+      sessionStorage.setItem(key, String(Date.now()));
+    } catch {
+      // sessionStorage unavailable
+    }
+    refreshing = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
-      /* installability is an enhancement; the site works without it */
-    });
+    navigator.serviceWorker
+      .register('/sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        void reg.update();
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            void reg.update();
+          }
+        });
+      })
+      .catch(() => {
+        /* installability is an enhancement; the site works without it */
+      });
   });
 }

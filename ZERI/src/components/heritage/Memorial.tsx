@@ -66,17 +66,20 @@ function MartyrCard({ m, lang }: { m: Martyr; lang: HeritageLang }) {
   const credit = PHOTO_CREDITS[photoKey];
   const yearsText = `${year(m.born)}–${year(m.died)}`;
 
+  const hasPhoto = Boolean(profile?.photo || credit);
+  const photoCaption = profile?.photo?.caption[lang] ?? m.name;
+
   return (
     <li className="hx-card relative flex gap-3.5 overflow-hidden p-4 pl-5 sm:gap-4 sm:p-5">
       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-[#c8102e] via-[#111] to-[#c8102e]" />
-      {profile?.photo ? (
+      {hasPhoto ? (
         <figure className="w-24 shrink-0 sm:w-28">
           <span className="relative block aspect-[4/5] overflow-hidden rounded-xl ring-1 ring-[#c8102e]/80 shadow-sm" style={{ background: 'radial-gradient(circle at 30% 25%, #3a0a12, #0b0b12)' }}>
             <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center hx-serif text-2xl font-black text-white/80">{initials(m.name)}</span>
-            <Photo name={photoKey} alt={profile.photo.caption[lang]} bare noCredit className="!absolute inset-0 !bg-transparent" position="top" />
+            <Photo name={photoKey} alt={photoCaption} bare noCredit className="!absolute inset-0 !bg-transparent" position="top" />
           </span>
           <figcaption className="hx-ink-3 mt-1.5 space-y-0.5 text-[10px] leading-snug">
-            <span className="block font-semibold">{profile.photo.caption[lang]}</span>
+            <span className="block font-semibold">{photoCaption}</span>
             {credit && (
               <a href={credit.source} target="_blank" rel="noopener noreferrer" className="block truncate opacity-80 hover:underline">
                 © {credit.author} · {credit.license}
@@ -177,10 +180,28 @@ const FAMILY_PHOTO_META: Readonly<Record<string, { caption: L; position: string 
   gervalla: { caption: { sq: 'Shtatorja e Jusuf Gërvallës', en: 'Statue of Jusuf Gërvalla' }, position: 'top' },
   pajaziti: { caption: { sq: 'Shtatorja e Zahir Pajazitit, Prishtinë', en: 'Statue of Zahir Pajaziti, Pristina' }, position: 'top' },
   ramadani: { caption: { sq: 'Kompleksi Memorial, Koshare', en: 'Memorial Complex, Koshare' }, position: 'center' },
+  lladrovci: { caption: { sq: 'Fehmi e Xhevë Lladrovci, Drenas', en: 'Fehmi & Xhevë Lladrovci, Drenas' }, position: 'top' },
+  fazliu: { caption: { sq: 'Fahri e Bahri Fazliu, Llaushë / Prishtinë', en: 'Fahri & Bahri Fazliu, Llaushë / Pristina' }, position: 'top' },
+  konushevci: { caption: { sq: 'Ilir Konushevci, Llugë / Podujevë', en: 'Ilir Konushevci, Llugë / Podujevë' }, position: 'top' },
+  krasniqi: { caption: { sq: 'Mujë Krasniqi — Kapuçi, Çabiq / Klinë', en: 'Mujë Krasniqi — Kapuçi, Çabiq / Klinë' }, position: 'top' },
 };
 
 export function FamiliesSection({ lang }: { lang: HeritageLang }) {
   const byId = useMemo(() => new Map(MARTYRS.map(m => [m.id, m])), []);
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const selectedFamily = selectedIdx !== null ? LEGENDARY_FAMILIES[selectedIdx] : null;
+
+  useEffect(() => {
+    if (selectedIdx === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedIdx(null);
+      if (e.key === 'ArrowLeft') setSelectedIdx((i) => (i === null ? null : (i - 1 + LEGENDARY_FAMILIES.length) % LEGENDARY_FAMILIES.length));
+      if (e.key === 'ArrowRight') setSelectedIdx((i) => (i === null ? null : (i + 1) % LEGENDARY_FAMILIES.length));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedIdx]);
+
   return (
     <section id="hx-fam" aria-labelledby="hx-fam-h" className="scroll-mt-24 space-y-5">
       <header className="max-w-2xl space-y-2">
@@ -188,7 +209,13 @@ export function FamiliesSection({ lang }: { lang: HeritageLang }) {
         <h2 id="hx-fam-h" className="hx-serif text-3xl font-black leading-tight sm:text-4xl" style={{ color: 'var(--hx-ink)' }}>
           {lang === 'sq' ? 'Shtëpi që u bënë histori' : 'Homes that became history'}
         </h2>
+        <p className="hx-ink-2 text-sm leading-relaxed">
+          {lang === 'sq'
+            ? 'Kliko mbi çdo familje për të hapur dosjen e plotë historike, datat kyçe dhe rolin vendimtar në Luftën Çlirimtare të Kosovës.'
+            : 'Open any family card to read its full historical dossier, key dates, and decisive role in Kosovo’s Liberation War.'}
+        </p>
       </header>
+
       <ul className="grid gap-4 md:grid-cols-2">
         {LEGENDARY_FAMILIES.map((f, i) => {
           const photoKey = `familja-${f.id}`;
@@ -197,9 +224,28 @@ export function FamiliesSection({ lang }: { lang: HeritageLang }) {
           const isLead = i === 0;
           return (
             <li key={f.id} className={isLead ? 'md:col-span-2' : ''}>
-              <article className="hx-plate flex h-full flex-col sm:flex-row">
-                <div className={`relative shrink-0 overflow-hidden aspect-[16/10] sm:aspect-auto sm:h-auto ${isLead ? 'sm:w-72' : 'sm:w-48'}`}>
-                  {photoMeta ? (
+              <article className="hx-plate group flex h-full flex-col sm:flex-row">
+                <div className={`relative shrink-0 overflow-hidden aspect-[16/10] sm:aspect-auto sm:h-auto ${isLead ? 'sm:w-80' : 'sm:w-48'}`}>
+                  {isLead ? (
+                    /* Familja Jashari: Adem & Hamëz Jashari portraits together side-by-side */
+                    <div className="absolute inset-0 grid grid-cols-2 bg-slate-950">
+                      <div className="relative h-full w-full overflow-hidden border-r border-amber-300/35">
+                        <Photo name="dheshmor-adem-jashari" alt="Komandanti Legjendar Adem Jashari" bare noCredit className="!absolute inset-0" position="top" />
+                      </div>
+                      <div className="relative h-full w-full overflow-hidden">
+                        <Photo name="dheshmor-hamez-jashari" alt="Hamëz Jashari" bare noCredit className="!absolute inset-0" position="top" />
+                      </div>
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/90 via-black/45 to-transparent" aria-hidden="true" />
+                      <div className="absolute inset-x-3 bottom-2.5 z-10 space-y-0.5 text-[10.5px] leading-tight text-white">
+                        <p className="font-black tracking-wide text-amber-200">
+                          {lang === 'sq' ? 'Adem & Hamëz Jashari · Prekaz' : 'Adem & Hamëz Jashari · Prekaz'}
+                        </p>
+                        <p className="text-[10px] text-white/80">
+                          {lang === 'sq' ? '5–7 Mars 1998 · Epopeja e UÇK-së' : '5–7 March 1998 · The KLA Epic'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : photoMeta ? (
                     <>
                       <Photo name={photoKey} alt={`${f.name} — ${photoMeta.caption[lang]}`} bare noCredit className="!absolute inset-0" position={photoMeta.position} />
                       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 via-black/35 to-transparent" aria-hidden="true" />
@@ -221,8 +267,17 @@ export function FamiliesSection({ lang }: { lang: HeritageLang }) {
                     />
                   )}
                 </div>
+
                 <div className="flex flex-1 flex-col gap-2 p-5">
-                  <p className="hx-ink-3 flex items-center gap-1 text-xs font-bold"><MapPin className="h-3.5 w-3.5" aria-hidden="true" />{f.place}</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="hx-ink-3 flex items-center gap-1 text-xs font-bold">
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                      {f.place}
+                    </p>
+                    <span className="rounded-full border hx-rule px-2.5 py-0.5 text-[10.5px] font-extrabold hx-brass">
+                      {f.dossier.era[lang]}
+                    </span>
+                  </div>
                   <h3 className="hx-serif text-2xl font-black leading-tight" style={{ color: 'var(--hx-ink)' }}>{f.name}</h3>
                   <p className="hx-ink-2 text-sm leading-relaxed">{f.body[lang]}</p>
                   <ul className="mt-1 flex flex-wrap gap-1.5">
@@ -232,15 +287,174 @@ export function FamiliesSection({ lang }: { lang: HeritageLang }) {
                       </li>
                     ))}
                   </ul>
-                  <a href={f.source} target="_blank" rel="noreferrer" className="hx-ink-3 mt-auto inline-flex items-center gap-1 pt-2 text-xs font-bold uppercase tracking-wider hover:underline">
-                    {lang === 'sq' ? 'Burimi' : 'Source'}<ExternalLink className="h-3 w-3" aria-hidden="true" />
-                  </a>
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t hx-rule pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedIdx(i)}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-black transition hover:opacity-90"
+                      style={{ background: 'var(--hx-ink)', color: 'var(--hx-paper)' }}
+                    >
+                      <span>{lang === 'sq' ? 'Shiko historinë e plotë' : 'Read full dossier'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                    <a href={f.source} target="_blank" rel="noreferrer" className="hx-ink-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider hover:underline">
+                      {lang === 'sq' ? 'Burimi' : 'Source'}
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  </div>
                 </div>
               </article>
             </li>
           );
         })}
       </ul>
+
+      {/* FULL DETAILED DOSSIER MODAL FOR EVERY LEGENDARY FAMILY */}
+      {selectedFamily && selectedIdx !== null && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedFamily.name}
+          className="fixed inset-0 z-[10060] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-md sm:p-6"
+          onClick={() => setSelectedIdx(null)}
+        >
+          <div
+            className="relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[26px] border border-white/15 bg-white shadow-2xl dark:bg-slate-950"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Visual Showcase: Memorial backdrop + Heroes side-by-side */}
+            <div className="relative h-52 shrink-0 overflow-hidden bg-slate-950 sm:h-60">
+              <Photo
+                name={`familja-${selectedFamily.id}`}
+                alt={selectedFamily.name}
+                bare
+                noCredit
+                className="!absolute inset-0 opacity-45"
+                position="center"
+              />
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-slate-950/30" />
+
+              <button
+                type="button"
+                onClick={() => setSelectedIdx(null)}
+                aria-label={lang === 'sq' ? 'Mbyll' : 'Close'}
+                className="absolute right-3.5 top-3.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition hover:bg-black/75"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="relative z-10 flex h-full flex-col justify-end p-5 text-white sm:p-7">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <p className="text-[11px] font-black uppercase tracking-[0.16em] text-amber-300">
+                      {selectedFamily.dossier.era[lang]} · {selectedFamily.place}
+                    </p>
+                    <h3 className="hx-serif mt-1 text-2xl font-black leading-tight sm:text-4xl">
+                      {selectedFamily.name}
+                    </h3>
+                    <p className="mt-1 text-xs font-semibold text-slate-200">
+                      {selectedFamily.dossier.sacrifice[lang]}
+                    </p>
+                  </div>
+
+                  {/* Hero Portraits Side-by-Side */}
+                  <div className="flex -space-x-2">
+                    {selectedFamily.members.map((mId) => {
+                      const m = byId.get(mId);
+                      if (!m) return null;
+                      return (
+                        <div
+                          key={m.id}
+                          title={m.name}
+                          className="relative h-14 w-14 overflow-hidden rounded-2xl border-2 border-amber-300/80 bg-slate-900 shadow-lg sm:h-16 sm:w-16"
+                        >
+                          <Photo name={`dheshmor-${m.id}`} alt={m.name} bare noCredit className="!absolute inset-0" position="top" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Scrollable Historical Chronicle */}
+            <div className="flex-1 space-y-5 overflow-y-auto p-5 sm:p-7">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                  {lang === 'sq' ? 'Kronika e Qëndresës' : 'Chronicle of Resistance'}
+                </h4>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {selectedFamily.dossier.chronicle[lang]}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4 dark:border-amber-500/25 dark:bg-amber-950/20">
+                <h4 className="text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
+                  {lang === 'sq' ? 'Roli në Luftën Çlirimtare të Kosovës (UÇK)' : 'Role in Kosovo’s Liberation War (KLA)'}
+                </h4>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                  {selectedFamily.dossier.liberationRole[lang]}
+                </p>
+              </div>
+
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  {lang === 'sq' ? 'Datat Kyçe' : 'Key Dates'}
+                </h4>
+                <ol className="mt-2 space-y-2 border-l-2 border-rose-600/60 pl-3.5">
+                  {selectedFamily.dossier.keyDates.map((d) => (
+                    <li key={d.date} className="text-xs sm:text-sm">
+                      <span className="font-mono font-black text-rose-700 dark:text-rose-400">{d.date}</span>
+                      <span className="mx-1.5 text-slate-400">·</span>
+                      <span className="text-slate-800 dark:text-slate-200">{d.event[lang]}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-white/10 dark:bg-slate-900">
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  {lang === 'sq' ? 'Trashëgimia dhe Lavdia' : 'Legacy & Honor'}
+                </h4>
+                <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  {selectedFamily.dossier.legacy[lang]}
+                </p>
+              </div>
+            </div>
+
+            {/* Footer Navigation: Para / Pas Family + Source */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5 dark:border-white/10 dark:bg-slate-900/90">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedIdx((selectedIdx - 1 + LEGENDARY_FAMILIES.length) % LEGENDARY_FAMILIES.length)}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  <span>{lang === 'sq' ? 'Para' : 'Prev'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIdx((selectedIdx + 1) % LEGENDARY_FAMILIES.length)}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 hover:bg-slate-100 dark:border-white/15 dark:bg-slate-800 dark:text-white"
+                >
+                  <span>{lang === 'sq' ? 'Pas' : 'Next'}</span>
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+              <a
+                href={selectedFamily.source}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 hover:underline dark:text-blue-400"
+              >
+                <span>{lang === 'sq' ? 'Burimi historik' : 'Historical source'}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

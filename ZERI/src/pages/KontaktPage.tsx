@@ -169,8 +169,6 @@ export default function KontaktPage() {
         </div>
       </AuraSection>
 
-      <AdBanner position="inline" slotIndex={1} slotLabel="Kontakti · Mes" className="max-w-none" />
-
       <section id="forma" aria-labelledby="form-title" className="scroll-mt-20 grid gap-4 lg:grid-cols-[18rem_1fr] lg:gap-6">
         <div className="space-y-4">
           <h2 id="form-title" className="text-[20px] font-semibold sm:text-[24px]">{dt('Dërgoni një mesazh')}</h2>

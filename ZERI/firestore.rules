@@ -1361,6 +1361,77 @@ service cloud.firestore {
     }
 
     // ──────────────────────────────────────────────
+    // Debati Qytetar — Social Network Collections (server/debatiPlatform.ts)
+    // Writes are strictly server-mediated via Admin SDK so RBAC, rate limits,
+    // cycle guards, and privacy checks cannot be bypassed from the browser.
+    // ──────────────────────────────────────────────
+    match /debati_profiles/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /debati_bookmarks/{bmId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /debati_groups/{groupId} {
+      allow read: if resource.data.privacy == 'public' || isAuthenticated();
+      allow write: if false;
+
+      match /chat/{msgId} {
+        allow read: if isAuthenticated();
+        allow write: if false;
+      }
+    }
+
+    match /debati_group_members/{memberId} {
+      allow read: if isAuthenticated();
+      allow write: if false;
+    }
+
+    match /debati_debates/{debateId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /debati_events/{eventId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /debati_campaigns/{campId} {
+      allow read: if resource.data.status == 'active'
+                  || (isAuthenticated() && resource.data.ownerId == request.auth.uid)
+                  || isStaff();
+      allow write: if false;
+
+      match /reach/{viewerId} {
+        allow read, write: if false;
+      }
+    }
+
+    match /debati_appeals/{appealId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isStaff());
+      allow write: if false;
+    }
+
+    match /debati_roles/{uid} {
+      allow read: if isStaff() || (isAuthenticated() && request.auth.uid == uid);
+      allow write: if false;
+    }
+
+    match /debati_settings/{docId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /debati_audit_logs/{logId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    // ──────────────────────────────────────────────
     // Deny all other access by default
     // ──────────────────────────────────────────────
     match /{document=**} {

@@ -50,13 +50,12 @@ interface Props {
 }
 
 const STEPS = [
-  { id: 'privacy', label: 'Privatësia' },
-  { id: 'patient', label: 'Pacienti' },
-  { id: 'condition', label: 'Gjendja' },
-  { id: 'review', label: 'Dërgimi' },
+  { id: 'patient', label: 'Pacienti & Privatësia' },
+  { id: 'condition', label: 'Gjendja & Dokumenti' },
+  { id: 'review', label: 'Konfirmimi' },
 ] as const;
 
-const field = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-rose-500 focus:bg-white focus:ring-2 focus:ring-rose-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:bg-zinc-900 dark:focus:ring-rose-900/30';
+const field = 'w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:bg-white focus:ring-2 focus:ring-blue-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:focus:bg-zinc-900 dark:focus:ring-blue-900/30';
 const label = 'mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300';
 
 const parseNeeds = (value: string) => value.split(',').map((item) => item.trim()).filter(Boolean).slice(0, 10);
@@ -81,12 +80,12 @@ export function HealthCaseWizard({
 
   /** Returns a message when the current step cannot be left yet. */
   const problem = (index: number): string => {
-    if (index === 1) {
+    if (index === 0) {
       if (!form.isAnonymous && !form.fullName.trim()) return 'Shënoni emrin e pacientit ose zgjidhni regjistrimin anonim.';
       if (form.age < 0 || form.age > 120) return 'Mosha duhet të jetë mes 0 dhe 120.';
     }
-    if (index === 2 && !form.diagnosis.trim()) return 'Shënoni diagnozën specifike.';
-    if (index === 3 && !form.consentToProcessing) return 'Konfirmoni pëlqimin për përpunimin konfidencial.';
+    if (index === 1 && !form.diagnosis.trim()) return 'Shënoni diagnozën specifike.';
+    if (index === 2 && !form.consentToProcessing) return 'Konfirmoni pëlqimin për përpunimin konfidencial.';
     return '';
   };
 
@@ -103,7 +102,7 @@ export function HealthCaseWizard({
 
   return (
     <form
-      onSubmit={(event) => { event.preventDefault(); if (isLast) { const m = problem(3); setError(m); if (!m) onSubmit(); } else next(); }}
+      onSubmit={(event) => { event.preventDefault(); if (isLast) { const m = problem(2); setError(m); if (!m) onSubmit(); } else next(); }}
       className="flex min-h-0 flex-1 flex-col"
     >
       {/* Hidden Anti-Spam Honeypot */}
@@ -119,75 +118,61 @@ export function HealthCaseWizard({
           onChange={(e) => set('website', e.target.value)}
         />
       </div>
-      {/* Progress */}
+      {/* Clickable 3-Step Clinical Progress Bar */}
       <ol className="flex items-center gap-2 px-6 pt-4" aria-label={dt('Hapat e formularit')}>
         {STEPS.map((item, index) => (
           <li key={item.id} className="flex flex-1 flex-col gap-1.5" aria-current={index === step ? 'step' : undefined}>
-            <span className={cn('h-1.5 rounded-full transition-colors', index <= step ? 'bg-rose-500' : 'bg-slate-200 dark:bg-zinc-700')} />
-            <span className={cn('text-xs font-bold uppercase tracking-wider', index === step ? 'text-rose-600 dark:text-rose-400' : 'text-slate-400')}>
-              {index + 1}. {dt(item.label)}
-            </span>
+            <button
+              type="button"
+              onClick={() => { if (index < step) { setError(''); setStep(index); } }}
+              className="text-left"
+            >
+              <span className={cn('block h-1.5 rounded-full transition-colors', index <= step ? 'bg-blue-600' : 'bg-slate-200 dark:bg-zinc-700')} />
+              <span className={cn('mt-1.5 block text-[11px] font-extrabold uppercase tracking-wider', index === step ? 'text-blue-600 dark:text-blue-400' : 'text-slate-400')}>
+                {index + 1}. {item.label}
+              </span>
+            </button>
           </li>
         ))}
       </ol>
 
-      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
         {step === 0 && (
           <>
-            <div>
-              <h4 className="text-base font-black text-slate-900 dark:text-white">{dt('Si dëshironi ta dërgoni kërkesën?')}</h4>
-              <p className="mt-1 text-xs text-slate-500">{dt('Mund ta ndryshoni zgjedhjen para dërgimit.')}</p>
+            {/* Compact Privacy Mode Toggle right on Step 1 */}
+            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5 dark:bg-zinc-800/80">
+              <button
+                type="button"
+                aria-pressed={!form.isAnonymous}
+                onClick={() => setForm((prev) => ({ ...prev, isAnonymous: false }))}
+                className={cn(
+                  'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold transition',
+                  !form.isAnonymous
+                    ? 'bg-white text-blue-700 shadow-xs dark:bg-zinc-900 dark:text-blue-300'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300',
+                )}
+              >
+                <UserRound className="h-4 w-4" aria-hidden="true" />
+                <span>Me identitet (Rekomanduar)</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={form.isAnonymous}
+                onClick={() => setForm((prev) => ({ ...prev, isAnonymous: true, fullName: '', contactPhone: '', contactName: '', imageUrl: '', documentName: '', donationUrl: '' }))}
+                className={cn(
+                  'flex items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-extrabold transition',
+                  form.isAnonymous
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-900 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300',
+                )}
+              >
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>Anonim (Pa emër)</span>
+              </button>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {[
-                { anonymous: true, icon: Lock, title: 'Anonim', tone: 'rose', points: ['Pa emër, telefon ose lagje', 'Pa dokumente dhe pa link donacioni', 'Kodi i rastit për ndjekje'] },
-                { anonymous: false, icon: UserRound, title: 'Me identitet', tone: 'blue', points: ['Emri ruhet privatisht për verifikim', 'Mund të bashkëngjitni dokument', 'Stafi mund t’ju kontaktojë'] },
-              ].map((option) => {
-                const selected = form.isAnonymous === option.anonymous;
-                return (
-                  <button
-                    key={option.title}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setForm((prev) => option.anonymous
-                      ? { ...prev, isAnonymous: true, fullName: '', contactPhone: '', contactName: '', imageUrl: '', documentName: '', donationUrl: '' }
-                      : { ...prev, isAnonymous: false })}
-                    className={cn(
-                      'rounded-2xl border-2 p-4 text-left transition',
-                      selected
-                        ? option.tone === 'rose' ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/30' : 'border-blue-500 bg-blue-50 dark:bg-blue-950/30'
-                        : 'border-slate-200 hover:border-slate-300 dark:border-zinc-700',
-                    )}
-                  >
-                    <span className="flex items-center justify-between">
-                      <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', option.tone === 'rose' ? 'bg-rose-100 text-rose-600 dark:bg-rose-950/60' : 'bg-blue-100 text-blue-600 dark:bg-blue-950/60')}>
-                        <option.icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      {selected && <Check className="h-5 w-5 text-emerald-600" aria-hidden="true" />}
-                    </span>
-                    <span className="mt-3 block text-sm font-black text-slate-900 dark:text-white">{dt(option.title)}</span>
-                    <ul className="mt-2 space-y-1">
-                      {option.points.map((point) => (
-                        <li key={point} className="flex gap-1.5 text-xs leading-snug text-slate-600 dark:text-slate-400">
-                          <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />{dt(point)}
-                        </li>
-                      ))}
-                    </ul>
-                  </button>
-                );
-              })}
-            </div>
-            <p className="flex gap-2 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600 dark:bg-zinc-800/60 dark:text-slate-400">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
-              {dt('Rasti nuk publikohet kurrë. Të dhënat mjekësore shihen vetëm nga stafi i autorizuar. Mos shkruani emra në përshkrim.')}
-            </p>
-          </>
-        )}
 
-        {step === 1 && (
-          <>
             {!form.isAnonymous && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-3.5 sm:grid-cols-2">
                 <div>
                   <label className={label} htmlFor="hc-name">{dt('Emri i pacientit')} *</label>
                   <input id="hc-name" className={field} maxLength={120} value={form.fullName} onChange={(e) => set('fullName', e.target.value)} placeholder={dt('Shfaqet vetëm për stafin e autorizuar')} />
@@ -199,7 +184,7 @@ export function HealthCaseWizard({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3">
               <div>
                 <label className={label} htmlFor="hc-age">{dt('Mosha (vjeç)')}</label>
                 <input id="hc-age" type="number" min={0} max={120} className={field} value={form.age} onChange={(e) => set('age', parseInt(e.target.value) || 0)} />
@@ -209,7 +194,7 @@ export function HealthCaseWizard({
                 <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-zinc-800" role="radiogroup" aria-label={dt('Gjinia')}>
                   {(['Mashkull', 'Femër', 'Tjetër'] as const).map((g) => (
                     <button key={g} type="button" role="radio" aria-checked={form.gender === g} onClick={() => set('gender', g)}
-                      className={cn('rounded-lg py-2 text-xs font-bold transition', form.gender === g ? 'bg-white text-rose-700 shadow-sm dark:bg-zinc-700 dark:text-rose-300' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200')}>
+                      className={cn('rounded-lg py-2 text-xs font-bold transition', form.gender === g ? 'bg-white text-blue-700 shadow-sm dark:bg-zinc-700 dark:text-blue-300' : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200')}>
                       {g === 'Tjetër' ? dt('Gjini tjetër') : dt(g)}
                     </button>
                   ))}
@@ -217,7 +202,7 @@ export function HealthCaseWizard({
               </div>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
                 <label className={label} htmlFor="hc-mun">{dt('Komuna (nga 38 Komunat)')} *</label>
                 <select id="hc-mun" className={field} value={form.municipality} onChange={(e) => setForm((prev) => ({ ...prev, municipality: e.target.value, neighborhood: '' }))}>
@@ -242,10 +227,15 @@ export function HealthCaseWizard({
                 </p>
               )}
             </div>
+
+            <p className="flex gap-2 rounded-xl bg-blue-50/70 p-3 text-xs leading-relaxed text-slate-600 dark:bg-blue-950/30 dark:text-slate-300">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
+              {dt('Rasti nuk publikohet kurrë. Të dhënat mjekësore shihen vetëm nga stafi i autorizuar. Mos shkruani emra në përshkrim.')}
+            </p>
           </>
         )}
 
-        {step === 2 && (
+        {step === 1 && (
           <>
             <div>
               <span className={label}>{dt('Kategoria e sëmundjes')} *</span>
@@ -376,7 +366,7 @@ export function HealthCaseWizard({
           </>
         )}
 
-        {step === 3 && (
+        {step === 2 && (
           <>
             <div>
               <h4 className="text-base font-black text-slate-900 dark:text-white">{dt('Rishikoni kërkesën')}</h4>
@@ -422,7 +412,7 @@ export function HealthCaseWizard({
           {step > 0 && <ArrowLeft className="h-4 w-4" aria-hidden="true" />}{step === 0 ? dt('Anulo') : dt('Prapa')}
         </button>
         <button type="submit" disabled={isSubmitting}
-          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-6 py-2.5 text-sm font-bold text-white shadow-md shadow-rose-600/20 transition hover:bg-rose-700 active:scale-95 disabled:opacity-50">
+          className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700 active:scale-95 disabled:opacity-50">
           {isLast ? <><Heart className="h-4 w-4" aria-hidden="true" />{isSubmitting ? dt('Duke regjistruar...') : dt('Dërgo në Regjistër')}</> : <>{dt('Vazhdo')}<ArrowRight className="h-4 w-4" aria-hidden="true" /></>}
         </button>
       </div>

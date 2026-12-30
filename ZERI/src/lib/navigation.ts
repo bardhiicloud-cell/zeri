@@ -92,6 +92,7 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     label: 'Komuniteti',
     icon: MessageSquare,
     items: [
+      { label: 'Debati Qytetar', href: '/debati', icon: MessageSquare, hint: 'Rrjeti social, grupet dhe debatet e qytetarëve' },
       { label: 'Projektet Qytetare', href: '/projektet', icon: Briefcase, hint: 'Nisma dhe projekte komunitare' },
     ],
   },
@@ -122,6 +123,7 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
 export const TOP_NAV: NavLink[] = [
   // "Kryefaqja" is rendered separately by the top bar, and "Komunat" is inserted
   // next as a dropdown — both are positional, not part of this list.
+  { label: 'Debati Qytetar', href: '/debati', icon: MessageSquare },
   { label: 'Komunat', href: '/komunat', icon: Building2 },
   { label: 'Shërbimet Publike', href: '/sherbimet', icon: Briefcase },
   { label: 'Projektet', href: '/projektet', icon: Briefcase },

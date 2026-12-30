@@ -2,8 +2,12 @@ import { Button } from '../components/ui/Button';
 import { dt } from '@/src/lib/dt';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { submitDonationApplication } from '../lib/directSubmissions';
-import { saveGuestReportHistory } from '../lib/session';
+import { lookupDonationDirect, submitDonationApplication } from '../lib/directSubmissions';
+import { getGuestReportHistory, saveGuestReportHistory } from '../lib/session';
+import { shareNatively } from '../lib/share';
+import { apiReady } from '../lib/apiAvailability';
+import { fetchWithTimeout, isJsonResponse } from '../lib/timeouts';
+import { cn } from '../lib/utils';
 import { TrackIdIssuedModal } from '../components/TrackIdIssuedModal';
 import { useStore, DonationCause } from '../lib/store';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
@@ -28,7 +32,6 @@ import {
   ChevronRight,
   HeartPulse,
   ShieldCheck,
-  Sparkles,
   FileCheck2,
   MapPin,
   Lock,
@@ -36,6 +39,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   BadgeCheck,
+  Share2,
+  Search,
+  Users,
 } from 'lucide-react';
 import AdBanner from '../components/AdBanner.tsx';
 import { isSpecificScope, recordMatchesScope } from '../lib/municipalityScope';
@@ -147,6 +153,100 @@ export default function DonationsPage() {
   const ITEMS_PER_PAGE = 6;
 
   const [newApplication, setNewApplication] = useState(INITIAL_APPLICATION);
+
+  // Inline DN- Application Status Tracker + Diaspora Share
+  const [dnTrackInput, setDnTrackInput] = useState('');
+  const [dnTrackLoading, setDnTrackLoading] = useState(false);
+  const [dnTrackError, setDnTrackError] = useState<string | null>(null);
+  const [dnTrackResult, setDnTrackResult] = useState<{
+    reference: string;
+    stage: string;
+    rejected?: boolean;
+    createdAt?: string | null;
+  } | null>(null);
+
+  const openApplicationForCategory = (catId: DonationCause['category']) => {
+    formLoadedAtRef.current = Date.now();
+    setApplyErrors({});
+    setMediaRejectReason(null);
+    setContentScanResult(null);
+    setNewApplication((prev) => ({
+      ...prev,
+      category: catId,
+    }));
+    setIsApplying(true);
+  };
+
+  const handleShareHumanitarianHub = async () => {
+    const res = await shareNatively({
+      url: `${window.location.origin}/donacion`,
+      title: 'Zëri Qytetarëve · Solidaritet Humanitar me 0% Komision',
+      text: 'Fushata humanitare të verifikuara me dokumente në 38 komunat e Kosovës — 100% e kontributit shkon direkt te familja në nevojë.',
+    });
+    if (res === 'copied') {
+      toast.success('Linku humanitar u kopjua për shpërndarje në Diasporë & Komunitet!');
+    }
+  };
+
+  const handleLookupDonationCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = dnTrackInput.trim().toUpperCase();
+    setDnTrackError(null);
+    setDnTrackResult(null);
+    if (!cleaned.startsWith('DN-')) {
+      setDnTrackError('Shkruani kodin e aplikimit humanitar që fillon me DN- (p.sh. DN-7P4K9M2X).');
+      return;
+    }
+
+    const localSaved = getGuestReportHistory().find((item) => item.trackingId?.toUpperCase() === cleaned);
+    setDnTrackLoading(true);
+    try {
+      if (await apiReady()) {
+        const res = await fetchWithTimeout(
+          `/api/v1/public/submission-status?ref=${encodeURIComponent(cleaned)}`,
+          { cache: 'no-store' },
+          15000,
+        );
+        if (isJsonResponse(res) && res.ok) {
+          const data = (await res.json()) as {
+            reference: string;
+            stage: string;
+            rejected?: boolean;
+            createdAt?: string | null;
+          };
+          setDnTrackResult({
+            reference: data.reference || cleaned,
+            stage: data.stage || 'Në verifikim nga bordi humanitar',
+            rejected: Boolean(data.rejected),
+            createdAt: data.createdAt ?? localSaved?.createdAt ?? null,
+          });
+          return;
+        }
+      }
+      const direct = await lookupDonationDirect(cleaned).catch(() => null);
+      if (direct) {
+        setDnTrackResult({
+          reference: direct.reference,
+          stage: direct.stage,
+          rejected: direct.rejected,
+          createdAt: direct.createdAt,
+        });
+        return;
+      }
+      if (localSaved) {
+        setDnTrackResult({
+          reference: cleaned,
+          stage: 'Aplikimi u regjistrua · Në shqyrtim të dokumentacionit nga redaksia',
+          rejected: false,
+          createdAt: localSaved.createdAt,
+        });
+        return;
+      }
+      setDnTrackError('Nuk u gjet asnjë aplikim me këtë kod DN-. Kontrolloni kodin dhe provoni përsëri.');
+    } finally {
+      setDnTrackLoading(false);
+    }
+  };
 
   const openApplicationForm = () => {
     formLoadedAtRef.current = Date.now();
@@ -502,7 +602,7 @@ export default function DonationsPage() {
               step: '2',
               title: 'Kontrolli automatik AI & Anti-Spam',
               text: 'Gemini AI skanon foton dhe tekstin kundër mashtrimeve, fotove artificiale dhe linkeve të rreme.',
-              icon: Sparkles,
+              icon: ShieldCheck,
             },
             {
               step: '3',
@@ -526,44 +626,240 @@ export default function DonationsPage() {
           ))}
         </section>
 
-        {/* Warm Humanitarian Solidarity & Zero-Commission Trust Card */}
+        {/* Vlerat tona të Bamirësisë — Renditur sipas traditës fetare dhe kulturore të Kosovës */}
         <section
-          aria-label="Premtimi ynë humanitar"
-          className="mb-6 overflow-hidden rounded-[26px] border border-rose-200/75 bg-gradient-to-br from-rose-50/90 via-amber-50/55 to-white p-5 shadow-[0_12px_36px_-18px_rgba(225,29,72,0.16)] sm:p-6 dark:border-rose-500/20 dark:from-rose-950/30 dark:via-amber-950/15 dark:to-slate-900"
+          aria-label="Vlerat e bamirësisë dhe solidaritetit në Kosovë"
+          className="mb-6 rounded-[24px] border border-slate-200/85 bg-white/95 p-4 shadow-2xs sm:p-5 dark:border-white/10 dark:bg-slate-900/90"
         >
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-3.5">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-md shadow-rose-600/20">
-                <Heart className="h-6 w-6" aria-hidden="true" />
-              </span>
-              <div className="space-y-1">
-                <span className="inline-block rounded-full bg-rose-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-rose-800 dark:bg-rose-500/20 dark:text-rose-200">
-                  Solidaritet i Drejtpërdrejtë · 0% Komision
-                </span>
-                <h2 className="text-base font-black tracking-tight text-slate-900 sm:text-lg dark:text-white">
-                  Çdo euro shkon 100% te familja ose fushata e verifikuar — pa asnjë ndërmjetës
-                </h2>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
-                  Zëri Qytetarëve nuk mban asnjë përqindje dhe nuk prek fondet. Ne verifikojmë çdo kauzë me kujdes njerëzor dhe kontroll AI që bamirësia juaj të arrijë pikërisht aty ku ka më shumë nevojë.
-                </p>
-              </div>
+          <div className="mb-3.5 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[10.5px] font-black uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">
+                Vlerat tona të Përbashkëta të Bamirësisë në Kosovë
+              </p>
+              <h2 className="text-base font-black tracking-tight text-slate-900 sm:text-lg dark:text-white">
+                Pse ndihma ndaj njeriut në nevojë është detyra më fisnike
+              </h2>
             </div>
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Harmoni ndërfetare · Solidaritet pa dallim
+            </span>
+          </div>
 
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {['0% Komision', 'Verifikim AI + Staf', 'Lidhje Direkte'].map((pill) => (
-                <span
-                  key={pill}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-rose-200/80 bg-white/90 px-3 py-1.5 text-xs font-bold text-rose-900 shadow-2xs dark:border-rose-500/25 dark:bg-slate-900/80 dark:text-rose-200"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                  {pill}
-                </span>
-              ))}
-            </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            {[
+              {
+                order: '01 · Tradita Islame (Shumica në Kosovë)',
+                quote: '«Kush shpëton një jetë, është sikur të ketë shpëtuar gjithë njerëzimin.»',
+                ref: 'Kur’ani Famëlartë (El-Maide, 5:32) · Sadakaja nuk e pakëson kurrë pasurinë — ajo pastron zemrën dhe forcon komunitetin.',
+                tone: 'border-emerald-200/80 bg-emerald-50/45 dark:border-emerald-500/20 dark:bg-emerald-950/15',
+                badge: 'text-emerald-800 dark:text-emerald-300',
+              },
+              {
+                order: '02 · Tradita e Krishterë (Katolike & Ortodokse)',
+                quote: '«Nuk mund të bëjmë gjëra të mëdha, por vetëm gjëra të vogla me dashuri të madhe.»',
+                ref: 'Shën Nënë Tereza & Ungjilli · Më shumë lumturi ka të japësh sesa të marrësh — dashuria vërtetohet me vepra ndaj më të brishtëve.',
+                tone: 'border-blue-200/80 bg-blue-50/45 dark:border-blue-500/20 dark:bg-blue-950/15',
+                badge: 'text-blue-800 dark:text-cyan-300',
+              },
+              {
+                order: '03 · Besa & Humanizmi Shqiptar',
+                quote: '«Shtëpia e shqiptarit është e Zotit dhe e mikut — askush nuk lihet vetëm në hall.»',
+                ref: 'Tradita shekullore e solidaritetit · Kur një familje në Kosovë gjendet në vështirësi, dora e bashkëqytetarëve dhe e Diasporës bën mrekulli.',
+                tone: 'border-amber-200/80 bg-amber-50/45 dark:border-amber-500/20 dark:bg-amber-950/15',
+                badge: 'text-amber-800 dark:text-amber-300',
+              },
+            ].map((item) => (
+              <blockquote
+                key={item.order}
+                className={cn('flex flex-col justify-between rounded-2xl border p-4', item.tone)}
+              >
+                <div>
+                  <p className={cn('text-[10.5px] font-black uppercase tracking-wider', item.badge)}>
+                    {item.order}
+                  </p>
+                  <p className="mt-2 font-serif text-sm font-bold italic leading-relaxed text-slate-900 dark:text-white">
+                    {item.quote}
+                  </p>
+                </div>
+                <footer className="mt-2.5 border-t border-black/5 pt-2 text-[11.5px] leading-relaxed text-slate-600 dark:border-white/10 dark:text-slate-300">
+                  {item.ref}
+                </footer>
+              </blockquote>
+            ))}
           </div>
         </section>
 
-        <AdBanner position="inline" slotIndex={1} slotLabel="Donacionet · Mes" className="mb-6 max-w-none" />
+        {/* 4 Compact Humanitarian Impact Pillars — Fast scannable on Mobile & Desktop */}
+        <section aria-label="Shtyllat e ndikimit humanitar" className="mb-5">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
+            <h2 className="text-sm font-black tracking-tight text-slate-900 sm:text-base dark:text-white">
+              4 fushat jetike të ndihmës
+            </h2>
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Kliko për të filtruar ose paraqitur rast
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            {[
+              {
+                id: 'semundje',
+                icon: HeartPulse,
+                title: 'Shërim & Terapi',
+                impact: 'Operacione, barna dhe terapi urgjente.',
+                accent: 'text-rose-600 bg-rose-50 ring-rose-200/70 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/25',
+              },
+              {
+                id: 'shtepi',
+                icon: Home,
+                title: 'Kulm & Ngrohje',
+                impact: 'Strehim emergjent dhe ngrohje dimërore.',
+                accent: 'text-amber-700 bg-amber-50 ring-amber-200/70 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/25',
+              },
+              {
+                id: 'ushqim',
+                icon: Utensils,
+                title: 'Sofrë & Ushqim',
+                impact: 'Pako ushqimore për familjet në nevojë.',
+                accent: 'text-emerald-700 bg-emerald-50 ring-emerald-200/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/25',
+              },
+              {
+                id: 'veshmbathje',
+                icon: Shirt,
+                title: 'Veshje & Shkollë',
+                impact: 'Rroba dimri dhe mjete shkollore.',
+                accent: 'text-blue-700 bg-blue-50 ring-blue-200/70 dark:bg-blue-500/15 dark:text-cyan-300 dark:ring-blue-500/25',
+              },
+            ].map((pillar) => {
+              const Icon = pillar.icon;
+              const isSelected = activeCategory === pillar.id;
+              const count = categoryCounts[pillar.id] || 0;
+              return (
+                <div
+                  key={pillar.id}
+                  className={cn(
+                    'flex flex-col justify-between rounded-2xl border bg-white p-3 transition-all duration-150 dark:bg-slate-900',
+                    isSelected
+                      ? 'border-rose-500 ring-2 ring-rose-500/20 shadow-xs'
+                      : 'border-slate-200/85 hover:border-rose-300 dark:border-white/10',
+                  )}
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ring-1', pillar.accent)}>
+                        <Icon className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="truncate text-xs font-black text-slate-900 sm:text-[13px] dark:text-white">
+                          {pillar.title}
+                        </h3>
+                        {count > 0 && (
+                          <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400">
+                            {count} aktive
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                      {pillar.impact}
+                    </p>
+                  </div>
+
+                  <div className="mt-2.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-2 dark:border-white/10">
+                    <button
+                      type="button"
+                      onClick={() => handleCategoryChange(isSelected ? 'all' : pillar.id)}
+                      className="text-[11px] font-bold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
+                    >
+                      {isSelected ? 'Të gjitha ×' : 'Filtro'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openApplicationForCategory(pillar.id as DonationCause['category'])}
+                      className="text-[11px] font-extrabold text-rose-700 hover:underline dark:text-rose-400"
+                    >
+                      Paraqit →
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Inline DN- Application Status Checker */}
+        <section
+          aria-label="Gjurmo aplikimin humanitar DN-"
+          className="mb-6 rounded-[24px] border border-slate-200/85 bg-white/95 p-4 shadow-2xs sm:p-5 dark:border-white/10 dark:bg-slate-900/90"
+        >
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="space-y-0.5">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                <Users className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
+                Transparencë për Familjet Aplikuese · Kodi DN-
+              </span>
+              <h3 className="text-sm font-black text-slate-900 sm:text-base dark:text-white">
+                Keni aplikuar për një rast ndihme? Kontrolloni fazën e verifikimit
+              </h3>
+            </div>
+            <form onSubmit={handleLookupDonationCode} className="flex w-full max-w-md items-center gap-2">
+              <label htmlFor="dn-inline-lookup" className="sr-only">
+                Kodi i aplikimit humanitar DN-
+              </label>
+              <input
+                id="dn-inline-lookup"
+                type="text"
+                value={dnTrackInput}
+                onChange={(e) => setDnTrackInput(e.target.value)}
+                placeholder="p.sh. DN-7P4K9M2X"
+                className="min-h-10 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 font-mono text-xs font-bold uppercase text-slate-900 placeholder:font-sans placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:border-rose-500 focus:bg-white focus:outline-none dark:border-white/15 dark:bg-slate-800 dark:text-white"
+              />
+              <button
+                type="submit"
+                disabled={dnTrackLoading}
+                className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-extrabold text-white transition hover:bg-rose-700 disabled:opacity-60 dark:bg-white dark:text-slate-950"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{dnTrackLoading ? 'Po kërkohet…' : 'Verifiko'}</span>
+              </button>
+            </form>
+          </div>
+          {dnTrackError && (
+            <p className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 dark:border-rose-500/30 dark:bg-rose-950/40 dark:text-rose-200">
+              {dnTrackError}
+            </p>
+          )}
+          {dnTrackResult && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-500/25 dark:bg-emerald-950/20">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-lg bg-slate-900 px-2.5 py-1 font-mono text-xs font-black text-white dark:bg-white dark:text-slate-950">
+                  {dnTrackResult.reference}
+                </span>
+                <span
+                  className={cn(
+                    'rounded-full px-3 py-1 text-xs font-extrabold',
+                    dnTrackResult.rejected
+                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200'
+                      : 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200',
+                  )}
+                >
+                  {dnTrackResult.stage}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDnTrackResult(null)}
+                className="min-h-7 rounded-lg px-2 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400"
+              >
+                Mbyll
+              </button>
+            </div>
+          )}
+        </section>
+
+        {filteredCauses.length > 0 && (
+          <AdBanner position="inline" slotIndex={1} slotLabel="Donacionet · Mes" className="mb-6 max-w-none" />
+        )}
 
         {isApplying && (
           <div className="mb-12 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl rounded-2xl border border-slate-200/70 dark:border-white/10 p-5 sm:p-8 shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none relative overflow-hidden">
@@ -1111,18 +1407,33 @@ export default function DonationsPage() {
           })}
 
           {filteredCauses.length === 0 && (
-            <div className="col-span-full">
-              <AuraEmpty
-                icon={Heart}
-                title={dt(`Nuk ka fushata për t’u shfaqur`)}
-                text={dt(`Nuk ka fushata të miratuara në këtë kategori ose komunë.`)}
-                action={
-                  <button type="button" onClick={openApplicationForm} className="au-btn au-btn-primary">
-                    <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                    {dt(`Aplikoni Për Rast Ndihme`)}
-                  </button>
-                }
-              />
+            <div className="col-span-full rounded-[26px] border border-rose-200/75 bg-gradient-to-br from-white via-rose-50/45 to-amber-50/35 p-6 text-center shadow-xs sm:p-9 dark:border-rose-500/20 dark:from-slate-900 dark:via-rose-950/15 dark:to-slate-900">
+              <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 shadow-2xs dark:bg-rose-500/20 dark:text-rose-300">
+                <Heart className="h-7 w-7" aria-hidden="true" />
+              </span>
+              <span className="mt-3 inline-block rounded-full bg-emerald-100/90 px-3 py-0.5 text-[11px] font-black uppercase tracking-wider text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                Standardi i Verifikimit të Plotë · Zero Fushata të Paverifikuara
+              </span>
+              <h3 className="mt-2.5 text-lg font-black tracking-tight text-slate-900 sm:text-xl dark:text-white">
+                Aktualisht nuk ka apel aktiv të publikuar në këtë kategori
+              </h3>
+              <p className="mx-auto mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
+                Për të mbrojtur besimin e donatorëve në Kosovë dhe Diasporë, ne publikojmë vetëm raste të dokumentuara mjekësisht ose nga komuna. Njihni një familje apo pacient që ka vërtet nevojë për dorën e komunitetit? Paraqiteni rastin me konfidencialitet të plotë.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                <button type="button" onClick={openApplicationForm} className="au-btn au-btn-primary">
+                  <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                  <span>Apliko për një Familje në Nevojë</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleShareHumanitarianHub()}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-extrabold text-slate-800 shadow-2xs transition hover:border-rose-300 dark:border-white/15 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  <Share2 className="h-3.5 w-3.5 text-rose-600" aria-hidden="true" />
+                  <span>Shpërndaj Misionin Humanitar</span>
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -1160,7 +1471,7 @@ export default function DonationsPage() {
                     onClick={() => setCurrentPage(Number(page))}
                     className={`min-w-[40px] h-[40px] px-2 flex items-center justify-center rounded-xl font-extrabold font-mono text-sm transition focus:outline-none cursor-pointer ${
                       isCurrent
-                        ? 'bg-rose-600 text-white shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none shadow-rose-600/10'
+                        ? 'bg-rose-600 text-white shadow-xs'
                         : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border border-slate-200/60 dark:border-white/10 hover:bg-slate-50 dark:hover:bg-slate-800 hover:border-slate-300'
                     } active:scale-95`}
                   >

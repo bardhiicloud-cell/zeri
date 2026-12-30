@@ -8,7 +8,7 @@ import {
   Users, Shield, ShieldCheck, ShieldAlert, Plus, Edit3, Trash2, Search, Mail, Key,
   CheckSquare, Square, Activity, FileText, Heart, Megaphone, UserCheck, X, Eye, EyeOff, ShieldX,
   CheckCircle2, MessageSquare, RadioTower, MessageSquareMore, Map, Vote, Bell,
-  Calendar, BarChart2, TrendingUp, Clock, Filter, Printer, Download, Sparkles, AlertCircle, Loader2 } from 'lucide-react';
+  Calendar, BarChart2, TrendingUp, Clock, Filter, Printer, Download, AlertCircle, Loader2 } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import toast from 'react-hot-toast';
 import { useAgentActivity } from '../../lib/agentActivity';
@@ -745,7 +745,29 @@ export default function AdminAgents() {
                                   "bg-amber-100 text-amber-700"
                                 )}
                               >
-                                {p === 'reports' ? 'Raporte' : p === 'donations' ? 'Donacione' : 'Reklama'}
+                                {({
+                                  reports: 'Raporte',
+                                  donations: 'Donacione',
+                                  ads: 'Reklama',
+                                  health: 'Shëndetësi',
+                                  news: 'Lajme',
+                                  support: 'Mbështetje',
+                                  notifications: 'Njoftime',
+                                  polls: 'Sondazhe',
+                                  debate: 'Debati',
+                                  forum: 'Forum',
+                                  videos: 'Video',
+                                  heritage: 'Trashëgimi',
+                                  monitoring: 'Monitorim',
+                                  monitorim: 'Monitorim',
+                                  security: 'Siguria',
+                                  settings: 'Cilësime',
+                                  users: 'Përdoruesit',
+                                  agents: 'Stafi',
+                                  municipalities: 'Komunat',
+                                  workfacts: 'Fakte Komunale',
+                                  categories: 'Kategori',
+                                } as Record<string, string>)[p] ?? p}
                               </span>
                             ))
                           )}

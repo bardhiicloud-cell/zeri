@@ -243,7 +243,7 @@ export default function AdminRoles() {
             <h1 className="font-serif text-2xl font-black text-slate-950 dark:text-white">
               {dt('Katalogu i Roleve & Lejeve')}
             </h1>
-            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
+            <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
               {dt('Referencë e plotë e çdo roli: çka hap, çka nuk lejohet, dhe kur duhet caktuar. Kjo faqe nuk jep asnjë leje — vetëm përshkruan politikën që zbatohet nga serveri.')}
             </p>
           </div>
@@ -252,6 +252,60 @@ export default function AdminRoles() {
           {dt('Roli juaj')}: {currentUser?.role ?? '—'}
         </span>
       </header>
+
+      {/* Corporate Operational Rulebook (4-Tier Governance Hierarchy) */}
+      <section
+        aria-label="Rregullorja Operacionale dhe Hierarkia e Korporatës"
+        className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4"
+      >
+        {[
+          {
+            tier: 'Niveli 1 · CEO / Pronari',
+            roles: 'superadmin · admin',
+            scope: 'Kontroll 360° mbi 38 komunat, autorizim i llogarive komunale, cilësime globale, siguri & audit log i pandryshueshëm.',
+            rule: 'E vetmja instancë që hap llogari komunale dhe sheh çdo konsolë (/agent, /menagjer, /komuna).',
+            tone: 'border-amber-300/70 bg-amber-50/45 dark:border-amber-500/25 dark:bg-amber-950/15',
+            badge: 'bg-amber-100 text-amber-900 dark:bg-amber-500/20 dark:text-amber-200',
+          },
+          {
+            tier: 'Niveli 2 · Menaxherë & Miratues',
+            roles: 'monitor · approver',
+            scope: 'Mbikëqyrje e SLA-ve dhe performancës së stafit (monitor read-only); miratim i raporteve, shëndetësisë dhe donacioneve.',
+            rule: 'Nuk ndryshon cilësimet kritike të sistemit dhe nuk fshin gjurmët e auditimit.',
+            tone: 'border-indigo-300/70 bg-indigo-50/45 dark:border-indigo-500/25 dark:bg-indigo-950/15',
+            badge: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-500/20 dark:text-indigo-200',
+          },
+          {
+            tier: 'Niveli 3 · Departamentet Operative',
+            roles: 'agent · newsadmin · adsadmin',
+            scope: 'Punë e fokusuar sipas sektorit: Agjentët (raporte & mbështetje), Redaksia (lajme & sondazhe), Reklamat (fushata & ROI).',
+            rule: 'Zero akses kryqëzues: departamenti i reklamave nuk sheh të dhëna shëndetësore apo sinjalizues.',
+            tone: 'border-blue-300/70 bg-blue-50/45 dark:border-blue-500/25 dark:bg-blue-950/15',
+            badge: 'bg-blue-100 text-blue-900 dark:bg-blue-500/20 dark:text-blue-200',
+          },
+          {
+            tier: 'Niveli 4 · 38 Komunat (Klient)',
+            roles: 'municipality',
+            scope: 'Qasje e kufizuar vetëm në komunën e vet për t’iu përgjigjur zyrtarisht raporteve, rasteve shëndetësore dhe donacioneve.',
+            rule: 'Mur Editorial strikt: komuna NUK mund të fshijë raporte, të editojë lajme apo të shohë identitetin e qytetarit.',
+            tone: 'border-emerald-300/70 bg-emerald-50/45 dark:border-emerald-500/25 dark:bg-emerald-950/15',
+            badge: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200',
+          },
+        ].map((item) => (
+          <article key={item.tier} className={cn('flex flex-col justify-between rounded-2xl border p-4', item.tone)}>
+            <div>
+              <span className={cn('inline-block rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider', item.badge)}>
+                {item.tier}
+              </span>
+              <p className="mt-1.5 font-mono text-[11px] font-bold text-slate-600 dark:text-slate-400">{item.roles}</p>
+              <p className="mt-2 text-xs leading-relaxed text-slate-800 dark:text-slate-200">{item.scope}</p>
+            </div>
+            <p className="mt-3 border-t border-black/5 pt-2 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:text-slate-300">
+              {item.rule}
+            </p>
+          </article>
+        ))}
+      </section>
 
       {/* Numbers */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

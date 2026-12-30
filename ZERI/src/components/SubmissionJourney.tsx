@@ -37,7 +37,7 @@ export default function SubmissionJourney({ done = false, stage = '', institutio
         </div>
         {!done && (
           <div className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 transition-[left] duration-300" style={{ left: `calc(1.75rem + (100% - 3.5rem) * ${travel / 100})` }}>
-            <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-lg transition-colors duration-500 motion-safe:animate-bounce ${phase === 0 ? 'bg-transparent shadow-none' : 'bg-blue-600'}`}>
+            <div className={`flex h-10 w-10 items-center justify-center rounded-xl text-white shadow-sm transition-colors duration-500 ${phase === 0 ? 'bg-transparent shadow-none' : 'bg-blue-600'}`}>
               {phase === 0
                 ? <BrandMark className="h-9 w-9 motion-safe:animate-pulse" />
                 : <Mail className="h-5 w-5" aria-hidden="true" />}

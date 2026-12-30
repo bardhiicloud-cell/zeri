@@ -21,3 +21,5 @@ serviceAccountKey.json
 ZERI/anon_*.json
 ZERI/email_verify.json
 ZERI/signin_res.json
+PROMO_STUDIO_ZERI/
+transfer_audit_offline_pack/

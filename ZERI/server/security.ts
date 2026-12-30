@@ -312,3 +312,264 @@ export const SECURITY_CONFIG = {
   isProduction,
   allowedOrigins: resolveAllowedOrigins(),
 } as const;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Public AI Endpoint Abuse Protection (App Check + Concurrency-Safe Daily Quota)
+// ─────────────────────────────────────────────────────────────────────────────
+
+export interface AppCheckVerifierOptions {
+  verifyToken?: ((token: string) => Promise<{ appId: string }>) | null;
+  enforce?: boolean | (() => boolean);
+}
+
+const APPCHECK_TOKEN_FORMAT = /^[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/;
+
+export function createPublicAiAppCheckMiddleware(options: AppCheckVerifierOptions = {}): RequestHandler {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const enforce =
+      typeof options.enforce === 'function'
+        ? options.enforce()
+        : (options.enforce ?? process.env.FIREBASE_APPCHECK_ENFORCE === 'true');
+
+    const rawHeader = req.headers['x-firebase-appcheck'];
+    const token = typeof rawHeader === 'string' ? rawHeader.trim() : '';
+
+    if (!token) {
+      if (enforce) {
+        console.warn(`[SECURITY][APPCHECK] Missing X-Firebase-AppCheck rejected on ${req.path} (ip=${getClientIp(req)})`);
+        return res.status(401).json({
+          ok: false,
+          error: 'Kërkesa u refuzua: Mungon verifikimi i sigurisë App Check.',
+          code: 'APPCHECK_REQUIRED',
+        });
+      }
+      return next();
+    }
+
+    if (token.length > 4096 || !APPCHECK_TOKEN_FORMAT.test(token)) {
+      console.warn(`[SECURITY][APPCHECK] Malformed X-Firebase-AppCheck rejected on ${req.path} (ip=${getClientIp(req)})`);
+      return res.status(401).json({
+        ok: false,
+        error: 'Verifikimi i sigurisë App Check nuk është i vlefshëm.',
+        code: 'APPCHECK_INVALID',
+      });
+    }
+
+    if (!options.verifyToken) {
+      if (enforce) {
+        console.error(`[SECURITY][APPCHECK] Enforcement active on ${req.path} without Admin App Check credentials; failing closed.`);
+        return res.status(503).json({
+          ok: false,
+          error: 'Shërbimi i verifikimit të sigurisë nuk është i gatshëm për momentin.',
+          code: 'APPCHECK_UNAVAILABLE',
+        });
+      }
+      return next();
+    }
+
+    try {
+      const verified = await options.verifyToken(token);
+      if (!verified?.appId) {
+        throw new Error('Missing appId in verified App Check claim');
+      }
+      return next();
+    } catch (err) {
+      console.warn(
+        `[SECURITY][APPCHECK] Invalid X-Firebase-AppCheck rejected on ${req.path} (ip=${getClientIp(req)}, reason=${(err as Error)?.message || 'verify_failed'})`,
+      );
+      return res.status(401).json({
+        ok: false,
+        error: 'Verifikimi i sigurisë App Check nuk është i vlefshëm.',
+        code: 'APPCHECK_INVALID',
+      });
+    }
+  };
+}
+
+export interface PublicAiQuotaOptions {
+  maxDailyCalls?: number;
+  maxConcurrent?: number;
+  circuitFailureThreshold?: number;
+  circuitCooldownMs?: number;
+  now?: () => number;
+}
+
+export type PublicAiQuotaRejectionCode =
+  | 'AI_DAILY_QUOTA_EXCEEDED'
+  | 'AI_CONCURRENCY_LIMIT'
+  | 'AI_CIRCUIT_OPEN';
+
+export type PublicAiQuotaAcquireResult =
+  | {
+      allowed: true;
+      dayKey: string;
+      usedToday: number;
+      remainingToday: number;
+      release: (succeeded?: boolean) => void;
+    }
+  | {
+      allowed: false;
+      status: 429 | 503;
+      code: PublicAiQuotaRejectionCode;
+      retryAfterSeconds: number;
+      errorSq: string;
+    };
+
+export function isPublicAiQuotaDenied(
+  result: PublicAiQuotaAcquireResult,
+): result is Extract<PublicAiQuotaAcquireResult, { allowed: false }> {
+  return result.allowed === false;
+}
+
+export interface PublicAiQuotaGuard {
+  acquire: (endpoint: string) => Promise<PublicAiQuotaAcquireResult>;
+  snapshot: () => {
+    dayKey: string;
+    usedToday: number;
+    maxDailyCalls: number;
+    inFlight: number;
+    maxConcurrent: number;
+    consecutiveFailures: number;
+    circuitOpenUntil: number;
+  };
+}
+
+function utcDayKey(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function secondsUntilNextUtcMidnight(ms: number): number {
+  const d = new Date(ms);
+  const nextMidnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1, 0, 0, 0, 0);
+  return Math.max(1, Math.ceil((nextMidnight - ms) / 1000));
+}
+
+export function createPublicAiQuotaGuard(options: PublicAiQuotaOptions = {}): PublicAiQuotaGuard {
+  const resolvePositiveInt = (val: number | undefined, envRaw: string | undefined, fallback: number): number => {
+    if (typeof val === 'number' && Number.isFinite(val) && val > 0) return Math.floor(val);
+    const parsed = Number(envRaw);
+    if (Number.isFinite(parsed) && parsed > 0) return Math.floor(parsed);
+    return fallback;
+  };
+
+  const maxDailyCalls = resolvePositiveInt(options.maxDailyCalls, process.env.AI_PUBLIC_DAILY_QUOTA, 1500);
+  const maxConcurrent = resolvePositiveInt(options.maxConcurrent, process.env.AI_PUBLIC_MAX_CONCURRENT, 10);
+  const circuitFailureThreshold = resolvePositiveInt(options.circuitFailureThreshold, process.env.AI_PUBLIC_CIRCUIT_THRESHOLD, 5);
+  const circuitCooldownMs = resolvePositiveInt(options.circuitCooldownMs, process.env.AI_PUBLIC_CIRCUIT_COOLDOWN_MS, 60_000);
+  const clock = options.now ?? (() => Date.now());
+
+  let currentDay = utcDayKey(clock());
+  let usedToday = 0;
+  let inFlight = 0;
+  let consecutiveFailures = 0;
+  let circuitOpenUntil = 0;
+  let loggedQuotaDay = '';
+  let mutex: Promise<void> = Promise.resolve();
+
+  const syncDay = (nowMs: number) => {
+    const today = utcDayKey(nowMs);
+    if (today !== currentDay) {
+      currentDay = today;
+      usedToday = 0;
+      consecutiveFailures = 0;
+      circuitOpenUntil = 0;
+    }
+  };
+
+  const acquire = (endpoint: string): Promise<PublicAiQuotaAcquireResult> => {
+    const run = async (): Promise<PublicAiQuotaAcquireResult> => {
+      const nowMs = clock();
+      syncDay(nowMs);
+
+      if (circuitOpenUntil > nowMs) {
+        const retryAfterSeconds = Math.max(1, Math.ceil((circuitOpenUntil - nowMs) / 1000));
+        return {
+          allowed: false,
+          status: 503,
+          code: 'AI_CIRCUIT_OPEN',
+          retryAfterSeconds,
+          errorSq: 'Shërbimi i verifikimit me AI po rikuperohet përkohësisht. Provoni përsëri pas pak.',
+        };
+      }
+
+      if (inFlight >= maxConcurrent) {
+        console.warn(`[SECURITY][AI_QUOTA] Concurrency cap (${maxConcurrent}) reached on ${endpoint}`);
+        return {
+          allowed: false,
+          status: 429,
+          code: 'AI_CONCURRENCY_LIMIT',
+          retryAfterSeconds: 5,
+          errorSq: 'Shumë verifikime AI po përpunohen njëkohësisht. Provoni përsëri pas pak sekondash.',
+        };
+      }
+
+      if (usedToday >= maxDailyCalls) {
+        if (loggedQuotaDay !== currentDay) {
+          loggedQuotaDay = currentDay;
+          console.warn(`[SECURITY][AI_QUOTA] Daily public Gemini quota (${maxDailyCalls}) exhausted for UTC day ${currentDay} on ${endpoint}`);
+        }
+        return {
+          allowed: false,
+          status: 429,
+          code: 'AI_DAILY_QUOTA_EXCEEDED',
+          retryAfterSeconds: secondsUntilNextUtcMidnight(nowMs),
+          errorSq: 'Kuota ditore e skanimit me AI është plotësuar për sot. Provoni përsëri më vonë.',
+        };
+      }
+
+      usedToday += 1;
+      inFlight += 1;
+      const reservedDay = currentDay;
+      const currentUsed = usedToday;
+      let released = false;
+
+      return {
+        allowed: true,
+        dayKey: reservedDay,
+        usedToday: currentUsed,
+        remainingToday: Math.max(0, maxDailyCalls - currentUsed),
+        release: (succeeded = true) => {
+          if (released) return;
+          released = true;
+          inFlight = Math.max(0, inFlight - 1);
+          const endMs = clock();
+          syncDay(endMs);
+          if (succeeded) {
+            consecutiveFailures = 0;
+          } else {
+            consecutiveFailures += 1;
+            if (consecutiveFailures >= circuitFailureThreshold) {
+              circuitOpenUntil = endMs + circuitCooldownMs;
+              consecutiveFailures = 0;
+              console.error(
+                `[SECURITY][AI_QUOTA] Circuit breaker opened for ${Math.round(circuitCooldownMs / 1000)}s after repeated upstream AI failures on ${endpoint}`,
+              );
+            }
+          }
+        },
+      };
+    };
+
+    const next = mutex.then(run, run);
+    mutex = next.then(() => undefined, () => undefined);
+    return next;
+  };
+
+  return {
+    acquire,
+    snapshot: () => {
+      syncDay(clock());
+      return {
+        dayKey: currentDay,
+        usedToday,
+        maxDailyCalls,
+        inFlight,
+        maxConcurrent,
+        consecutiveFailures,
+        circuitOpenUntil,
+      };
+    },
+  };
+}
+
+export const publicAiQuotaGuard: PublicAiQuotaGuard = createPublicAiQuotaGuard();

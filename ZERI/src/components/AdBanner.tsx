@@ -13,7 +13,6 @@ import {
   Send,
   ArrowUpRight,
   CheckCircle2,
-  Clock,
   LayoutTemplate,
   Sidebar,
   PanelTop,
@@ -44,48 +43,62 @@ const SILENT_EMPTY_POSITIONS = new Set([
 
 const FORMAT_META: Record<
   string,
-  { badge: string; headline: string; sub: string; icon: typeof LayoutTemplate }
+  { badge: string; headline: string; sub: string; roi: string[]; icon: typeof LayoutTemplate }
 > = {
   top: {
-    badge: 'Partneritet Kryesor',
-    headline: 'Prezencë institucionale në krye të rubrikës',
-    sub: 'Format editorial i pastër · Foto, GIF ose Video HD me fokus komunal',
+    badge: 'Pozicion Kryesor · Ekskluziv',
+    headline: 'Bëhu marka e parë që shohin qytetarët në këtë rubrikë',
+    sub: '100% vëmendje pa konkurrencë vizuale · Raport privat klikimesh direkt nga administrata',
+    roi: ['Ekskluzivitet lokal', 'Raport privat partneri', 'Aktivizim < 24h'],
     icon: PanelTop,
   },
   feed: {
-    badge: 'Partneritet në Rrjedhë',
-    headline: 'Integrim natyral pranë çështjeve më të ndjekura qytetare',
-    sub: 'Dizajn minimalist që respekton përvojën e leximit',
+    badge: 'Partner i Rrjedhës Live',
+    headline: 'Prani natyrale aty ku qytetarët lexojnë dhe veprojnë çdo ditë',
+    sub: 'Format editorial i pastër me dukshmëri të lartë dhe besim publik',
+    roi: ['Lexues aktivë ditorë', 'Lidhje direkte', 'Targetim komunal'],
     icon: LayoutTemplate,
   },
   inline: {
-    badge: 'Partner i Komunitetit',
-    headline: 'Prezantim dinjitoz për bizneset dhe shërbimet e besuara lokale',
-    sub: 'Kartelë editoriale me lidhje direkte dhe izolim sipas komunës suaj',
+    badge: 'Partner Zyrtar i Komunitetit',
+    headline: 'Rrit besimin dhe klientët lokalë përmes pranisë në platformën qytetare',
+    sub: 'Fushata juaj shfaqet me stemën e komunës suaj — pa zhurmë dhe pa spam',
+    roi: ['Targetim 100% lokal', 'Analitikë private', 'Format HD / Video'],
     icon: LayoutTemplate,
   },
   article: {
     badge: 'Mbështetës Redaksional',
-    headline: 'Prani e përzgjedhur brenda informimit publik dhe lajmeve',
-    sub: 'Audiencë qytetare e verifikuar në komunën tuaj',
+    headline: 'Lidh markën tënde me gazetarinë e verifikuar dhe informimin publik',
+    sub: 'Audiencë e angazhuar vendimmarrëse me kohë të lartë leximi',
+    roi: ['Besueshmëri e lartë', 'Raport konfidencial', 'Pa bllokues spam-i'],
     icon: LayoutTemplate,
   },
   sidebar: {
-    badge: 'Kolona e Partnerëve',
-    headline: 'Prani e qëndrueshme në shtyllën anësore të platformës',
-    sub: 'E dukshme gjatë gjithë leximit në kompjuter dhe tablet',
+    badge: 'Kolonë Anësore · Sticky',
+    headline: 'Dukshmëri e vazhdueshme anësore gjatë gjithë shfletimit',
+    sub: 'Ideale për klinika, banka, shërbime profesionale dhe biznese premium lokale',
+    roi: ['E dukshme non-stop', 'Pa penguar leximin', 'Ekskluzivitet'],
     icon: Sidebar,
   },
   vertical: {
-    badge: 'Vitrinë Lokale',
-    headline: 'Kartelë vertikale e dedikuar për partnerët e komunës',
-    sub: 'Për shërbime profesionale, klinika, institucione dhe biznese lokale',
+    badge: 'Vitrinë Anësore Premium',
+    headline: 'Pozicion anësor strategjik për bizneset lidere të komunës',
+    sub: 'Kartelë e dedikuar me klikim direkt në faqe, WhatsApp ose telefonatë',
+    roi: ['Klikim direkt', 'Targetim sipas qytetit', 'Raport privat'],
     icon: Sidebar,
   },
   banner: {
     badge: 'Partneritet Panoramik',
-    headline: 'Hapësirë përmbyllëse për markat dhe partnerët kombëtarë',
-    sub: 'Format i gjerë editorial me synim komunal ose në 38 komuna',
+    headline: 'Prezencë e gjerë kombëtare ose komunale në 38 komunat e Kosovës',
+    sub: 'Pozicion përmbyllës me impakt të lartë vizual dhe raportim privat për klientin',
+    roi: ['38 Komuna / 1 Komunë', 'Raport konfidencial', 'Konfirmim < 24h'],
+    icon: LayoutTemplate,
+  },
+  'native-card': {
+    badge: 'Kartë Partneri · Native',
+    headline: 'Prani natyrale brenda rrjedhës së raportimeve — pa penguar lexuesin',
+    sub: 'Formati më efektiv: shfaqet me të njëjtin dizajn si kartat e raportimeve me targetim komunal',
+    roi: ['Format Native 16:10', 'Ekskluzivitet lokal', 'Raport privat'],
     icon: LayoutTemplate,
   },
 };
@@ -147,6 +160,7 @@ export default function AdBanner({
       (ad) =>
         ad.status === 'active' &&
         (ad.position === position ||
+          (position === 'native-card' && (ad.position === 'feed' || ad.position === 'inline')) ||
           (position === 'vertical' && (ad.position === 'sidebar' || ad.position === 'floating')) ||
           (position === 'banner' && ad.position === 'bottom') ||
           (position === 'sidebar' && ad.position === 'floating')),
@@ -301,10 +315,11 @@ export default function AdBanner({
   };
 
   const pos = position as string;
+  const isNativeCard = pos === 'native-card';
   const isVerticalSlot =
     pos === 'sidebar' || pos === 'vertical' || pos === 'mobile-nav' || pos === 'map';
   const isTopStrip = pos === 'top' || pos === 'feed';
-  const widthClass = isVerticalSlot ? 'w-full' : 'w-full max-w-5xl mx-auto';
+  const widthClass = isVerticalSlot || isNativeCard ? 'w-full' : 'w-full max-w-5xl mx-auto';
 
   let activeHeightClass = 'min-h-[110px]';
   if (pos === 'top') activeHeightClass = 'min-h-[72px] h-[84px]';
@@ -323,6 +338,86 @@ export default function AdBanner({
     const isClickable = activeAd.mediaType !== 'html' && Boolean(adTargetUrl && adTargetUrl !== '#');
     const showMedia = !mediaFailed;
     const isStrip = pos === 'top' || pos === 'banner' || pos === 'feed';
+
+    if (isNativeCard && activeAd.mediaType !== 'html') {
+      return (
+        <article
+          onClick={handleClick}
+          onKeyDown={(event) => {
+            if (isClickable && (event.key === 'Enter' || event.key === ' ')) {
+              event.preventDefault();
+              handleClick();
+            }
+          }}
+          role={isClickable ? 'link' : undefined}
+          tabIndex={isClickable ? 0 : undefined}
+          aria-label={isClickable ? `${dt('Reklamë')}: ${activeAd.title ?? ''}` : undefined}
+          className={cn(
+            'cv-auto group flex h-full cursor-pointer flex-col overflow-hidden rounded-3xl border border-slate-200/85 bg-white shadow-xs transition duration-300 hover:-translate-y-1 hover:border-blue-300 hover:shadow-xl dark:border-white/10 dark:bg-slate-900',
+            !isClickable && 'cursor-default',
+            className,
+          )}
+        >
+          <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-900">
+            {showMedia && (activeAd.mediaType === 'image' || activeAd.mediaType === 'gif') && (
+              <img
+                src={activeAd.mediaUrl}
+                alt={activeAd.title ?? ''}
+                loading="lazy"
+                decoding="async"
+                onError={() => setMediaFailed(true)}
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              />
+            )}
+            {showMedia && activeAd.mediaType === 'video' && (
+              <video
+                src={activeAd.mediaUrl}
+                muted
+                playsInline
+                autoPlay
+                loop
+                preload="metadata"
+                aria-hidden="true"
+                onError={() => setMediaFailed(true)}
+                className="h-full w-full object-cover"
+              />
+            )}
+            <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950/85 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-white backdrop-blur">
+              {activeAd.target && activeAd.target !== 'Nacionale' && (
+                <MunicipalityShield name={activeAd.target} size="xs" />
+              )}
+              <span>
+                {activeAd.target && activeAd.target !== 'Nacionale'
+                  ? `${dt('Sponzorizuar')} · ${activeAd.target}`
+                  : dt('Sponzorizuar')}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex flex-1 flex-col justify-between p-5">
+            <div>
+              <span className="inline-block rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-extrabold text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
+                Partner i Verifikuar
+              </span>
+              <h4 className="mt-2.5 line-clamp-2 text-lg font-black leading-snug tracking-tight text-slate-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">
+                {activeAd.title}
+              </h4>
+            </div>
+            {isClickable && (
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3.5 dark:border-white/10">
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {activeAd.target && activeAd.target !== 'Nacionale' ? activeAd.target : 'Gjithë Kosova'}
+                </span>
+                <span className="inline-flex min-h-9 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-black text-white transition group-hover:bg-blue-700 dark:bg-white dark:text-slate-950">
+                  {dt('Shiko Ofertën')}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </div>
+            )}
+          </div>
+        </article>
+      );
+    }
 
     return (
       <div
@@ -458,49 +553,142 @@ export default function AdBanner({
         aria-label={`Partneritet — ${sectionDisplay}${slotLabel ? ` · ${slotLabel}` : ''}`}
         className={cn(
           '@container/ad focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600',
-          'group relative isolate cursor-pointer overflow-hidden rounded-[20px] print:hidden transition-all duration-300 ease-out',
-          isVerticalSlot
-            ? 'border border-slate-200/80 bg-gradient-to-b from-white to-slate-50/90 p-4 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md dark:border-white/10 dark:from-slate-900 dark:to-slate-900/80 dark:text-white'
-            : isTopStrip
-              ? 'border border-slate-200/75 bg-white/95 px-3.5 py-2.5 text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] backdrop-blur-md hover:border-slate-300 sm:px-4.5 dark:border-white/10 dark:bg-slate-900/90 dark:text-white'
-              : 'border border-slate-200/80 bg-gradient-to-br from-white via-white to-slate-50/80 p-4 text-slate-900 shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300 hover:shadow-md sm:px-5 sm:py-4 dark:border-white/10 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950 dark:text-white',
+          'group relative isolate cursor-pointer overflow-hidden print:hidden transition-all duration-300 ease-out',
+          isNativeCard
+            ? 'cv-auto flex h-full flex-col rounded-3xl border border-slate-200/85 bg-white text-slate-900 shadow-xs hover:-translate-y-1 hover:border-blue-300 hover:shadow-xl dark:border-white/10 dark:bg-slate-900 dark:text-white'
+            : isVerticalSlot
+              ? 'rounded-[22px] border border-slate-200/75 bg-white/85 p-4 text-slate-900 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] backdrop-blur-xl hover:border-blue-300/70 hover:bg-white hover:shadow-md dark:border-white/10 dark:bg-slate-900/75 dark:text-white dark:hover:bg-slate-900/90'
+              : isTopStrip
+                ? 'rounded-[20px] border border-slate-200/70 bg-white/75 px-3.5 py-2.5 text-slate-900 shadow-[0_2px_14px_-6px_rgba(15,23,42,0.06)] backdrop-blur-xl hover:border-blue-300/70 hover:bg-white/95 sm:px-4.5 dark:border-white/10 dark:bg-slate-900/70 dark:text-white'
+                : 'rounded-[20px] border border-slate-200/70 bg-white/80 p-4 text-slate-900 shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] backdrop-blur-xl hover:border-blue-300/70 hover:bg-white hover:shadow-md sm:px-5 sm:py-4 dark:border-white/10 dark:bg-slate-900/75 dark:text-white',
           widthClass,
           className,
         )}
       >
-        {/* Subtle Apple editorial top hairline accent */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-blue-500/25 to-transparent opacity-70 transition-opacity group-hover:opacity-100"
-        />
+        {/* Subtle executive cobalt-to-gold top hairline accent */}
+        {!isNativeCard && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-blue-600/35 via-amber-400/50 to-blue-600/35 opacity-80 transition-opacity group-hover:opacity-100"
+          />
+        )}
 
-        {isVerticalSlot ? (
-          /* ── FORMAT A: CLEAN APPLE EDITORIAL VERTICAL PARTNER CARD ── */
+        {isNativeCard ? (
+          /* ── FORMAT N: NATIVE REPORT-CARD PARTNER SHOWCASE (BLENDS 100% INTO GRIDS) ── */
+          <div className="flex h-full flex-col">
+            <div className="relative flex aspect-[16/10] w-full flex-col justify-between overflow-hidden bg-gradient-to-br from-[#071426] via-[#0e264a] to-[#173a6e] p-4 text-white">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-cyan-400/20 blur-2xl"
+              />
+              <div className="relative z-10 flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-cyan-200 backdrop-blur">
+                  <span className="h-1.5 w-1.5 rounded-full bg-cyan-300" aria-hidden="true" />
+                  {meta.badge}
+                </span>
+                <span className="rounded-lg bg-amber-400/20 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300">
+                  16:10 HD
+                </span>
+              </div>
+
+              <div className="relative z-10 flex items-center gap-3">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 backdrop-blur">
+                  <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-slate-300">
+                    Fokusi Gjeografik
+                  </p>
+                  <p className="truncate text-sm font-black text-white">{scopeTitle}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-1 flex-col justify-between p-5">
+              <div>
+                <h4 className="text-base font-black leading-snug tracking-tight text-slate-950 group-hover:text-blue-700 dark:text-white dark:group-hover:text-cyan-300">
+                  {effectiveMunicipality
+                    ? `Kartë Native për bizneset lidere në Komunën e ${effectiveMunicipality}`
+                    : meta.headline}
+                </h4>
+                <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {meta.sub}
+                </p>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {meta.roi.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-100/90 px-2 py-1 text-[10.5px] font-bold text-slate-700 dark:bg-white/[0.06] dark:text-slate-200"
+                    >
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center gap-2 border-t border-slate-100 pt-3.5 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openModal();
+                  }}
+                  className="inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3.5 text-xs font-extrabold text-white transition hover:bg-blue-700 dark:bg-white dark:text-slate-950"
+                >
+                  <span>Rezervo këtë Kartë</span>
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <Link
+                  to="/partneret"
+                  onClick={(e) => e.stopPropagation()}
+                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 transition hover:border-blue-300 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <span>Paketat</span>
+                </Link>
+              </div>
+            </div>
+          </div>
+        ) : isVerticalSlot ? (
+          /* ── FORMAT A: EXECUTIVE SIDE-RAIL / VERTICAL PARTNER SHOWCASE ── */
           <div className="relative z-10 flex h-full flex-col justify-between gap-4">
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-slate-100/80 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/80 bg-blue-50/90 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-blue-800 dark:border-blue-500/25 dark:bg-blue-500/15 dark:text-cyan-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-cyan-400" aria-hidden="true" />
                   {meta.badge}
                 </span>
                 <FormatIcon className="h-3.5 w-3.5 text-slate-400 dark:text-slate-500" aria-hidden="true" />
               </div>
 
-              <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/70 bg-slate-50/80 px-3 py-2 dark:border-white/10 dark:bg-white/[0.04]">
+              <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200/80 bg-gradient-to-r from-slate-50 to-blue-50/40 px-3 py-2.5 dark:border-white/10 dark:from-white/[0.04] dark:to-blue-950/20">
                 <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="sm" />
                 <div className="min-w-0 leading-tight">
-                  <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                    Fokusi gjeografik
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Audiencë e targetuar
                   </span>
-                  <span className="block truncate text-xs font-bold text-slate-900 dark:text-white">{scopeTitle}</span>
+                  <span className="block truncate text-xs font-black text-slate-900 dark:text-white">{scopeTitle}</span>
                 </div>
               </div>
 
               <div>
-                <h4 className="text-sm font-bold leading-snug tracking-tight text-slate-900 dark:text-white">
+                <h4 className="text-sm font-black leading-snug tracking-tight text-slate-900 dark:text-white">
                   {meta.headline}
                 </h4>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{meta.sub}</p>
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{meta.sub}</p>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {meta.roi.map((tag) => (
+                  <span
+                    key={tag}
+                    className="inline-flex items-center gap-1 rounded-lg bg-slate-100/90 px-2 py-1 text-[10px] font-bold text-slate-700 dark:bg-white/[0.07] dark:text-slate-200"
+                  >
+                    <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    {tag}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -511,37 +699,42 @@ export default function AdBanner({
                   e.stopPropagation();
                   openModal();
                 }}
-                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-slate-900 px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
               >
-                <span>Bëhu Partner</span>
+                <span>Rezervo Pozicionin</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-9 items-center justify-center rounded-full border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                className="inline-flex min-h-9 items-center justify-center rounded-full border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
               >
-                <span>Detajet</span>
+                <span>Paketat</span>
               </Link>
             </div>
           </div>
         ) : isTopStrip ? (
-          /* ── FORMAT B: SUBTLE APPLE EDITORIAL STRIP ── */
+          /* ── FORMAT B: EXECUTIVE HIGH-ROI TOP STRIP ── */
           <div className="relative z-10 flex w-full flex-col gap-2 @min-[540px]/ad:flex-row @min-[540px]/ad:items-center @min-[540px]/ad:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 dark:border-white/10 dark:bg-white/5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50/70 dark:border-white/10 dark:bg-white/5">
                 <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="xs" />
               </div>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold text-slate-700 dark:text-slate-200">{meta.badge}</span>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-blue-700 dark:text-cyan-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-cyan-400" aria-hidden="true" />
+                    {meta.badge}
+                  </span>
                   <span aria-hidden="true">·</span>
-                  <span>{scopeTitle}</span>
-                  <span className="hidden @min-[680px]/ad:inline">· {sectionDisplay}</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-200">{scopeTitle}</span>
+                  <span className="hidden @min-[700px]/ad:inline text-emerald-700 dark:text-emerald-400">
+                    · Ekskluzivitet komunal
+                  </span>
                 </div>
-                <h4 className="truncate text-xs font-bold tracking-tight text-slate-900 sm:text-[13px] dark:text-white">
+                <h4 className="truncate text-xs font-black tracking-tight text-slate-900 sm:text-[13.5px] dark:text-white">
                   {effectiveMunicipality
-                    ? `Hapësirë partneriteti për bizneset e verifikuara në Komunën e ${effectiveMunicipality}`
+                    ? `Pozicion ekskluziv për bizneset lidere në Komunën e ${effectiveMunicipality} — dukshmëri direkte qytetare`
                     : meta.headline}
                 </h4>
               </div>
@@ -551,9 +744,9 @@ export default function AdBanner({
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="hidden min-h-8 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-50/70 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 @min-[600px]/ad:inline-flex dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                className="hidden min-h-8 items-center gap-1 rounded-full border border-slate-200/90 bg-slate-50/80 px-3 py-1 text-xs font-bold text-slate-700 transition hover:border-slate-300 hover:text-slate-900 @min-[600px]/ad:inline-flex dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
               >
-                <span>Katalogu</span>
+                <span>Paketat</span>
               </Link>
               <button
                 type="button"
@@ -561,37 +754,42 @@ export default function AdBanner({
                   e.stopPropagation();
                   openModal();
                 }}
-                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-slate-900 px-3.5 py-1 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] @min-[540px]/ad:flex-none dark:bg-white dark:text-slate-950"
+                className="inline-flex min-h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full bg-slate-900 px-3.5 py-1 text-xs font-extrabold text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] @min-[540px]/ad:flex-none dark:bg-white dark:text-slate-950"
               >
-                <span>Bëhu Partner</span>
+                <span>Rezervo Pozicionin</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             </div>
           </div>
         ) : (
-          /* ── FORMAT C: CALM APPLE EDITORIAL FEATURE CARD ── */
-          <div className="relative z-10 flex w-full flex-col gap-3 @min-[560px]/ad:flex-row @min-[560px]/ad:items-center @min-[560px]/ad:justify-between">
-            <div className="flex min-w-0 items-center gap-3.5">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-slate-200/80 bg-slate-50/90 dark:border-white/10 dark:bg-slate-800/80">
+          /* ── FORMAT C: EXECUTIVE HIGH-CONVERSION FEATURE PARTNER CARD ── */
+          <div className="relative z-10 flex w-full flex-col gap-3 @min-[580px]/ad:flex-row @min-[580px]/ad:items-center @min-[580px]/ad:justify-between">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-blue-200/70 bg-gradient-to-br from-blue-50 to-slate-50 dark:border-white/10 dark:from-slate-800 dark:to-slate-900">
                 <MunicipalityShield name={effectiveMunicipality || 'Gjithë Kosova'} size="md" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-blue-700 dark:text-cyan-300">
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2 py-0.5 font-extrabold text-blue-700 dark:bg-blue-500/15 dark:text-cyan-300">
                     <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-cyan-400" aria-hidden="true" />
                     {meta.badge}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{scopeTitle}</span>
+                  <span className="font-bold text-slate-700 dark:text-slate-200">{scopeTitle}</span>
+                  <span className="hidden @min-[680px]/ad:inline">· {sectionDisplay}</span>
                 </div>
-                <h4 className="mt-0.5 text-sm font-bold leading-snug tracking-tight text-slate-900 sm:text-[15px] dark:text-white">
+                <h4 className="mt-1 text-sm font-black leading-snug tracking-tight text-slate-900 sm:text-[15px] dark:text-white">
                   {effectiveMunicipality
-                    ? `Mbështetni informimin publik me praninë e markës suaj në ${effectiveMunicipality}`
+                    ? `Shfaq markën tënde ekskluzivisht para qytetarëve aktivë të Komunës së ${effectiveMunicipality}`
                     : meta.headline}
                 </h4>
-                <p className="mt-0.5 line-clamp-1 text-xs text-slate-500 dark:text-slate-400">
-                  {meta.sub} · Konfirmim zyrtar brenda 24 orëve.
-                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  {meta.roi.map((tag) => (
+                    <span key={tag} className="inline-flex items-center gap-1">
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                      {tag}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -602,17 +800,17 @@ export default function AdBanner({
                   e.stopPropagation();
                   openModal();
                 }}
-                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-bold text-white transition hover:bg-blue-700 active:scale-[0.98] @min-[560px]/ad:flex-none dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
+                className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-4 py-1.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-blue-700 active:scale-[0.98] @min-[580px]/ad:flex-none dark:bg-white dark:text-slate-950 dark:hover:bg-blue-50"
               >
-                <span>Bëhu Partner</span>
+                <span>Rezervo Pozicionin</span>
                 <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
               <Link
                 to="/partneret"
                 onClick={(e) => e.stopPropagation()}
-                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300"
+                className="inline-flex min-h-9 items-center justify-center gap-1 rounded-full border border-slate-200/90 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300"
               >
-                <span>Katalogu</span>
+                <span>Paketat</span>
               </Link>
               {cleanWhatsApp && (
                 <a

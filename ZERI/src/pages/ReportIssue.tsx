@@ -8,7 +8,9 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useStore } from '../lib/store';
 import { useLanguage } from '../lib/LanguageContext';
-import { Camera, MapPin, AlertCircle, CheckCircle2, ChevronRight, Loader2, Sparkles, ArrowLeft, ShieldAlert, FileText, Music, X } from 'lucide-react';
+import { Camera, MapPin, AlertCircle, CheckCircle2, ChevronRight, Loader2, ArrowLeft, ShieldAlert, FileText, Music, X, Mic, MicOff } from 'lucide-react';
+import AdBanner from '../components/AdBanner.tsx';
+import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { UrgentLevel } from '../types';
 import { cn } from '../lib/utils';
@@ -281,7 +283,68 @@ export default function ReportIssue() {
 
   const [step, setStep] = useState(1);
   const [submittedReportId, setSubmittedReportId] = useState('');
+  const [isDictating, setIsDictating] = useState(false);
+  const speechRecRef = useRef<{ stop: () => void } | null>(null);
   const startTime = useRef(Date.now());
+
+  const toggleVoiceDictation = () => {
+    if (isDictating) {
+      speechRecRef.current?.stop();
+      speechRecRef.current = null;
+      setIsDictating(false);
+      return;
+    }
+    type SpeechRecCtor = new () => {
+      lang: string;
+      interimResults: boolean;
+      continuous: boolean;
+      onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const w = window as unknown as { SpeechRecognition?: SpeechRecCtor; webkitSpeechRecognition?: SpeechRecCtor };
+    const Ctor = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Ctor) {
+      toast.error('Shfletuesi juaj nuk e mbështet diktimin me zë. Shkruani përshkrimin direkt.');
+      return;
+    }
+    try {
+      const rec = new Ctor();
+      rec.lang = 'sq-AL';
+      rec.interimResults = false;
+      rec.continuous = false;
+      rec.onresult = (ev) => {
+        const chunks: string[] = [];
+        for (let i = 0; i < ev.results.length; i += 1) {
+          const item = ev.results[i]?.[0]?.transcript?.trim();
+          if (item) chunks.push(item);
+        }
+        const spoken = chunks.join(' ').trim();
+        if (spoken) {
+          setDescription((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken));
+          setErrors((prev) => (prev.description ? { ...prev, description: '' } : prev));
+          toast.success('Teksti i diktuar u shtua!');
+        }
+      };
+      rec.onerror = () => {
+        setIsDictating(false);
+        speechRecRef.current = null;
+        toast.error('Mikrofoni nuk u lexua. Kontrolloni lejet e mikrofonit.');
+      };
+      rec.onend = () => {
+        setIsDictating(false);
+        speechRecRef.current = null;
+      };
+      speechRecRef.current = rec;
+      setIsDictating(true);
+      rec.start();
+    } catch {
+      setIsDictating(false);
+      toast.error('Diktimi me zë nuk mund të niset tani.');
+    }
+  };
   const [isSubmitting, setIsSubmitting] = useState(false);
   // Held for a beat after success so the progress reads 100% before the receipt appears.
   const [finishing, setFinishing] = useState(false);
@@ -737,6 +800,10 @@ export default function ReportIssue() {
       if (where.status === 'outside') newErrors.location = where.message;
     }
 
+    if (mediaItems.length === 0) {
+      newErrors.media = 'Ngarkoni të paktën 1 foto ose video si dëshmi reale të problemit.';
+    }
+
     if ((!currentUser || currentUser?.role === 'guest') && !isAnonymous) {
       const nameErr = validations.isRequired(guestName, 'Emri dhe Mbiemri') || validations.minLength(guestName, 3, 'Emri dhe Mbiemri');
       if (nameErr) newErrors.guestName = nameErr;
@@ -762,6 +829,37 @@ export default function ReportIssue() {
       return;
     }
     if (isSubmitting) return;
+
+    // Duplicate-Report 60m GPS Radius Guard: prevent citizens from submitting the exact same open problem twice
+    const existingReports = useStore.getState().reports || [];
+    if (coordinates?.[0] && coordinates?.[1]) {
+      const toRad = (deg: number) => (deg * Math.PI) / 180;
+      const distMeters = (lat1: number, lng1: number, lat2: number, lng2: number) => {
+        const R = 6371000;
+        const dLat = toRad(lat2 - lat1);
+        const dLng = toRad(lng2 - lng1);
+        const a =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      };
+      const duplicate = existingReports.find((r) => {
+        if (!r.location?.lat || !r.location?.lng) return false;
+        const st = String(r.status || '').toLowerCase();
+        if (st === 'resolved' || st === 'zgjidhur' || st === 'rejected' || st === 'closed') return false;
+        if (r.category !== (category || 'Të tjera')) return false;
+        return distMeters(coordinates[0], coordinates[1], r.location.lat, r.location.lng) <= 60;
+      });
+      if (duplicate) {
+        const code = duplicate.trackingId || duplicate.id.slice(0, 8).toUpperCase();
+        toast.error(
+          `Ky problem në këtë lokacion (brenda rrezes 60m) është raportuar tashmë (#${code}). Mbështeteni raportin ekzistues në hartë në vend që ta dubloni!`,
+          { duration: 7000 },
+        );
+        return;
+      }
+    }
+
     cancelledRef.current = false;
     setIsSubmitting(true);
     setSubmitStage(dt('Duke verifikuar sesionin...'));
@@ -869,19 +967,35 @@ export default function ReportIssue() {
        * the Track ID screen for a report that was never stored.
        */
       const confirmSubmission = (finalTrackingId: string, finalId: string) => {
-        if (!currentUser || currentUser.role === 'guest') {
-          saveGuestReportHistory({
-            id: finalId,
-            trackingId: finalTrackingId,
-            title: title || 'Raportim i ri',
-            description,
-            category: category || 'Të tjera',
-            topicCategory,
-            status: 'Pending Review',
-            municipality: municipality || 'Prishtinë',
-            createdAt: reportData.createdAt
-          });
-        }
+        const safeMedia = Array.isArray(reportData.media)
+          ? reportData.media
+              .filter((m: { url?: string }) => typeof m?.url === 'string' && !m.url.startsWith('data:'))
+              .slice(0, 10)
+              .map((m: { url: string; type?: string; name?: string }) => ({
+                url: m.url,
+                type: (m.type === 'video' || m.type === 'audio' || m.type === 'document' ? m.type : 'image') as 'image' | 'video' | 'document' | 'audio',
+                name: m.name,
+              }))
+          : [];
+        const safeImages = Array.isArray(reportData.images)
+          ? reportData.images.filter((u: string) => typeof u === 'string' && !u.startsWith('data:')).slice(0, 10)
+          : [];
+        saveGuestReportHistory({
+          id: finalId,
+          trackingId: finalTrackingId,
+          title: title || 'Raportim i ri',
+          description,
+          category: category || 'Të tjera',
+          topicCategory,
+          urgency,
+          address: reportData.location?.address || '',
+          responsibleInstitution: reportData.responsibleInstitution || '',
+          images: safeImages,
+          media: safeMedia,
+          status: 'Pending Review',
+          municipality: municipality || 'Prishtinë',
+          createdAt: reportData.createdAt
+        });
         setSubmittedReportId(finalTrackingId);
         pendingReportIdRef.current = null;
         if (currentUser) addPoints(10);
@@ -1120,16 +1234,24 @@ export default function ReportIssue() {
       )}
 
       {step === 1 && (
-        <div className="au-page mb-5 bg-transparent">
+        <div className="au-page mb-5 bg-transparent space-y-4">
           <AuraHero tone="blue" eyebrow={dt('Raportim qytetar')} icon={Camera} visual={<AuraOrbit core={Camera} />}
             title={dt('Raporto një problem')}
             subtitle={dt('Përshkruani problemin, shënoni vendndodhjen dhe shtoni foto. Do të merrni një Track-ID për ta ndjekur raportin.')} />
+          <CitizenRightsStrip context="report" />
+          <AdBanner
+            position="top"
+            slotIndex={0}
+            slotLabel="Pozicioni 1 · Krye Raportimi"
+            municipality={municipality || undefined}
+            className="max-w-none"
+          />
         </div>
       )}
 
       {step === 1 && (
-        <div className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl p-4 sm:p-8 shadow-sm dark:shadow-none transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
-          <div className="absolute top-0 right-0 bg-indigo-600 text-white px-3 md:px-4 py-1 text-xs md:text-xs font-bold tracking-wide border-b-4 border-l-4 border-slate-900 dark:border-slate-700 rounded-bl-xl rounded-tr-xl">{dt(`Nr: 01`)}
+        <div className="bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[28px] p-5 sm:p-8 shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
+          <div className="absolute top-4 right-4 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-400/25 text-blue-700 dark:text-blue-300 px-3 py-1 text-[11px] font-black tracking-wide">{dt(`Nr: 01`)}
           </div>
 
           <div className="mb-8 md:mb-12">
@@ -1242,7 +1364,7 @@ export default function ReportIssue() {
                      <div className="rounded-2xl border border-emerald-500/30 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 p-4 md:p-5 text-white shadow-lg">
                        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/10">
                          <div className="flex items-center gap-2">
-                           <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" />
+                           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                            <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
                              Gemini AI Forensics
                            </span>
@@ -1280,7 +1402,7 @@ export default function ReportIssue() {
                  }
                  return (
                    <div className={`${isDegradedOnly ? 'bg-amber-950/95 border-amber-400' : 'bg-blue-900 border-emerald-400'} border-l-4 rounded-l-xl p-3 md:p-5 flex gap-3 text-white items-start`}>
-                     <Sparkles className={`w-4 h-4 md:w-5 md:h-5 flex-shrink-0 ${isDegradedOnly ? 'text-amber-300' : 'text-emerald-300'}`} />
+                     <CheckCircle2 className={`w-4 h-4 md:w-5 md:h-5 flex-shrink-0 ${isDegradedOnly ? 'text-amber-300' : 'text-emerald-300'}`} />
                      <p className="text-xs md:text-xs font-bold tracking-wide leading-relaxed">
                        {isScanningNow
                          ? dt('Gemini AI po skanon dëshminë tuaj për autenticitet gjeografik në Kosovë, detektim kundër AI dhe përputhshmëri ligjore...')
@@ -1312,14 +1434,14 @@ export default function ReportIssue() {
                 }
                 setStep(2);
               }}
-              className="w-full flex items-center justify-center gap-3 p-4 md:p-5 font-bold transition tracking-wide text-sm md:text-sm border rounded-xl active:scale-[0.99] mb-8 bg-slate-900 hover:bg-indigo-600 text-white border-slate-200/60 dark:border-white/10 hover:shadow-[0_20px_40px_-10px_rgba(0,0,0,0.08)] hover:shadow-indigo-500/10"
+              className="w-full flex items-center justify-center gap-3 p-4 md:p-5 font-bold transition tracking-wide text-sm md:text-sm border rounded-xl active:scale-[0.99] mb-8 bg-slate-900 hover:bg-blue-600 text-white border-slate-200/60 dark:border-white/10 shadow-xs"
             >{dt(`Vazhdo te hapi tjetër (Konfirmo Lokacionin)`)} <ChevronRight className="w-4 h-4 animate-pulse text-rose-500" />
             </button>
 
             {/* Dynamic & Beautiful Step-by-Step Reporting Guide for Citizens */}
             <div className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-2xl p-6 md:p-8 hover:border-slate-950 transition-colors duration-300">
               <div className="flex items-start gap-3 mb-6 border-b border-slate-200/60 dark:border-white/10 pb-4">
-                <div className="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shadow-[0_8px_30px_rgb(0,0,0,0.04)] dark:shadow-none shadow-indigo-600/20 shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-xs shrink-0">
                   ?
                 </div>
                 <div>
@@ -1389,7 +1511,7 @@ export default function ReportIssue() {
       )}
 
       {step === 2 && !isSubmitting && !finishing && (
-        <form noValidate onSubmit={handleSubmit} className="bg-[var(--color-surface)] dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl p-4 sm:p-8 shadow-sm dark:shadow-none transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
+        <form noValidate onSubmit={handleSubmit} className="bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[28px] p-5 sm:p-8 shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
           {/* Hidden Anti-Spam Honeypot */}
           <div className="sr-only" aria-hidden="true">
             <label htmlFor="report-website">Website</label>
@@ -1403,10 +1525,10 @@ export default function ReportIssue() {
               onChange={(e) => setHoneypotWebsite(e.target.value)}
             />
           </div>
-          <div className="absolute top-0 right-0 bg-indigo-600 text-white px-3 md:px-4 py-1 text-xs md:text-xs font-bold tracking-wide border-b-4 border-l-4 border-slate-900 dark:border-slate-700 rounded-bl-xl rounded-tr-xl">{dt(`Nr: 02`)}
+          <div className="absolute top-4 right-4 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-400/25 text-blue-700 dark:text-blue-300 px-3 py-1 text-[11px] font-black tracking-wide">{dt(`Nr: 02`)}
           </div>
 
-          <div className="mb-8 md:mb-12 flex flex-col md:flex-row items-start md:items-end justify-between gap-6 border-b-2 border-slate-900 pb-6 md:pb-8">
+          <div className="mb-8 md:mb-10 flex flex-col md:flex-row items-start md:items-end justify-between gap-5 border-b border-slate-200/80 dark:border-white/10 pb-6 md:pb-7">
             <div className="w-full">
               <button type="button" onClick={() => setStep(1)} className="text-slate-700 dark:text-slate-200 dark:text-[var(--color-text-muted)] hover:text-indigo-600 flex items-center gap-2 text-xs md:text-xs font-bold tracking-wide mb-4 md:mb-6 transition-colors">
                  <ArrowLeft className="w-4 h-4" />{dt(`Kthehu prapa`)}
@@ -1414,7 +1536,7 @@ export default function ReportIssue() {
               <h1 className="text-[26px] sm:text-[34px] font-bold text-[var(--color-text)] dark:text-white tracking-tight mb-2  uppercase leading-none">{dt(`Specifikat e`)}<br className="hidden md:block" />{dt(`Rastit`)}<span className="text-indigo-600">.</span></h1>
             </div>
             <button type="button" data-tour="report-ai" onClick={analyzeWithAI} className="flex items-center justify-center gap-2 text-xs md:text-xs uppercase font-bold tracking-widest bg-[var(--color-surface)] dark:bg-slate-900 hover:bg-neutral-200 dark:hover:bg-slate-800 text-[var(--color-text)] dark:text-white px-4 md:px-5 py-2.5 md:py-3 border border-slate-200/60 dark:border-white/10 rounded-xl transition-colors whitespace-nowrap group w-full md:w-auto">
-               <Sparkles className="w-3.5 h-3.5 md:w-4 md:h-4 group-hover:text-indigo-600" /> {isAnalyzing ? 'Po përpunohet...' : 'Krijim me AI'}
+               <FileText className="w-3.5 h-3.5 md:w-4 md:h-4 group-hover:text-blue-600" /> {isAnalyzing ? 'Po përpunohet...' : 'Plotësim Automatik'}
             </button>
           </div>
 
@@ -1433,13 +1555,28 @@ export default function ReportIssue() {
             </div>
 
             <div>
-              <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 md:mb-3 border-l-2 border-indigo-600 pl-3">{dt(`Raporti i Detajuar`)}</label>
+              <div className="mb-2 md:mb-3 flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide border-l-2 border-indigo-600 pl-3">{dt(`Raporti i Detajuar`)}</label>
+                <button
+                  type="button"
+                  onClick={toggleVoiceDictation}
+                  className={cn(
+                    'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold transition active:scale-95',
+                    isDictating
+                      ? 'border-rose-500 bg-rose-600 text-white shadow-sm animate-pulse'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/70 dark:border-white/15 dark:bg-slate-800 dark:text-slate-200',
+                  )}
+                >
+                  {isDictating ? <MicOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Mic className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
+                  <span>{isDictating ? 'Duke dëgjuar… (Ndalo)' : 'Dikto me Zë · Shqip'}</span>
+                </button>
+              </div>
               <textarea 
                 required
                 value={description}
                 onChange={(e) => { setDescription(e.target.value); if(errors.description) setErrors({...errors, description: ''}) }}
                 rows={5} 
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors resize-none font-medium text-[var(--color-text)] dark:text-white placeholder:font-normal placeholder:text-neutral-500 font-serif italic text-sm md:text-base rounded-xl", errors.description ? "border-rose-500 focus:border-rose-600" : "border-neutral-300 dark:border-white/15 focus:border-slate-900 dark:focus:border-blue-400")}
+                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors resize-none font-medium text-[var(--color-text)] dark:text-white placeholder:font-normal placeholder:text-neutral-500 text-sm md:text-base rounded-2xl", errors.description ? "border-rose-500 focus:border-rose-600" : "border-slate-200/90 dark:border-white/15 focus:border-blue-500 dark:focus:border-blue-400")}
                 placeholder={dt(`Paraqisni me detaje natyrën e problemit...`)}
               />
               {errors.description && <p data-field-error className="text-rose-600 dark:text-rose-400 text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.description}</p>}
@@ -1868,8 +2005,8 @@ export default function ReportIssue() {
           </div>
 
           {currentUser && (
-            <div className="inline-flex items-center justify-center gap-3 bg-gradient-to-r from-indigo-600 to-blue-700 text-white px-6 md:px-8 py-3 md:py-4 font-bold tracking-wide text-xs md:text-xs mb-8 md:mb-10 w-full rounded-2xl shadow-lg shadow-indigo-600/20">
-              <Sparkles className="w-4 h-4 md:w-5 md:h-5 text-amber-300" />{dt(`Titulli: +10 Pikë Qytetare`)}
+            <div className="inline-flex items-center justify-center gap-3 bg-[#0b1f3a] text-white px-6 md:px-8 py-3 md:py-4 font-bold tracking-wide text-xs md:text-xs mb-8 md:mb-10 w-full rounded-2xl shadow-sm">
+              <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 text-emerald-400" />{dt(`Titulli: +10 Pikë Qytetare`)}
             </div>
           )}
 
@@ -1880,6 +2017,19 @@ export default function ReportIssue() {
             </button>
           </div>
         </div>
+       )}
+
+       {/* Strategic Transparent Partner Slot — Below Form / Receipt (Never Interrupts Input Flow) */}
+       {!isSubmitting && !finishing && (
+         <div className="mt-8">
+           <AdBanner
+             position="banner"
+             slotIndex={1}
+             slotLabel="Pozicioni 2 · Fund Raportimi"
+             municipality={municipality || undefined}
+             className="max-w-none"
+           />
+         </div>
        )}
 
      </motion.div>

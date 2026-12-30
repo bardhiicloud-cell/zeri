@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Home, PlusCircle, Menu, X, ShieldAlert, UserRound,
   LogOut, Search, ChevronRight, ChevronDown, Sun, Moon, MapPin, Building2,
-  Plus, Check, Lightbulb, Vote, Wallet, Sparkles, LogIn, Handshake, Newspaper, Globe, FolderOpen,
+  Plus, Check, Lightbulb, Vote, Wallet, LogIn, Handshake, Newspaper, Globe, FolderOpen, MessageSquare,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStore } from '../../lib/store';
@@ -66,13 +66,14 @@ const QUICK_ACTIONS = [
 
 /** What the centre "+" offers: everything a citizen can send or look up in one tap. */
 const CREATE_ACTIONS = [
+  { id: 'debati', label: 'Debati Qytetar', hint: 'Rrjeti social, Reels, grupe dhe debate publike', icon: MessageSquare, tone: 'from-blue-600 to-slate-900', href: '/debati', raw: true },
   { id: 'pulse', label: 'Pulsi Qytetar Live', hint: 'Radari i raportimeve, indeksi i 38 komunave dhe statusi qytetar', icon: PulseRadarMark, tone: 'from-[#0b1f3a] to-[#1d4ed8]', href: '/pulsi' },
   { id: 'report', label: 'Raporto një problem', hint: 'Dërgo foto dhe vendndodhje te komuna', icon: PlusCircle, tone: 'from-blue-500 to-blue-800', href: '/raporto' },
   { id: 'mine', label: 'Raportet e mia · Track ID', hint: 'Statusi i çdo dërgese; kërkoni edhe me Track ID', icon: FolderOpen, tone: 'from-sky-500 to-cyan-700', href: '/raportet-e-mia' },
   { id: 'news', label: 'Raporto një lajm', hint: 'Dërgo lajm, foto ose video te redaksia', icon: Newspaper, tone: 'from-emerald-500 to-teal-700', href: '/lajmero' },
   { id: 'idea', label: 'Propozo një ide', hint: 'Banka e ideve për përmirësimin e komunës', icon: Lightbulb, tone: 'from-amber-500 to-orange-600', href: '/Idea' },
   { id: 'poll', label: 'Voto në sondazhe', hint: 'Shpreh mendimin për çështje publike', icon: Vote, tone: 'from-rose-500 to-pink-700', href: '/sondazhet' },
-  { id: 'help', label: 'Ndihmë dhe donacione', hint: 'Raste sociale dhe fonde', icon: Wallet, tone: 'from-indigo-500 to-violet-700', href: '/donacion' },
+  { id: 'help', label: 'Ndihmë dhe donacione', hint: 'Raste sociale dhe fonde', icon: Wallet, tone: 'from-blue-600 to-blue-700', href: '/donacion' },
   { id: 'partner', label: 'Bëhuni partner', hint: 'Partneritet dhe reklamim në platformë', icon: Handshake, tone: 'from-orange-500 to-amber-700', href: '/partneret' },
 ] as const;
 
@@ -86,7 +87,7 @@ const HERITAGE_MISSION_LINKS = [
     sub: '10 kapituj të dokumentuar & vendet më të bukura',
     badge: '01',
     tourMenu: '/kosova',
-    emblem: '/heritage/stema-kosoves.png',
+    emblem: '/heritage/stema-kosoves.svg',
     bg: 'border-blue-200/80 bg-gradient-to-r from-[#0a1b4d] to-[#163888] text-white',
   },
   {
@@ -109,7 +110,7 @@ const HERITAGE_MISSION_LINKS = [
 
 /** Module groups, mirroring the desktop sidebar's vocabulary. */
 const GROUP_SPECS: { id: string; title: string; hrefs: string[] }[] = [
-  { id: 'primary', title: 'Kryesore', hrefs: ['/', '/raporto', '/raportet-e-mia', '/harta', '/detailed-registry', '/lajme'] },
+  { id: 'primary', title: 'Kryesore', hrefs: ['/', '/debati', '/raporto', '/raportet-e-mia', '/harta', '/detailed-registry', '/lajme'] },
   { id: 'participate', title: 'Pjesëmarrja qytetare', hrefs: ['/Idea', '/sondazhet', '/projektet'] },
   {
     id: 'services',
@@ -235,7 +236,7 @@ export function MobileNav() {
    * locked scrolling itself would otherwise be unlocked by closing this sheet.
    */
   useEffect(() => {
-    if (!isSheetOpen) return;
+    if (!isSheetOpen && !isCreateOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKeyDown = (event: KeyboardEvent) => {
@@ -246,7 +247,7 @@ export function MobileNav() {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [isSheetOpen]);
+  }, [isSheetOpen, isCreateOpen]);
 
   return (
     <>
@@ -257,7 +258,7 @@ export function MobileNav() {
       */}
       <nav
         aria-label={dt('Navigimi kryesor')}
-        className={cn('fixed inset-x-0 bottom-0 md:hidden', isCreateOpen ? 'z-[46]' : 'z-40')}
+        className={cn('fixed inset-x-0 bottom-0 md:hidden', isCreateOpen ? 'z-[59]' : 'z-40')}
       >
         {/* Gradient scrim: keeps the dock legible over any page content. */}
         <div
@@ -313,14 +314,15 @@ export function MobileNav() {
                       className="absolute inset-0 rounded-[20px] bg-blue-400/40 motion-safe:animate-ping motion-safe:[animation-duration:3.2s]"
                     />
                   )}
-                  <motion.span
+                  <span
                     aria-hidden="true"
-                    animate={{ rotate: isCreateOpen ? 135 : 0 }}
-                    transition={{ type: 'spring', stiffness: 380, damping: 26 }}
-                    className="relative flex"
+                    className={cn(
+                      'relative flex transition-transform duration-150 ease-out will-change-transform',
+                      isCreateOpen ? 'rotate-[135deg]' : 'rotate-0',
+                    )}
                   >
                     <Plus className="h-7 w-7" strokeWidth={2.4} />
-                  </motion.span>
+                  </span>
                 </button>
               </li>
 
@@ -355,10 +357,10 @@ export function MobileNav() {
         </div>
       </nav>
 
-      {/* Create menu: rises from the centre button, one staggered card per action. */}
+      {/* Create menu: single GPU-composited sheet (zero mobile stagger lag, above BackToTop & Guide). */}
       <AnimatePresence>
         {isCreateOpen && (
-          <div className="fixed inset-0 z-[45] md:hidden">
+          <div className="fixed inset-0 z-[58] md:hidden">
             <motion.button
               type="button"
               aria-label={dt('Mbyll')}
@@ -366,38 +368,46 @@ export function MobileNav() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2 }}
-              className="absolute inset-0 bg-slate-950/55 md:backdrop-blur-md"
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              style={{ willChange: 'opacity' }}
+              className="absolute inset-0 bg-slate-950/60"
             />
-            <div className="absolute inset-x-0 bottom-0 px-4 pb-[calc(max(env(safe-area-inset-bottom),0.5rem)+5.5rem)]">
-              {/* Eight actions: on a short phone the list scrolls instead of running off the top. */}
-              <ul role="menu" aria-label={dt('Krijo')} data-tour="create-menu" className="mx-auto flex max-h-[calc(100dvh-9rem)] max-w-md flex-col gap-2 overflow-y-auto overscroll-contain">
-                {CREATE_ACTIONS.map((action, index) => (
-                  <motion.li
-                    key={action.id}
-                    role="none"
-                    initial={{ opacity: 0, y: 36, scale: 0.92 }}
-                    animate={{ opacity: 1, y: 0, scale: 1, transition: { type: 'spring', stiffness: 420, damping: 30, delay: (CREATE_ACTIONS.length - 1 - index) * 0.045 } }}
-                    exit={{ opacity: 0, y: 24, scale: 0.96, transition: { duration: 0.14, delay: index * 0.02 } }}
-                  >
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 px-3.5 pb-[calc(max(env(safe-area-inset-bottom),0.5rem)+6.4rem)]">
+              <motion.ul
+                role="menu"
+                aria-label={dt('Krijo')}
+                data-tour="create-menu"
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 14 }}
+                transition={{ duration: 0.17, ease: [0.22, 1, 0.36, 1] }}
+                style={{ willChange: 'transform, opacity' }}
+                className="pointer-events-auto mx-auto flex max-h-[calc(100dvh-10.5rem)] max-w-md flex-col gap-2 overflow-y-auto overscroll-contain rounded-3xl pb-2"
+              >
+                {CREATE_ACTIONS.map((action) => (
+                  <li key={action.id} role="none">
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => startCreate(action.href)}
-                      className="group flex w-full items-center gap-3 rounded-2xl border border-white/60 bg-white/95 p-2.5 text-left shadow-[0_16px_40px_-18px_rgba(15,23,42,0.55)] transition-transform active:scale-[0.98] dark:border-white/10 dark:bg-slate-900/95"
+                      className="group flex w-full items-center gap-3 rounded-2xl border border-slate-200/80 bg-white p-2.5 text-left shadow-sm transition-transform duration-100 active:scale-[0.985] dark:border-white/10 dark:bg-slate-900"
                     >
-                      <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-gradient-to-br text-white shadow-sm', action.tone)}>
+                      <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-gradient-to-br text-white shadow-xs', action.tone)}>
                         <action.icon className="h-5 w-5" aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-black text-slate-900 dark:text-white">{dt(action.label)}</span>
-                        <span className="block truncate text-xs font-medium text-slate-600 dark:text-slate-400">{dt(action.hint)}</span>
+                        <span className="block truncate text-[14.5px] font-black text-slate-900 dark:text-white">
+                          {'raw' in action && action.raw ? action.label : dt(action.label)}
+                        </span>
+                        <span className="block truncate text-xs font-medium text-slate-600 dark:text-slate-400">
+                          {'raw' in action && action.raw ? action.hint : dt(action.hint)}
+                        </span>
                       </span>
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 transition-transform group-active:translate-x-0.5 dark:text-slate-600" aria-hidden="true" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600" aria-hidden="true" />
                     </button>
-                  </motion.li>
+                  </li>
                 ))}
-              </ul>
+              </motion.ul>
             </div>
           </div>
         )}
@@ -410,31 +420,34 @@ export function MobileNav() {
             role="dialog"
             aria-modal="true"
             aria-label={dt('Menuja')}
-            className="fixed inset-0 z-50 md:hidden"
+            className="fixed inset-0 z-[65] md:hidden"
           >
             <motion.button
               type="button"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{ duration: 0.16, ease: 'easeOut' }}
+              style={{ willChange: 'opacity' }}
               onClick={close}
               aria-label={dt('Mbyll menunë')}
-              className="absolute inset-0 bg-slate-950/60 md:backdrop-blur-sm"
+              className="absolute inset-0 bg-slate-950/60"
             />
 
             <motion.div
               initial={{ y: '100%' }}
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
-              transition={{ type: 'spring', duration: 0.34, bounce: 0 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              style={{ willChange: 'transform' }}
               drag="y"
               dragConstraints={{ top: 0, bottom: 0 }}
-              dragElastic={{ top: 0, bottom: 0.4 }}
+              dragElastic={{ top: 0, bottom: 0.35 }}
               onDragEnd={(_, info) => {
                 // A deliberate downward flick dismisses; a small wobble does not.
-                if (info.offset.y > 120 || info.velocity.y > 700) close();
+                if (info.offset.y > 110 || info.velocity.y > 650) close();
               }}
-              className="absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl dark:border-white/10 dark:bg-slate-900"
+              className="absolute inset-x-0 bottom-0 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-[28px] border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-xl dark:border-white/10 dark:bg-slate-900"
             >
               {/* Drag handle */}
               <div className="flex justify-center pt-2.5" aria-hidden="true">
@@ -740,7 +753,7 @@ export function MobileNav() {
                     id="mobile-actions-heading"
                     className="mb-2 flex items-center gap-2 px-1 text-xs font-black uppercase tracking-[0.16em] text-slate-400"
                   >
-                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
                     {dt('Veprime të shpejta')}
                   </h3>
                   <div className="grid grid-cols-4 gap-2">

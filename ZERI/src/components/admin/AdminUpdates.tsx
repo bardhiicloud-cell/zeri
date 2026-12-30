@@ -8,7 +8,6 @@ import {
   FileText,
   HeartPulse,
   Megaphone,
-  Sparkles,
   Vote,
 } from 'lucide-react';
 import { collection, onSnapshot, query, orderBy, limit } from 'firebase/firestore';
@@ -104,7 +103,6 @@ export default function AdminUpdates({ onTabChange }: { onTabChange: (tab: strin
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
           <div>
             <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-[11px] font-black uppercase tracking-[0.25em] text-rose-300">
-              <Sparkles className="w-3.5 h-3.5" />
               Admin Update Center
             </div>
             <h2 className="mt-4 text-3xl font-black tracking-tight text-white">Përditësimet administrative në kohë reale</h2>

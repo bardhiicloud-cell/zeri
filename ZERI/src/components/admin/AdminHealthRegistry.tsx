@@ -674,8 +674,7 @@ export default function AdminHealthRegistry() {
       ) : (
       <>
       {/* Top Header Card */}
-      <div className="relative isolate overflow-hidden rounded-[2rem] border border-slate-700 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white shadow-[0_28px_80px_-40px_rgba(15,23,42,0.8)] sm:p-7 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-cyan-400/10 blur-3xl" />
+      <div className="relative isolate overflow-hidden rounded-[2rem] border border-slate-700 bg-slate-900 p-5 text-white shadow-lg sm:p-7 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-rose-400/10 text-rose-300 ring-1 ring-rose-300/10">
@@ -737,6 +736,48 @@ export default function AdminHealthRegistry() {
             <span className="ml-1.5">{dt('Printo Raport')}</span>
           </button>
         </div>
+      </div>
+
+      {/* 1-Click Medical Triage Queue Bar (Instant Stage Switching for Health Admins) */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/85 bg-white p-2.5 shadow-2xs dark:border-white/10 dark:bg-slate-900">
+        {([
+          { id: 'all', urg: 'all', label: 'Të gjitha', count: cases.length },
+          { id: 'pending', urg: 'all', label: 'Në pritje', count: cases.filter((c) => c.status === 'pending').length },
+          { id: 'all', urg: 'Urgjente', label: 'Urgjente', count: cases.filter((c) => c.urgency === 'Urgjente').length },
+          { id: 'verified', urg: 'all', label: 'Të verifikuara', count: cases.filter((c) => c.status === 'verified').length },
+          { id: 'resolved', urg: 'all', label: 'Të trajtuara', count: cases.filter((c) => c.status === 'resolved').length },
+          { id: 'rejected', urg: 'all', label: 'Të refuzuara', count: cases.filter((c) => c.status === 'rejected').length },
+        ] as const).map((pill) => {
+          const active = selectedStatus === pill.id && selectedUrgency === pill.urg;
+          return (
+            <button
+              key={`${pill.id}-${pill.urg}`}
+              type="button"
+              onClick={() => {
+                setSelectedStatus(pill.id);
+                setSelectedUrgency(pill.urg);
+              }}
+              className={cn(
+                'inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold transition',
+                active
+                  ? pill.urg === 'Urgjente'
+                    ? 'bg-rose-600 text-white shadow-xs'
+                    : 'bg-blue-600 text-white shadow-xs'
+                  : 'bg-slate-50 text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700',
+              )}
+            >
+              <span>{pill.label}</span>
+              <span
+                className={cn(
+                  'rounded-full px-1.5 py-0.5 font-mono text-[10px] font-black',
+                  active ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
+                )}
+              >
+                {pill.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {isLoadingCases && (
@@ -932,7 +973,7 @@ export default function AdminHealthRegistry() {
                             if (!ai) return null;
                             return (
                               <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${ai.degraded ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'}`}>
-                                <ShieldCheck className="h-3 w-3" />AI {typeof ai.score === 'number' ? `${ai.score}%` : 'OK'}
+                                <ShieldCheck className="h-3 w-3" />Verifikim {typeof ai.score === 'number' ? `${ai.score}%` : 'OK'}
                               </span>
                             );
                           })()}
@@ -1033,9 +1074,77 @@ export default function AdminHealthRegistry() {
                         )}
                       </td>
 
-                      {/* Action buttons */}
+                      {/* Action buttons — Report-Style Stage Approval Pipeline */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {caseStatus === 'pending' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await updateDoc(doc(db, 'healthRegistry', c.id), {
+                                    status: 'verified',
+                                    verifiedAt: new Date().toISOString(),
+                                    verifiedBy: currentUser?.name || 'Staf',
+                                  });
+                                  setCases((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: 'verified' } : x)));
+                                  toast.success('Rasti shëndetësor u aprovua (Verifikuar).');
+                                } catch {
+                                  toast.error('Aprovimi nuk u ruajt.');
+                                }
+                              }}
+                              className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-[11px] inline-flex items-center gap-1 transition"
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Aprovo</span>
+                            </button>
+                          )}
+
+                          {caseStatus === 'verified' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  await updateDoc(doc(db, 'healthRegistry', c.id), {
+                                    status: 'resolved',
+                                    treatedAt: new Date().toISOString(),
+                                  });
+                                  setCases((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: 'resolved' } : x)));
+                                  toast.success('Rasti u shënua si i trajtuar.');
+                                } catch {
+                                  toast.error('Përditësimi nuk u ruajt.');
+                                }
+                              }}
+                              className="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-[11px] inline-flex items-center gap-1 transition"
+                            >
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Trajtuar</span>
+                            </button>
+                          )}
+
+                          {caseStatus !== 'rejected' && caseStatus !== 'resolved' && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const reason = window.prompt('Arsyeja e refuzimit të rastit shëndetësor:');
+                                if (!reason || reason.trim().length < 3) return;
+                                try {
+                                  await updateDoc(doc(db, 'healthRegistry', c.id), {
+                                    status: 'rejected',
+                                    rejectionReason: reason.trim(),
+                                  });
+                                  setCases((prev) => prev.map((x) => (x.id === c.id ? { ...x, status: 'rejected' } : x)));
+                                  toast.success('Rasti u refuzua.');
+                                } catch {
+                                  toast.error('Refuzimi nuk u ruajt.');
+                                }
+                              }}
+                              className="px-2 py-1.5 border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 rounded-lg font-bold text-[11px] transition"
+                            >
+                              Refuzo
+                            </button>
+                          )}
+
                           <button
                             onClick={() => handleOpenInspect(c)}
                             className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg font-bold text-[11px] inline-flex items-center gap-1 transition"

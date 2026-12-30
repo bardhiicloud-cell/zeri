@@ -101,6 +101,74 @@ export function getAdSectionFromPath(path: string): string {
   return 'ballina';
 }
 
+/**
+ * Exact live ad positions available on each monetizable page/section.
+ * Every position listed here corresponds to a real <AdBanner /> or CornerSponsorWidget
+ * rendered on that page so admins only choose positions that actually appear live.
+ */
+export const SECTION_AD_POSITIONS: Record<string, readonly string[]> = {
+  all: ['top', 'inline', 'feed', 'sidebar', 'vertical', 'article', 'banner', 'corner'],
+  ballina: ['top', 'inline', 'banner', 'corner'],
+  pulsi: ['banner', 'corner'],
+  lajme: ['top', 'sidebar', 'feed', 'article', 'banner', 'corner'],
+  lajmero: ['top', 'banner', 'corner'],
+  raportimet: ['feed', 'sidebar', 'vertical', 'banner', 'corner'],
+  harta: ['top', 'banner', 'corner'],
+  komunat: ['top', 'inline', 'banner', 'corner'],
+  statistikat: ['top', 'inline', 'banner', 'corner'],
+  shendetesia: ['top', 'inline', 'banner', 'corner'],
+  sondazhet: ['top', 'inline', 'banner', 'corner'],
+  donacione: ['top', 'inline', 'banner', 'corner'],
+  sherbimet: ['top', 'inline', 'banner', 'corner'],
+  projektet: ['banner', 'corner'],
+  idea: ['banner', 'corner'],
+  numrat: ['top', 'inline', 'banner', 'corner'],
+  trackid: ['banner', 'corner'],
+  kosova: ['banner', 'corner'],
+  transparenca: ['top', 'banner', 'corner'],
+};
+
+export interface AdSectionPreviewMeta {
+  path: string;
+  pageTitle: string;
+  pageSubtitle: string;
+  layout: 'standard' | 'registry' | 'news' | 'map' | 'health';
+}
+
+export const AD_SECTION_PREVIEW_META: Record<string, AdSectionPreviewMeta> = {
+  all: { path: '/', pageTitle: 'Gjithë Platforma (Global)', pageSubtitle: 'Shfaqet në çdo faqe që ka këtë hapësirë', layout: 'standard' },
+  ballina: { path: '/', pageTitle: 'Ballina · Zëri i Qytetarëve', pageSubtitle: 'Pulsi ditor, 38 komunat dhe raportimet kryesore', layout: 'standard' },
+  pulsi: { path: '/pulsi', pageTitle: 'Pulsi Qytetar Live', pageSubtitle: 'Rrjedha e drejtpërdrejtë e aktiviteteve qytetare', layout: 'standard' },
+  lajme: { path: '/lajme', pageTitle: 'Lajme & Redaksia', pageSubtitle: 'Artikujt e verifikuar dhe raportimet nga terreni', layout: 'news' },
+  lajmero: { path: '/lajmero', pageTitle: 'Lajmëro Një Lajm', pageSubtitle: 'Dërgo lajm ose njoftim nga lagjja jote', layout: 'standard' },
+  raportimet: { path: '/regjistri', pageTitle: 'Regjistri i Raporteve', pageSubtitle: 'Të gjitha raportimet publike me filtra komunalë', layout: 'registry' },
+  harta: { path: '/harta', pageTitle: 'Harta Interaktive e Kosovës', pageSubtitle: 'Pikat e problemeve në kohë reale në 38 komuna', layout: 'map' },
+  komunat: { path: '/komunat', pageTitle: '38 Komunat e Kosovës', pageSubtitle: 'Pasqyra e komunave dhe performanca lokale', layout: 'standard' },
+  statistikat: { path: '/statistikat', pageTitle: 'Statistikat & Analiza', pageSubtitle: 'Të dhëna transparente dhe krahasime komunale', layout: 'standard' },
+  shendetesia: { path: '/shendetesia', pageTitle: 'Regjistri Shëndetësor', pageSubtitle: 'Rastet mjekësore, spitalet dhe ndihma shëndetësore', layout: 'health' },
+  sondazhet: { path: '/sondazhet', pageTitle: 'Sondazhet Publike', pageSubtitle: 'Votimi qytetar për çështjet kryesore lokale', layout: 'standard' },
+  donacione: { path: '/donacion', pageTitle: 'Ndihma & Donacione', pageSubtitle: 'Fushata humanitare të verifikuara · 0% komision', layout: 'standard' },
+  sherbimet: { path: '/sherbimet', pageTitle: 'Shërbimet Qytetare', pageSubtitle: 'Udhëzues dhe shërbime publike për qytetarët', layout: 'standard' },
+  projektet: { path: '/projektet', pageTitle: 'Projektet Qytetare', pageSubtitle: 'Iniciativa të përbashkëta për përmirësimin e qytetit', layout: 'standard' },
+  idea: { path: '/idea', pageTitle: 'Banka e Ideve', pageSubtitle: 'Propozime dhe ide të qytetarëve për komunitetin', layout: 'standard' },
+  numrat: { path: '/kontakt-numrat', pageTitle: 'Numrat & Institucionet', pageSubtitle: 'Kontaktet emergjente dhe institucionet publike', layout: 'standard' },
+  trackid: { path: '/raportet-e-mia', pageTitle: 'Raportet e Mia & Track ID', pageSubtitle: 'Gjurmimi i drejtpërdrejtë i statusit të raportimit', layout: 'standard' },
+  kosova: { path: '/kosova', pageTitle: 'Kosova — Turizmi & Trashëgimia', pageSubtitle: 'Historia, monumentet dhe guidat kulturore', layout: 'standard' },
+  transparenca: { path: '/transparenca', pageTitle: 'Qendra e Transparencës', pageSubtitle: 'Raporte mujore dhe auditim publik i platformës', layout: 'standard' },
+};
+
+/** Returns the exact list of ad positions supported on a given section/page. */
+export function getAllowedPositionsForSection(section?: string): string[] {
+  const normalized = !section || section === 'global' ? 'all' : section.toLowerCase() === 'news' ? 'lajme' : section;
+  return [...(SECTION_AD_POSITIONS[normalized] ?? SECTION_AD_POSITIONS.all)];
+}
+
+/** Returns preview metadata for a section/page. */
+export function getAdSectionPreviewMeta(section?: string): AdSectionPreviewMeta {
+  const normalized = !section || section === 'global' ? 'all' : section.toLowerCase() === 'news' ? 'lajme' : section;
+  return AD_SECTION_PREVIEW_META[normalized] ?? AD_SECTION_PREVIEW_META.ballina;
+}
+
 /** Returns the human-readable Albanian label for a stored ad section key. */
 export function getAdSectionLabel(section?: string): string {
   if (!section || section === 'all' || section === 'global') {

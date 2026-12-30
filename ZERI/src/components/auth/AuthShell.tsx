@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Megaphone, MapPinned, ShieldCheck } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { ArrowLeft, Award, Eye, EyeOff, MapPinned, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
 import { BrandLockup, BrandMark } from '@/src/components/BrandLogo';
 import { cn } from '@/src/lib/utils';
 
 const POINTS = [
-  { icon: Megaphone, title: 'Raporto', text: 'Dërgo çdo problem te institucioni përgjegjës.' },
-  { icon: MapPinned, title: 'Ndiq', text: 'Shiko statusin e raportit deri në zgjidhje.' },
-  { icon: ShieldCheck, title: 'Vendos', text: 'Voto në sondazhe dhe merr pjesë në debat.' },
+  { icon: MapPinned, title: '38 Komuna të Lidhura', text: 'Raporto çdo problem me Track ID dhe ndiq zgjidhjen hap pas hapi.' },
+  { icon: Award, title: 'Një Llogari e Unifikuar', text: 'Qasje automatike në Zëri i Qytetarëve, Debati Qytetar, Reels dhe Grupe.' },
+  { icon: ShieldCheck, title: 'Privatësi & Siguri 0% EXIF', text: 'Të dhënat mbrohen sipas Ligjit 06/L-082 dhe fjalëkalimet kriptohen plotësisht.' },
 ];
 
 interface AuthShellProps {
@@ -19,63 +20,134 @@ interface AuthShellProps {
   footer?: React.ReactNode;
 }
 
-/** Shared split layout for login and register: brand panel on the left, form card on the right. */
+/** Premium Apple / Stripe-grade split layout for Login & Multi-Step Register. */
 export function AuthShell({ title, subtitle, onBack, backLabel, children, footer }: AuthShellProps) {
+  const { pathname } = useLocation();
+  const isRegister = pathname.includes('/register');
+
   return (
-    <div className="min-h-screen w-full lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] bg-[#050b18] text-white font-sans">
-      {/* Brand panel */}
-      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden p-14 xl:p-20 border-r border-white/5">
-        <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_30%_20%,rgba(34,211,238,0.14),transparent_55%),radial-gradient(ellipse_at_80%_90%,rgba(37,99,235,0.22),transparent_55%)]" />
-        {/* Skyline only (the cover's own wordmark is cropped out so the logo never appears twice). */}
-        <img src="/cover-city.jpg" alt="" aria-hidden="true" className="absolute inset-x-0 bottom-0 h-44 w-full object-cover opacity-80" style={{ objectPosition: '60% 30%', filter: 'brightness(1.25) saturate(1.2)', WebkitMaskImage: 'linear-gradient(to top, black 30%, transparent)', maskImage: 'linear-gradient(to top, black 30%, transparent)' }} />
-        <div aria-hidden="true" className="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(rgba(255,255,255,.6)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.6)_1px,transparent_1px)] [background-size:48px_48px]" />
-        <div className="relative"><BrandLockup size="lg" /></div>
-        <div className="relative max-w-md drop-shadow-[0_2px_12px_rgba(0,0,0,0.6)]">
-          <div className="mb-6 h-px w-16 bg-gradient-to-r from-cyan-400 to-transparent" />
-          <h2 className="text-3xl xl:text-4xl font-bold leading-tight tracking-tight">
-            {dt('Së bashku për një Kosovë më të mirë')}<span className="text-cyan-400">.</span>
-          </h2>
-          <ul className="mt-10 space-y-5">
+    <div className="min-h-screen w-full bg-[#f4f6fb] font-sans text-slate-900 dark:bg-[#040914] dark:text-white lg:grid lg:grid-cols-2">
+      {/* Left Brand Panel (Desktop) — Balanced Architectural Showcase */}
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-[#050f24] via-[#0a214a] to-[#12397d] p-12 text-white lg:flex xl:p-16">
+        {/* Subtle architectural grid lines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.6) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <Link to="/" className="transition hover:opacity-90">
+            <BrandLockup size="lg" />
+          </Link>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-cyan-200 backdrop-blur-sm">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+            <span>38 Komunat · Live</span>
+          </span>
+        </div>
+
+        <div className="relative z-10 mx-auto w-full max-w-lg space-y-7">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.16em] text-cyan-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <span>Republika e Kosovës · Platforma Qytetare</span>
+            </span>
+            <h2 className="mt-4 font-serif text-4xl font-black leading-[1.08] tracking-tight xl:text-[42px]">
+              Kjo është Platforma Jote.
+              <br />
+              <span className="text-cyan-300">Zëri yt ka peshë.</span>
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-blue-100/80">
+              Identiteti i unifikuar qytetar që të lidh drejtpërdrejt me komunën tënde, raportimet transparente dhe rrjetin social Debati Qytetar.
+            </p>
+          </div>
+
+          <ul className="space-y-3">
             {POINTS.map(({ icon: Icon, title: t, text }) => (
-              <li key={t} className="flex items-start gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-300/20 bg-cyan-400/10 text-cyan-300">
+              <li
+                key={t}
+                className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.06] p-4 backdrop-blur-sm transition hover:border-white/20 hover:bg-white/[0.09]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/25 text-cyan-200 ring-1 ring-white/15">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span>
-                  <span className="block text-sm font-bold text-white">{dt(t)}</span>
-                  <span className="block text-sm leading-relaxed text-slate-400">{dt(text)}</span>
-                </span>
+                <div>
+                  <span className="block text-sm font-black text-white">{t}</span>
+                  <span className="mt-0.5 block text-xs leading-relaxed text-blue-100/80">{text}</span>
+                </div>
               </li>
             ))}
           </ul>
         </div>
-        <p className="relative text-xs text-slate-500">© {new Date().getFullYear()} {dt('Zëri Qytetarëve · Republika e Kosovës')}</p>
+
+        <div className="relative z-10 flex items-center justify-between text-xs text-blue-200/70">
+          <span>© {new Date().getFullYear()} {dt('Zëri Qytetarëve · Republika e Kosovës')}</span>
+          <div className="flex items-center gap-4">
+            <Link to="/privatesia" className="hover:text-white">Privatësia</Link>
+            <Link to="/kushtet-e-perdorimit" className="hover:text-white">Kushtet</Link>
+          </div>
+        </div>
       </aside>
 
-      {/* Form panel */}
-      <main className="relative flex min-h-screen items-center justify-center px-4 py-20 sm:px-8 lg:min-h-0 lg:py-12">
-        <div aria-hidden="true" className="absolute inset-0 lg:hidden bg-[radial-gradient(ellipse_at_50%_0%,rgba(34,211,238,0.14),transparent_60%)]" />
+      {/* Right Form Panel */}
+      <main className="relative flex min-h-screen flex-col items-center justify-center px-4 py-14 sm:px-8 lg:min-h-0 lg:py-10">
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="absolute left-4 top-4 z-20 inline-flex min-h-10 items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 text-xs font-bold text-slate-200 transition-colors hover:bg-white/10 sm:left-8 sm:top-8"
+            className="absolute left-4 top-4 z-20 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200 sm:left-8 sm:top-7"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {backLabel}
           </button>
         )}
-        <div className="relative z-10 w-full max-w-[26rem]">
-          <div className="mb-8 flex flex-col items-center lg:hidden">
-            <BrandMark className="h-20 w-20 drop-shadow-[0_0_28px_rgba(34,211,238,0.45)]" />
-            <div className="mt-3 text-3xl font-black leading-none tracking-[0.14em]">ZËRI</div>
-            <div className="mt-1.5 text-xs font-semibold uppercase tracking-[0.45em] text-cyan-300">Qytetarëve</div>
+
+        <div className="relative z-10 w-full max-w-[460px]">
+          {/* Mobile Brand Header */}
+          <div className="mb-6 flex flex-col items-center lg:hidden">
+            <Link to="/" className="flex flex-col items-center">
+              <BrandMark className="h-14 w-14" />
+              <div className="mt-2 text-xl font-black tracking-tight text-slate-900 dark:text-white">Zëri i Qytetarëve</div>
+              <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-blue-600 dark:text-cyan-400">Republika e Kosovës</div>
+            </Link>
           </div>
-          <div className="rounded-3xl border border-white/10 bg-slate-900/70 p-6 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.8)] backdrop-blur-xl sm:p-8">
-            <h1 className="text-2xl font-black tracking-tight sm:text-[1.65rem]">{title}</h1>
-            {subtitle && <p className="mt-1.5 text-sm leading-relaxed text-slate-400">{subtitle}</p>}
+
+          <div className="rounded-[28px] border border-slate-200/90 bg-white p-6 shadow-[0_24px_64px_-24px_rgba(15,23,42,0.16)] sm:p-9 dark:border-white/10 dark:bg-slate-900">
+            {/* Clean Segmented Switcher: Hyr | Krijo Llogari */}
+            <div className="mb-6 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800/90">
+              <Link
+                to="/login"
+                className={cn(
+                  'flex min-h-11 items-center justify-center rounded-xl text-xs font-black transition',
+                  !isRegister
+                    ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-900 dark:text-white'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300',
+                )}
+              >
+                Hyr
+              </Link>
+              <Link
+                to="/register"
+                className={cn(
+                  'flex min-h-11 items-center justify-center rounded-xl text-xs font-black transition',
+                  isRegister
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-300',
+                )}
+              >
+                Krijo Llogari
+              </Link>
+            </div>
+
+            <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-[26px] dark:text-white">{title}</h1>
+            {subtitle && <p className="mt-1.5 text-xs leading-relaxed text-slate-500 sm:text-sm dark:text-slate-400">{subtitle}</p>}
             <div className="mt-6">{children}</div>
           </div>
-          {footer && <div className="mt-6 text-center text-sm text-slate-400">{footer}</div>}
+
+          {footer && <div className="mt-5 text-center text-xs font-semibold text-slate-500 dark:text-slate-400">{footer}</div>}
         </div>
       </main>
     </div>
@@ -90,7 +162,7 @@ interface AuthFieldProps extends Omit<React.InputHTMLAttributes<HTMLInputElement
   action?: React.ReactNode;
 }
 
-/** Labelled input with leading icon and inline error; labels stay visible so the form reads at a glance. */
+/** Labelled input with leading icon and inline error. */
 export function AuthField({ label, icon: Icon, error, hint, action, id, type, ...input }: AuthFieldProps) {
   const fieldId = id ?? `f-${label.replace(/\W+/g, '-').toLowerCase()}`;
   const isPassword = type === 'password';
@@ -98,11 +170,11 @@ export function AuthField({ label, icon: Icon, error, hint, action, id, type, ..
   return (
     <div>
       <div className="mb-1.5 flex items-center justify-between">
-        <label htmlFor={fieldId} className="text-xs font-bold text-slate-300">{label}</label>
+        <label htmlFor={fieldId} className="text-xs font-bold text-slate-700 dark:text-slate-300">{label}</label>
         {action}
       </div>
       <div className="group relative">
-        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-500 transition-colors group-focus-within:text-cyan-300" />
+        <Icon className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-blue-600 dark:group-focus-within:text-cyan-400" />
         <input
           id={fieldId}
           type={isPassword && showPassword ? 'text' : type}
@@ -110,10 +182,10 @@ export function AuthField({ label, icon: Icon, error, hint, action, id, type, ..
           aria-describedby={error ? `${fieldId}-err` : undefined}
           {...input}
           className={cn(
-            'h-12 w-full rounded-xl border bg-slate-950/60 pl-11 text-sm font-medium text-white! outline-none transition-colors placeholder:text-slate-500 [color-scheme:dark]',
+            'h-12 w-full rounded-xl border bg-slate-50/90 pl-11 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 dark:bg-slate-800/80 dark:text-white dark:placeholder:text-slate-500',
             isPassword ? 'pr-11' : 'pr-4',
-            'focus:border-cyan-400/70 focus:ring-4 focus:ring-cyan-400/10',
-            error ? 'border-rose-400/60' : 'border-white/10 hover:border-white/20'
+            'focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/12 dark:focus:bg-slate-900',
+            error ? 'border-rose-400 bg-rose-50/40 dark:bg-rose-950/20' : 'border-slate-200 hover:border-slate-300 dark:border-white/10 dark:hover:border-white/20',
           )}
         />
         {isPassword && (
@@ -121,13 +193,13 @@ export function AuthField({ label, icon: Icon, error, hint, action, id, type, ..
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             aria-label={showPassword ? dt('Fshih fjalëkalimin') : dt('Shfaq fjalëkalimin')}
-            className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-white/10 hover:text-white"
+            className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
           >
             {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         )}
       </div>
-      {error && <p id={`${fieldId}-err`} role="alert" className="mt-1.5 text-xs font-semibold text-rose-300">{error}</p>}
+      {error && <p id={`${fieldId}-err`} role="alert" className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300">{error}</p>}
       {!error && hint}
     </div>
   );
@@ -135,23 +207,23 @@ export function AuthField({ label, icon: Icon, error, hint, action, id, type, ..
 
 export function AuthError({ children }: { children: React.ReactNode }) {
   return (
-    <div role="alert" className="mb-5 rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs font-semibold leading-relaxed text-rose-200">
+    <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold leading-relaxed text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
       {children}
     </div>
   );
 }
 
 export const authPrimaryBtn =
-  'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-sm font-bold text-white shadow-[0_8px_24px_-8px_rgba(14,165,233,0.6)] transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-black text-white shadow-sm shadow-blue-600/20 transition hover:bg-blue-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50';
 export const authGoogleBtn =
-  'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-white/10 bg-white text-sm font-bold text-slate-900 transition-colors hover:bg-slate-100 dark:hover:bg-slate-100 disabled:opacity-50';
+  'flex h-12 w-full items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 dark:border-white/15 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700 disabled:opacity-50';
 export const authGhostBtn =
-  'flex h-12 w-full items-center justify-center rounded-xl border border-white/10 bg-white/5 text-sm font-bold text-slate-100 transition-colors hover:bg-white/10';
+  'flex h-11 w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10';
 
 export function AuthDivider({ children }: { children: React.ReactNode }) {
   return (
-    <div className="my-5 flex items-center gap-3 text-xs font-bold uppercase tracking-widest text-slate-400">
-      <span className="h-px flex-1 bg-white/10" />{children}<span className="h-px flex-1 bg-white/10" />
+    <div className="my-5 flex items-center gap-3 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+      <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />{children}<span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
     </div>
   );
 }
