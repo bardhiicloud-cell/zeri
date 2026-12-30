@@ -125,22 +125,27 @@ export function DebatiMessagingModule({
     [groups, selectedGroupId],
   );
 
-  // Load group chat messages when a group chat is selected
+  // Load and live-sync group chat messages when a group chat is selected
   useEffect(() => {
     if (!identity || !selectedGroupId) {
       setGroupMessages([]);
       return;
     }
     let alive = true;
-    void fetchGroupChat(selectedGroupId)
-      .then((msgs) => {
-        if (alive) setGroupMessages(msgs);
-      })
-      .catch(() => {
-        if (alive) setGroupMessages([]);
-      });
+    const sync = () => {
+      void fetchGroupChat(selectedGroupId)
+        .then((msgs) => {
+          if (alive) setGroupMessages(msgs);
+        })
+        .catch(() => {});
+    };
+    sync();
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') sync();
+    }, 6000);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
   }, [identity, selectedGroupId]);
 
@@ -631,9 +636,10 @@ export function DebatiMessagingModule({
               ) : (
                 groupMessages.map((m) => {
                   const mine = m.senderId === identity.uid;
-                  const isAudio = Boolean(
-                    m.attachmentUrl && /\.(webm|mp3|wav|ogg|m4a)/i.test(m.attachmentName || m.attachmentUrl),
-                  );
+                  const refName = (m.attachmentName || m.attachmentUrl || '').toLowerCase();
+                  const isAudio = Boolean(m.attachmentUrl && /mesazh-zanor-|\.(mp3|wav|ogg|m4a)(\?|$)/i.test(refName));
+                  const isVideo = Boolean(m.attachmentUrl && !isAudio && /\.(mp4|mov|m4v|webm)(\?|$)/i.test(refName));
+                  const isImage = Boolean(m.attachmentUrl && /\.(jpg|jpeg|png|webp|gif|avif)(\?|$)/i.test(refName));
                   return (
                     <div key={m.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                       <div
@@ -653,6 +659,10 @@ export function DebatiMessagingModule({
                         {m.attachmentUrl &&
                           (isAudio ? (
                             <audio controls src={m.attachmentUrl} className="mt-1.5 h-8 w-52 max-w-full" />
+                          ) : isVideo ? (
+                            <video controls playsInline src={m.attachmentUrl} className="mt-1.5 max-h-56 rounded-xl bg-black" />
+                          ) : isImage ? (
+                            <img src={m.attachmentUrl} alt="" loading="lazy" className="mt-1.5 max-h-56 rounded-xl object-cover" />
                           ) : (
                             <a
                               href={m.attachmentUrl}
@@ -823,8 +833,10 @@ export function DebatiMessagingModule({
                         }`}
                       >
                         {m.imageUrl &&
-                          (/\.(webm|mp3|wav|ogg|m4a)(\?|$)/i.test(m.imageUrl) ? (
+                          (/mesazh-zanor-|\.(mp3|wav|ogg|m4a)(\?|$)/i.test(m.imageUrl) ? (
                             <audio controls src={m.imageUrl} className="mb-1.5 h-8 w-52 max-w-full" />
+                          ) : /\.(mp4|mov|m4v|webm)(\?|$)/i.test(m.imageUrl) ? (
+                            <video controls playsInline src={m.imageUrl} className="mb-1.5 max-h-60 rounded-xl bg-black" />
                           ) : (
                             <img
                               src={m.imageUrl}

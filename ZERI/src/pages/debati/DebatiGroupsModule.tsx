@@ -18,8 +18,10 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
+import { useStore } from '../../lib/store';
 import {
   createDebatiGroup,
+  createDebatiPost,
   DEBATI_CATEGORIES,
   fetchDebatiFeed,
   fetchDebatiGroups,
@@ -51,7 +53,10 @@ export function DebatiGroupsModule({
   onGroupsUpdated,
   onRequireAuth,
 }: Props) {
+  const currentUser = useStore((s) => s.currentUser);
   const [groups, setGroups] = useState<DebatiGroup[]>([]);
+  const [groupPostText, setGroupPostText] = useState('');
+  const [groupPosting, setGroupPosting] = useState(false);
   const [memberships, setMemberships] = useState<Record<string, { role: string; status: string }>>({});
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(initialGroupId);
   const [groupTab, setGroupTab] = useState<'posts' | 'subgroups' | 'chat' | 'members' | 'rules'>('posts');
@@ -138,6 +143,12 @@ export function DebatiGroupsModule({
       void fetchGroupChat(selectedGroup.id).then(setChatMessages);
       void fetchGroupMembers(selectedGroup.id).then(setGroupMembers);
     }
+    const timer = setInterval(() => {
+      if (identity && document.visibilityState === 'visible') {
+        void fetchGroupChat(selectedGroup.id).then(setChatMessages).catch(() => {});
+      }
+    }, 6000);
+    return () => clearInterval(timer);
   }, [selectedGroup, identity]);
 
   const groupById = useMemo(() => {
@@ -494,9 +505,57 @@ export function DebatiGroupsModule({
 
           {groupTab === 'posts' && (
             <div className="space-y-3">
+              {memberships[selectedGroup.id]?.status === 'active' && (
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!identity) return onRequireAuth();
+                    if (!groupPostText.trim()) return;
+                    setGroupPosting(true);
+                    try {
+                      await createDebatiPost({
+                        content: groupPostText.trim(),
+                        postType: 'discussion',
+                        category: selectedGroup.category || 'Komunitete Lokale',
+                        municipality: selectedGroup.municipality || 'Gjithë Kosova',
+                        visibility: 'group',
+                        groupId: selectedGroup.id,
+                        currentUser,
+                      });
+                      setGroupPostText('');
+                      toast.success(`U publikua në "${selectedGroup.name}".`);
+                      const updated = await fetchDebatiFeed({ groupId: selectedGroup.id });
+                      setGroupPosts(updated);
+                    } catch (err) {
+                      toast.error((err as Error)?.message || 'Publikimi në grup dështoi.');
+                    } finally {
+                      setGroupPosting(false);
+                    }
+                  }}
+                  className="rounded-2xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <textarea
+                    value={groupPostText}
+                    onChange={(e) => setGroupPostText(e.target.value)}
+                    rows={2}
+                    placeholder={`Shkruani një postim ose njoftim në "${selectedGroup.name}"...`}
+                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                  />
+                  <div className="mt-2 flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={groupPosting || !groupPostText.trim()}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" /> {groupPosting ? 'Duke publikuar...' : 'Publiko në Grup'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
               {groupPosts.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
-                  Ende nuk ka postime brenda këtij grupi. Zgjidhni këtë grup te fusha e postimit në Ballinë për të ndarë njoftimin e parë!
+                  Ende nuk ka postime brenda këtij grupi. Bëhuni anëtari i parë që ndan një diskutim!
                 </div>
               ) : (
                 groupPosts.map((p) => (
@@ -507,7 +566,19 @@ export function DebatiGroupsModule({
                       {p.authorVerified && <DebatiVerifiedTick size={14} />}
                       <span className="text-[11px] text-slate-400">· {formatRelativeSq(p.createdAtMs)}</span>
                     </div>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{p.content}</p>
+                    {p.content && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{p.content}</p>
+                    )}
+                    {p.mediaUrls?.length > 0 && (
+                      <div className={`mt-2.5 grid gap-2 ${p.mediaUrls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                        {p.mediaUrls.map((u, idx) => (
+                          <img key={idx} src={u} alt="" loading="lazy" className="max-h-72 w-full rounded-xl object-cover" />
+                        ))}
+                      </div>
+                    )}
+                    {p.videoUrl && (
+                      <video src={p.videoUrl} controls preload="metadata" className="mt-2.5 max-h-80 w-full rounded-xl bg-black" />
+                    )}
                   </div>
                 ))
               )}
@@ -538,16 +609,28 @@ export function DebatiGroupsModule({
                           <span className="text-[10px] text-slate-400">{formatRelativeSq(m.createdAtMs)}</span>
                         </div>
                         {m.text && <p className="mt-0.5 text-slate-700 dark:text-slate-200">{m.text}</p>}
-                        {m.attachmentUrl && (
-                          <a
-                            href={m.attachmentUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline"
-                          >
-                            <Paperclip className="h-3.5 w-3.5" /> {m.attachmentName || 'Hap skedarin e bashkëngjitur'}
-                          </a>
-                        )}
+                        {m.attachmentUrl && (() => {
+                          const refName = (m.attachmentName || m.attachmentUrl).toLowerCase();
+                          if (/mesazh-zanor-|\.(mp3|wav|ogg|m4a)(\?|$)/i.test(refName)) {
+                            return <audio controls src={m.attachmentUrl} className="mt-1.5 h-8 w-56 max-w-full" />;
+                          }
+                          if (/\.(mp4|mov|m4v|webm)(\?|$)/i.test(refName)) {
+                            return <video controls playsInline src={m.attachmentUrl} className="mt-1.5 max-h-56 rounded-xl bg-black" />;
+                          }
+                          if (/\.(jpg|jpeg|png|webp|gif|avif)(\?|$)/i.test(refName)) {
+                            return <img src={m.attachmentUrl} alt="" loading="lazy" className="mt-1.5 max-h-56 rounded-xl object-cover" />;
+                          }
+                          return (
+                            <a
+                              href={m.attachmentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-1 inline-flex items-center gap-1 text-blue-600 hover:underline"
+                            >
+                              <Paperclip className="h-3.5 w-3.5" /> {m.attachmentName || 'Hap skedarin e bashkëngjitur'}
+                            </a>
+                          );
+                        })()}
                       </div>
                     </div>
                   ))

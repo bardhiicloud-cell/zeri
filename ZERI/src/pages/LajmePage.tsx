@@ -5,6 +5,7 @@ import {
   Newspaper, Search, Calendar, MapPin, Share2,
   ArrowRight, Link2, ArrowLeft, Clock3, Mail, Copy, Info,
   Sun, Moon, Play, Pause, Megaphone, SlidersHorizontal,
+  Bookmark, Volume2, Square, MessageSquare, CheckCircle2,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useThemePreference } from '../lib/themePreference';
@@ -26,6 +27,7 @@ import { BackLink } from '../components/BackLink';
 import { DEMO_NEWS } from '../lib/demoNews';
 import { layoutNews } from '../lib/newsPlacement';
 import { HTML_LANG_TAGS, readStoredLanguage } from '../lib/languageConstants';
+import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 
 const ALBANIAN_MONTHS = ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'];
 
@@ -90,10 +92,19 @@ export default function LajmePage() {
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [tickerPaused, setTickerPaused] = useState(false);
-  const [selectedStream, setSelectedStream] = useState<'all' | 'news' | 'notices'>('all');
+  const [selectedStream, setSelectedStream] = useState<'all' | 'news' | 'notices' | 'saved'>('all');
   const [selectedTopic, setSelectedTopic] = useState('all');
   const [selectedOrigin, setSelectedOrigin] = useState<NewsOrigin>('all');
+  const [selectedMunicipalityFilter, setSelectedMunicipalityFilter] = useState<string>('all');
   const [archivePage, setArchivePage] = useState(1);
+  const [savedNewsIds, setSavedNewsIds] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('zeri_saved_news_v1') || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [speakingArticleId, setSpeakingArticleId] = useState<string | null>(null);
   /**
    * `linked` is the editorial value that was missing entirely: a reader can ask
    * "show me only the notices that are attached to citizen reports", and a
@@ -183,12 +194,58 @@ export default function LajmePage() {
   const editorialArticles = allNews.filter(item => item.category !== 'Njoftim Zyrtar');
   const officialNotices = allNews.filter(item => item.category === 'Njoftim Zyrtar');
 
+  const toggleSaveNews = (articleId: string) => {
+    setSavedNewsIds((prev) => {
+      const exists = prev.includes(articleId);
+      const next = exists ? prev.filter((id) => id !== articleId) : [articleId, ...prev];
+      try {
+        localStorage.setItem('zeri_saved_news_v1', JSON.stringify(next));
+      } catch {
+        // storage full or restricted
+      }
+      toast.success(exists ? 'Lajmi u hoq nga të ruajturat.' : 'Lajmi u ruajt në listën tuaj të leximit.');
+      return next;
+    });
+  };
+
+  const toggleSpeakArticle = (article: NewsArticle) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      toast.error('Shfletuesi juaj nuk mbështet leximin me zë.');
+      return;
+    }
+    if (speakingArticleId === article.id) {
+      window.speechSynthesis.cancel();
+      setSpeakingArticleId(null);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(
+      `${article.title}. ${article.summary}. ${article.content}`,
+    );
+    const lang = readStoredLanguage();
+    utter.lang = HTML_LANG_TAGS[lang] || 'sq-AL';
+    utter.rate = 1;
+    utter.onend = () => setSpeakingArticleId(null);
+    utter.onerror = () => setSpeakingArticleId(null);
+    setSpeakingArticleId(article.id);
+    window.speechSynthesis.speak(utter);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [activeArticle?.id]);
+
   const filteredNews = useMemo(() => {
     return allNews.filter(item => {
       const isOfficialNotice = item.category === 'Njoftim Zyrtar';
       const matchStream = selectedStream === 'all'
         || (selectedStream === 'news' && !isOfficialNotice)
-        || (selectedStream === 'notices' && isOfficialNotice);
+        || (selectedStream === 'notices' && isOfficialNotice)
+        || (selectedStream === 'saved' && savedNewsIds.includes(item.id));
       const matchTopic = selectedTopic === 'all' || item.category === selectedTopic;
       const matchOrigin = selectedOrigin === 'all' || originOfCategory(item.category) === selectedOrigin;
       const query = searchQuery.toLowerCase();
@@ -197,14 +254,17 @@ export default function LajmePage() {
                           item.summary.toLowerCase().includes(query) ||
                           item.municipality.toLowerCase().includes(query);
       const matchScope = !scopeToMine || !mineMunicipality || scopeKey(item.municipality) === scopeKey(mineMunicipality);
+      const matchMuniDropdown =
+        selectedMunicipalityFilter === 'all' ||
+        scopeKey(item.municipality) === scopeKey(selectedMunicipalityFilter);
       const answerStatus = answerStatusFor(item);
       const matchResolution =
         resolutionFilter === 'all' ||
         (resolutionFilter === 'resolved' && answerStatus === 'resolved') ||
         (resolutionFilter === 'unresolved' && answerStatus === 'unresolved');
-      return matchStream && matchTopic && matchOrigin && matchSearch && matchScope && matchResolution;
+      return matchStream && matchTopic && matchOrigin && matchSearch && matchScope && matchMuniDropdown && matchResolution;
     });
-  }, [allNews, searchQuery, selectedStream, selectedTopic, selectedOrigin, scopeToMine, mineMunicipality, resolutionFilter, answerStatusFor]);
+  }, [allNews, searchQuery, selectedStream, selectedTopic, selectedOrigin, scopeToMine, mineMunicipality, selectedMunicipalityFilter, savedNewsIds, resolutionFilter, answerStatusFor]);
 
   const handleShare = (item: NewsArticle) => {
     setSharingArticle(item);
@@ -251,6 +311,7 @@ export default function LajmePage() {
     { id: 'all', label: 'Të gjitha', count: allNews.length },
     { id: 'news', label: 'Lajmet', count: editorialArticles.length },
     { id: 'notices', label: 'Njoftimet', count: officialNotices.length },
+    { id: 'saved', label: 'Të ruajtura', count: allNews.filter((a) => savedNewsIds.includes(a.id)).length },
   ];
 
   /**
@@ -333,6 +394,7 @@ export default function LajmePage() {
     setSelectedStream('all');
     setSelectedTopic('all');
     setSelectedOrigin('all');
+    setSelectedMunicipalityFilter('all');
     setResolutionFilter('all');
     setSearchQuery('');
     setScopeToMine(false);
@@ -435,6 +497,7 @@ export default function LajmePage() {
           <nav aria-label="Navigimi i shpejtë" className="hidden items-center gap-1 lg:flex">
             {[
               { to: '/', label: 'Ballina' },
+              { to: '/debati', label: 'Debati Qytetar' },
               { to: '/pulsi', label: 'Pulsi Live' },
               { to: '/harta', label: 'Harta' },
               { to: '/komunat', label: 'Komunat' },
@@ -570,6 +633,21 @@ export default function LajmePage() {
                 className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 dark:border-white/10 dark:bg-white/5 dark:text-white dark:focus:bg-white/10"
               />
             </div>
+
+            <select
+              aria-label={dt('Filtro sipas komunës')}
+              value={selectedMunicipalityFilter}
+              onChange={(e) => {
+                setSelectedMunicipalityFilter(e.target.value);
+                if (e.target.value !== 'all') setScopeToMine(false);
+              }}
+              className="h-10 shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 outline-none transition focus:border-blue-500 focus:bg-white dark:border-white/10 dark:bg-white/5 dark:text-white"
+            >
+              <option value="all">{dt('38 Komunat (Të gjitha)')}</option>
+              {KOSOVO_MUNICIPALITIES.map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
 
             <Link
               to="/lajmero"
@@ -1158,7 +1236,22 @@ export default function LajmePage() {
                   <span>{formatNewsDate(news.date)}</span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleSaveNews(news.id)}
+                    title={savedNewsIds.includes(news.id) ? 'Hiq nga të ruajturat' : 'Ruaj lajmin'}
+                    aria-label={savedNewsIds.includes(news.id) ? 'Hiq nga të ruajturat' : 'Ruaj lajmin'}
+                    className={cn(
+                      'cursor-pointer rounded-lg p-1.5 transition-colors',
+                      savedNewsIds.includes(news.id)
+                        ? 'bg-blue-50 text-blue-600 dark:bg-blue-500/20 dark:text-sky-300'
+                        : 'text-slate-600 hover:bg-slate-100 hover:text-blue-600 dark:text-slate-400 dark:hover:bg-slate-800',
+                    )}
+                  >
+                    <Bookmark className={cn('w-3.5 h-3.5', savedNewsIds.includes(news.id) && 'fill-current')} />
+                  </button>
+
                   <button
                     onClick={() => handleShare(news)}
                     title={dt('Shpërndaj në të gjitha platformat')}
@@ -1280,6 +1373,44 @@ export default function LajmePage() {
                   <span className="hidden text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400 sm:inline">{readProgress}%</span>
                   <button
                     type="button"
+                    onClick={() => toggleSpeakArticle(activeArticle)}
+                    aria-label={speakingArticleId === activeArticle.id ? 'Ndalo leximin me zë' : 'Dëgjo lajmin me zë'}
+                    title={speakingArticleId === activeArticle.id ? 'Ndalo leximin me zë' : 'Dëgjo lajmin me zë'}
+                    className={cn(
+                      'inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-black transition',
+                      speakingArticleId === activeArticle.id
+                        ? 'border-rose-500 bg-rose-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200',
+                    )}
+                  >
+                    {speakingArticleId === activeArticle.id ? (
+                      <>
+                        <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                        <span className="hidden sm:inline">Ndalo</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span className="hidden sm:inline">Dëgjo</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSaveNews(activeArticle.id)}
+                    aria-label={savedNewsIds.includes(activeArticle.id) ? 'Hiq nga të ruajturat' : 'Ruaj lajmin'}
+                    title={savedNewsIds.includes(activeArticle.id) ? 'Hiq nga të ruajturat' : 'Ruaj lajmin'}
+                    className={cn(
+                      'grid h-10 w-10 place-items-center rounded-xl border transition',
+                      savedNewsIds.includes(activeArticle.id)
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200',
+                    )}
+                  >
+                    <Bookmark className={cn('h-4 w-4', savedNewsIds.includes(activeArticle.id) && 'fill-current')} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => setReaderTextSize(s => s === 'normal' ? 'large' : 'normal')}
                     aria-label="Ndrysho madhësinë e tekstit"
                     title="Ndrysho madhësinë e tekstit"
@@ -1393,20 +1524,58 @@ export default function LajmePage() {
                     ))}
                   </aside>
 
-                  {!!activeArticle.relatedReportIds?.length && (
-                    <div className="mt-6 flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
-                      <Link2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                      Ky njoftim lidhet me {activeArticle.relatedReportIds.length} raportime qytetare.
-                    </div>
-                  )}
+                  {!!activeArticle.relatedReportIds?.length && (() => {
+                    const ids = activeArticle.relatedReportIds ?? [];
+                    const linkedReports = reports.filter(
+                      (r) => ids.includes(r.id) || (r.trackingId && ids.includes(r.trackingId)),
+                    );
+                    return (
+                      <div className="mt-6 space-y-3 rounded-2xl border border-blue-200/80 bg-blue-50/70 p-4 text-sm text-blue-950 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-100">
+                        <div className="flex items-center gap-2 font-bold">
+                          <Link2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-sky-400" aria-hidden="true" />
+                          <span>Ky publikim lidhet drejtpërdrejt me {ids.length} raportime qytetare:</span>
+                        </div>
+                        {linkedReports.length > 0 && (
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            {linkedReports.map((rep) => (
+                              <Link
+                                key={rep.id}
+                                to={`/harta?report=${encodeURIComponent(rep.id)}`}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-blue-200/70 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100"
+                              >
+                                <span className="truncate">{rep.title}</span>
+                                <span className={cn(
+                                  'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-bold',
+                                  rep.status === 'Resolved'
+                                    ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                    : 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300',
+                                )}>
+                                  {rep.status === 'Resolved' && <CheckCircle2 className="h-3 w-3" />}
+                                  {rep.status === 'Resolved' ? 'Zgjidhur' : 'Në proces'}
+                                </span>
+                              </Link>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
 
-                  {/* Call to action */}
+                  {/* Call to action + Direct Debati Qytetar Discussion Bridge */}
                   <section className="relative mt-8 overflow-hidden rounded-3xl border border-blue-800/40 bg-gradient-to-br from-[#0b2b57] to-[#14408a] p-6 text-white sm:p-8">
                     <p className="text-xs font-black uppercase tracking-[0.2em] text-blue-200">{dt('Zëri juaj ka rëndësi')}</p>
-                    <h2 className="mt-2 font-serif text-2xl font-black leading-tight sm:text-3xl">{dt('Keni një problem në komunën tuaj?')}</h2>
-                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100">{dt('Raportojeni dhe ndiqeni me Track-ID derisa të zgjidhet.')}</p>
+                    <h2 className="mt-2 font-serif text-2xl font-black leading-tight sm:text-3xl">{dt('Diskutoni ose raportoni në komunën tuaj')}</h2>
+                    <p className="mt-2 max-w-xl text-sm leading-relaxed text-blue-100">{dt('Ndani mendimin tuaj me komunitetin në Debati Qytetar ose raportoni një çështje me kod zyrtar Track-ID.')}</p>
                     <div className="mt-5 flex flex-wrap gap-3">
-                      <Link to="/raporto" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-xs font-black text-[#0b2b57] transition hover:bg-blue-50">{dt('Raporto një problem')} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
+                      <Link
+                        to={`/debati?discuss=${encodeURIComponent(activeArticle.title)}&link=${encodeURIComponent(articleUrl)}&muni=${encodeURIComponent(activeArticle.municipality)}`}
+                        className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-5 text-xs font-black text-[#0b2b57] transition hover:bg-blue-50"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{dt('Diskuto në Debati Qytetar')}</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
+                      <Link to="/raporto" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-xs font-bold md:backdrop-blur transition hover:bg-white/20">{dt('Raporto një problem')}</Link>
                       <Link to="/lajmero" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-xs font-bold md:backdrop-blur transition hover:bg-white/20">{dt('Lajmëro: dërgo një lajm')}</Link>
                       <Link to="/harta" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-xs font-bold md:backdrop-blur transition hover:bg-white/20">{dt('Shiko hartën')}</Link>
                     </div>

@@ -180,6 +180,31 @@ export function DebatiFeedAndStories({
     setActiveFilter(savedOnlyMode ? 'saved' : 'for_you');
   }, [savedOnlyMode]);
 
+  // Pre-fill composer from /lajme "Diskuto në Debati Qytetar" deep-link (?discuss=...&link=...&muni=...)
+  // and auto-open shared post threads (?post=<postId>)
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const discuss = params.get('discuss');
+      const link = params.get('link');
+      const muni = params.get('muni');
+      const postId = params.get('post');
+      if (discuss) {
+        setContent((prev) => prev || `Diskutim mbi lajmin: "${discuss}"\nÇfarë mendoni?`);
+        if (link) setLinkUrl(link);
+        if (muni && muni !== 'Gjithë Kosova') {
+          setMunicipality(muni);
+          setLocationAttached(true);
+        }
+      }
+      if (postId) {
+        setOpenCommentsId(postId);
+      }
+    } catch {
+      // ignore malformed URL params
+    }
+  }, []);
+
   const loadFeed = useCallback(async () => {
     setLoading(true);
     try {
