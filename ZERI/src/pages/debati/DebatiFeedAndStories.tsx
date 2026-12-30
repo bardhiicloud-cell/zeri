@@ -16,7 +16,8 @@ import {
   MapPin,
   MessageCircle,
   Music2,
-  PlayCircle,
+  Pause,
+  Play,
   Plus,
   Repeat2,
   Send,
@@ -58,7 +59,13 @@ import {
   type DebatiPost,
 } from '../../lib/debati/debatiClient';
 import { DebatiAvatar, DebatiVerifiedTick, formatRelativeSq, SponsoredTag } from './DebatiBadge';
-import { AudioAndMusicPicker, PHOTO_FILTERS, PHOTO_RATIOS, PhotoQuickToolbar } from './DebatiMediaStudio';
+import {
+  AudioAndMusicPicker,
+  PHOTO_FILTERS,
+  PHOTO_RATIOS,
+  PhotoQuickToolbar,
+  type SelectedMusicTrack,
+} from './DebatiMediaStudio';
 import { extractYouTubeVideoId } from './DebatiReelsModule';
 
 interface Props {
@@ -127,6 +134,9 @@ export function DebatiFeedAndStories({
   const [showYoutubeMusic, setShowYoutubeMusic] = useState(false);
   const [youtubeUrl, setYoutubeUrl] = useState('');
   const [audioCredit, setAudioCredit] = useState('');
+  const [selectedPostMusic, setSelectedPostMusic] = useState<SelectedMusicTrack | null>(null);
+  const [playingPostAudioId, setPlayingPostAudioId] = useState<string | null>(null);
+  const feedAudioRef = useRef<HTMLAudioElement | null>(null);
   const [copyrightDeclared, setCopyrightDeclared] = useState(true);
   const [showPollBuilder, setShowPollBuilder] = useState(false);
   const [pollQuestion, setPollQuestion] = useState('');
@@ -245,6 +255,9 @@ export function DebatiFeedAndStories({
         linkUrl: linkUrl.trim() || undefined,
         youtubeUrl: youtubeUrl.trim() || undefined,
         audioCredit: audioCredit.trim() || undefined,
+        audioUrl: selectedPostMusic?.previewUrl || undefined,
+        audioArtwork: selectedPostMusic?.artwork || undefined,
+        audioStartSec: selectedPostMusic?.startSec ?? 0,
         copyrightDeclared,
         pollOptions: showPollBuilder ? pollOptions : undefined,
         pollQuestion: showPollBuilder ? pollQuestion : undefined,
@@ -258,6 +271,7 @@ export function DebatiFeedAndStories({
       setShowYoutubeMusic(false);
       setYoutubeUrl('');
       setAudioCredit('');
+      setSelectedPostMusic(null);
       setShowPollBuilder(false);
       setPollQuestion('');
       setPollOptions(['', '']);
@@ -513,6 +527,7 @@ export function DebatiFeedAndStories({
                   <AudioAndMusicPicker
                     audioCredit={audioCredit}
                     onAudioCreditChange={setAudioCredit}
+                    onMusicTrackSelected={setSelectedPostMusic}
                     showYoutubeTab={false}
                   />
                   <label className="flex items-center gap-2 px-1 text-[11px] text-slate-600 dark:text-slate-300">
@@ -940,7 +955,7 @@ export function DebatiFeedAndStories({
             {savedOnlyMode ? 'Ende nuk keni ruajtur asnjë postim' : 'Bëhuni zëri i parë në këtë rrjedhë'}
           </h3>
           <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Ndani një foto nga qyteti, një video nga YouTube me muzikë të licencuar ose hapni një sondazh qytetar.
+            Ndani një foto ose video me muzikë në sfond, apo hapni një sondazh qytetar.
           </p>
           {!savedOnlyMode && (
             <div className="mt-5 flex flex-wrap justify-center gap-2">
@@ -951,13 +966,15 @@ export function DebatiFeedAndStories({
               >
                 <ImageIcon className="h-3.5 w-3.5" /> Publiko Foto
               </button>
-              <button
-                type="button"
-                onClick={() => setShowYoutubeMusic(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <PlayCircle className="h-3.5 w-3.5 text-rose-600" /> Shto YouTube / Muzikë
-              </button>
+              {videosEnabled && (
+                <button
+                  type="button"
+                  onClick={() => vidInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  <Video className="h-3.5 w-3.5 text-indigo-600" /> Publiko Video
+                </button>
+              )}
               {pollsEnabled && (
                 <button
                   type="button"
@@ -1198,15 +1215,57 @@ export function DebatiFeedAndStories({
                     </div>
                   )}
 
-                  {/* Audio / Music Copyright Credit Pill */}
+                  {/* Interactive TikTok / Instagram Background Music Pill */}
                   {post.audioCredit && (
-                    <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      <Music2 className="h-3.5 w-3.5 text-blue-600" />
-                      <span>{post.audioCredit}</span>
-                      {post.copyrightDeclared && (
-                        <span title="Të drejtat e autorit të deklaruara">
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                        </span>
+                    <div className="mt-2.5 flex items-center gap-2">
+                      {post.audioUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (playingPostAudioId === post.id) {
+                              feedAudioRef.current?.pause();
+                              setPlayingPostAudioId(null);
+                              return;
+                            }
+                            feedAudioRef.current?.pause();
+                            const audio = new Audio(post.audioUrl!);
+                            audio.currentTime = post.audioStartSec || 0;
+                            audio.onended = () => setPlayingPostAudioId(null);
+                            feedAudioRef.current = audio;
+                            setPlayingPostAudioId(post.id);
+                            void audio.play().catch(() => setPlayingPostAudioId(null));
+                          }}
+                          className={`inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                            playingPostAudioId === post.id
+                              ? 'border-blue-500 bg-blue-600 text-white shadow-xs'
+                              : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                          }`}
+                        >
+                          {post.audioArtwork ? (
+                            <img src={post.audioArtwork} alt="" className="h-4 w-4 shrink-0 rounded-full object-cover" />
+                          ) : (
+                            <Music2 className="h-3.5 w-3.5 shrink-0 text-current" />
+                          )}
+                          {playingPostAudioId === post.id ? (
+                            <Pause className="h-3 w-3 shrink-0" />
+                          ) : (
+                            <Play className="h-3 w-3 shrink-0" />
+                          )}
+                          <span className="truncate">{post.audioCredit}</span>
+                          {post.copyrightDeclared && (
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                          )}
+                        </button>
+                      ) : (
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                          <Music2 className="h-3.5 w-3.5 text-blue-600" />
+                          <span>{post.audioCredit}</span>
+                          {post.copyrightDeclared && (
+                            <span title="Të drejtat e autorit të deklaruara">
+                              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}

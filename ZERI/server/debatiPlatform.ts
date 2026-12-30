@@ -545,6 +545,12 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       const linkUrl = isHttpsOrLocalUrl(body.linkUrl) ? String(body.linkUrl) : null;
       const youtubeUrl = isHttpsOrLocalUrl(body.youtubeUrl) ? String(body.youtubeUrl) : null;
       const audioCredit = clip(body.audioCredit, 120) || null;
+      const audioUrl = isHttpsOrLocalUrl(body.audioUrl) ? String(body.audioUrl).slice(0, 600) : null;
+      const audioArtwork = isHttpsOrLocalUrl(body.audioArtwork) ? String(body.audioArtwork).slice(0, 600) : null;
+      const audioStartSec =
+        typeof body.audioStartSec === 'number' && Number.isFinite(body.audioStartSec)
+          ? Math.max(0, Math.min(60, Math.round(body.audioStartSec)))
+          : 0;
       const copyrightDeclared = body.copyrightDeclared === true;
       const quotePostId = isSafeDocId(body.quotePostId) ? String(body.quotePostId) : null;
 
@@ -629,6 +635,9 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
         linkUrl,
         youtubeUrl,
         audioCredit,
+        audioUrl,
+        audioArtwork,
+        audioStartSec,
         copyrightDeclared,
         poll,
         quotePostId,
@@ -780,6 +789,9 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
           linkUrl: data.linkUrl ? String(data.linkUrl) : null,
           youtubeUrl: data.youtubeUrl ? String(data.youtubeUrl) : null,
           audioCredit: data.audioCredit ? String(data.audioCredit) : null,
+          audioUrl: data.audioUrl ? String(data.audioUrl) : null,
+          audioArtwork: data.audioArtwork ? String(data.audioArtwork) : null,
+          audioStartSec: typeof data.audioStartSec === 'number' ? data.audioStartSec : 0,
           copyrightDeclared: data.copyrightDeclared === true,
           poll: data.poll ?? null,
           quoteSnapshot: data.quoteSnapshot ?? null,

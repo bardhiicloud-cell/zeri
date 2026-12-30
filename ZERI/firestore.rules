@@ -699,7 +699,17 @@ service cloud.firestore {
                        request.resource.data.coverPath is string &&
                        request.resource.data.coverPath.matches('forum_reels/' + request.auth.uid + '/.+'))) &&
                     (!('audioTitle' in request.resource.data) ||
-                      (request.resource.data.audioTitle is string && request.resource.data.audioTitle.size() <= 80)) &&
+                      (request.resource.data.audioTitle is string && request.resource.data.audioTitle.size() <= 120)) &&
+                    (!('audioUrl' in request.resource.data) ||
+                      (request.resource.data.audioUrl is string && request.resource.data.audioUrl.size() <= 600)) &&
+                    (!('audioArtwork' in request.resource.data) ||
+                      (request.resource.data.audioArtwork is string && request.resource.data.audioArtwork.size() <= 600)) &&
+                    (!('audioStartSec' in request.resource.data) ||
+                      (request.resource.data.audioStartSec is number && request.resource.data.audioStartSec >= 0 && request.resource.data.audioStartSec <= 60)) &&
+                    (!('audioVolume' in request.resource.data) ||
+                      (request.resource.data.audioVolume is number && request.resource.data.audioVolume >= 0 && request.resource.data.audioVolume <= 100)) &&
+                    (!('filterCss' in request.resource.data) ||
+                      (request.resource.data.filterCss is string && request.resource.data.filterCss.size() <= 80)) &&
                     request.resource.data.caption is string &&
                     request.resource.data.caption.size() <= 300 &&
                     request.resource.data.hashtags is list &&
@@ -712,7 +722,8 @@ service cloud.firestore {
                     request.resource.data.createdAt == request.time &&
                     request.resource.data.keys().hasOnly([
                       'authorId', 'authorName', 'authorAvatar', 'mediaUrl', 'mediaPath',
-                      'coverUrl', 'coverPath', 'audioTitle',
+                      'coverUrl', 'coverPath', 'audioTitle', 'audioUrl', 'audioArtwork',
+                      'audioStartSec', 'audioVolume', 'filterCss',
                       'mediaType', 'caption', 'hashtags', 'durationSec', 'isHidden',
                       'likedBy', 'createdAt'
                     ]);

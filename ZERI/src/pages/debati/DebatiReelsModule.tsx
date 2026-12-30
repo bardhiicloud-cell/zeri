@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -10,9 +10,11 @@ import {
 } from 'firebase/firestore';
 import {
   Bookmark,
+  Check,
   ChevronDown,
   ChevronUp,
   Clapperboard,
+  Disc3,
   Eye,
   Flag,
   Heart,
@@ -24,8 +26,10 @@ import {
   Send,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Upload,
+  UserPlus,
   Volume2,
   VolumeX,
   X,
@@ -46,9 +50,14 @@ import {
   type ReelReportReason,
   type ReelsCursor,
 } from '../../lib/reels';
-import type { DebatiIdentity } from '../../lib/debati/debatiClient';
+import { setFollowUser, type DebatiIdentity } from '../../lib/debati/debatiClient';
 import { DebatiAvatar, formatRelativeSq } from './DebatiBadge';
-import { AudioAndMusicPicker, VideoCoverScrubber } from './DebatiMediaStudio';
+import {
+  AudioAndMusicPicker,
+  PHOTO_FILTERS,
+  VideoCoverScrubber,
+  type SelectedMusicTrack,
+} from './DebatiMediaStudio';
 
 interface Props {
   identity: DebatiIdentity | null;
@@ -64,6 +73,8 @@ interface ReelComment {
   text: string;
   createdAtMs: number;
 }
+
+type ReelFeedTab = 'for_you' | 'latest' | 'trending';
 
 export function extractYouTubeVideoId(raw: string): string | null {
   try {
@@ -87,8 +98,17 @@ export function extractYouTubeVideoId(raw: string): string | null {
   }
 }
 
+function formatMediaTime(sec: number): string {
+  if (!Number.isFinite(sec) || sec < 0) return '0:00';
+  const s = Math.floor(sec);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+const QUICK_COMMENT_EMOJIS = ['❤️', '🔥', '👏', '😂', '😮', '🙌'] as const;
+
 export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Props) {
   const [reels, setReels] = useState<Reel[]>([]);
+  const [feedTab, setFeedTab] = useState<ReelFeedTab>('for_you');
   const [activeIndex, setActiveIndex] = useState(0);
   const [cursor, setCursor] = useState<ReelsCursor>(null);
   const [done, setDone] = useState(false);
@@ -96,6 +116,12 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [muted, setMuted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
+  const [holdingFast, setHoldingFast] = useState(false);
+  const [progressPct, setProgressPct] = useState(0);
+  const [currentTimeSec, setCurrentTimeSec] = useState(0);
+  const [durationSecState, setDurationSecState] = useState(0);
+  const [captionExpanded, setCaptionExpanded] = useState(false);
+  const [followedAuthors, setFollowedAuthors] = useState<Record<string, boolean>>({});
   const [savedReelIds, setSavedReelIds] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(`debati_saved_reels_${identity?.uid ?? 'guest'}`) || '[]');
@@ -105,19 +131,23 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   });
   const [doubleTapHeart, setDoubleTapHeart] = useState(false);
 
-  // Live Comments Drawer for current Reel
+  // Live Comments Drawer & TikTok Sound Drawer
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [soundDrawerOpen, setSoundDrawerOpen] = useState(false);
   const [comments, setComments] = useState<ReelComment[]>([]);
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
 
-  // Uploader Studio Modal
+  // Reel Studio 9:16 Modal
   const [uploadOpen, setUploadOpen] = useState(false);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
   const [caption, setCaption] = useState('');
   const [audioTitle, setAudioTitle] = useState('');
+  const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
+  const [keepOriginalAudio, setKeepOriginalAudio] = useState(false);
+  const [selectedFilterId, setSelectedFilterId] = useState<string>('none');
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [publishing, setPublishing] = useState(false);
@@ -128,7 +158,15 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [reportDetails, setReportDetails] = useState('');
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const bgAudioRef = useRef<HTMLAudioElement | null>(null);
+  const studioVideoRef = useRef<HTMLVideoElement | null>(null);
+  const studioAudioRef = useRef<HTMLAudioElement | null>(null);
   const viewedRef = useRef<Set<string>>(new Set());
+  const touchStartYRef = useRef<number | null>(null);
+  const wheelLockRef = useRef<number>(0);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suppressClickRef = useRef<boolean>(false);
+  const deepLinkAppliedRef = useRef<boolean>(false);
 
   const loadReels = useCallback(
     async (reset = false) => {
@@ -162,7 +200,120 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     return () => URL.revokeObjectURL(url);
   }, [videoFile]);
 
-  const activeReel = reels[activeIndex] ?? null;
+  // Rank/sort Reels according to the active TikTok tab
+  const orderedReels = useMemo(() => {
+    const list = [...reels];
+    if (feedTab === 'trending') {
+      list.sort((a, b) => (b.likedBy.length * 3 + b.viewCount) - (a.likedBy.length * 3 + a.viewCount));
+    } else if (feedTab === 'for_you') {
+      list.sort((a, b) => {
+        const scoreA = a.likedBy.length * 4 + a.viewCount + (a.createdAtMs ?? 0) / 1e11;
+        const scoreB = b.likedBy.length * 4 + b.viewCount + (b.createdAtMs ?? 0) / 1e11;
+        return scoreB - scoreA;
+      });
+    }
+    return list;
+  }, [reels, feedTab]);
+
+  const activeReel = orderedReels[activeIndex] ?? orderedReels[0] ?? null;
+  const nextReel = orderedReels[activeIndex + 1] ?? null;
+
+  // Deep-link ?r=<reelId> resolution on initial load
+  useEffect(() => {
+    if (deepLinkAppliedRef.current || orderedReels.length === 0) return;
+    const targetId = new URLSearchParams(window.location.search).get('r');
+    if (targetId) {
+      const idx = orderedReels.findIndex((r) => r.id === targetId);
+      if (idx >= 0) setActiveIndex(idx);
+    }
+    deepLinkAppliedRef.current = true;
+  }, [orderedReels]);
+
+  // Reset per-Reel UI states when switching Reels
+  useEffect(() => {
+    setCaptionExpanded(false);
+    setCurrentTimeSec(0);
+    setDurationSecState(activeReel?.durationSec ?? 0);
+  }, [activeReel?.id, activeReel?.durationSec]);
+
+  const goNextReel = useCallback(() => {
+    if (activeIndex < orderedReels.length - 1) {
+      setActiveIndex((i) => i + 1);
+      setPaused(false);
+      setProgressPct(0);
+    } else if (!done) {
+      void loadReels(false);
+    }
+  }, [activeIndex, orderedReels.length, done, loadReels]);
+
+  const goPrevReel = useCallback(() => {
+    if (activeIndex > 0) {
+      setActiveIndex((i) => i - 1);
+      setPaused(false);
+      setProgressPct(0);
+    }
+  }, [activeIndex]);
+
+  const startHoldFast = useCallback(() => {
+    if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => {
+      suppressClickRef.current = true;
+      setHoldingFast(true);
+      if (videoRef.current) videoRef.current.playbackRate = 2;
+      if (bgAudioRef.current) bgAudioRef.current.playbackRate = 2;
+    }, 320);
+  }, []);
+
+  const endHoldFast = useCallback(() => {
+    if (holdTimerRef.current) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (holdingFast) {
+      setHoldingFast(false);
+      if (videoRef.current) videoRef.current.playbackRate = playbackRate;
+      if (bgAudioRef.current) bgAudioRef.current.playbackRate = playbackRate;
+      setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 120);
+    }
+  }, [holdingFast, playbackRate]);
+
+  // Sync background music track with the active Reel's video playback
+  useEffect(() => {
+    const audioEl = bgAudioRef.current;
+    if (!audioEl) return;
+    if (!activeReel?.audioUrl || uploadOpen) {
+      audioEl.pause();
+      return;
+    }
+    audioEl.volume = Math.max(0.05, Math.min(1, (activeReel.audioVolume ?? 85) / 100));
+    audioEl.muted = muted;
+    audioEl.playbackRate = playbackRate;
+    if (paused) {
+      audioEl.pause();
+    } else {
+      if (Math.abs(audioEl.currentTime - (activeReel.audioStartSec ?? 0)) > 28) {
+        audioEl.currentTime = activeReel.audioStartSec ?? 0;
+      }
+      void audioEl.play().catch(() => {});
+    }
+  }, [activeReel, paused, muted, playbackRate, uploadOpen]);
+
+  // Reset music start offset whenever switching to a new Reel
+  useEffect(() => {
+    const audioEl = bgAudioRef.current;
+    if (!audioEl || !activeReel?.audioUrl) return;
+    const startSec = activeReel.audioStartSec ?? 0;
+    try {
+      audioEl.currentTime = startSec;
+    } catch {
+      // wait for loadedmetadata
+    }
+    if (!paused && !uploadOpen) {
+      void audioEl.play().catch(() => {});
+    }
+  }, [activeReel?.id, activeReel?.audioUrl, activeReel?.audioStartSec, paused, uploadOpen]);
 
   // Record 1 deduplicated view when viewing a Reel
   useEffect(() => {
@@ -211,23 +362,41 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     return () => unsub();
   }, [activeReel, commentsOpen]);
 
-  // Keyboard Up/Down navigation like TikTok desktop
+  const togglePlayPause = useCallback(() => {
+    if (suppressClickRef.current) return;
+    const el = videoRef.current;
+    if (!el) return;
+    if (el.paused) {
+      void el.play().catch(() => {});
+      setPaused(false);
+    } else {
+      el.pause();
+      setPaused(true);
+    }
+  }, []);
+
+  // Keyboard TikTok shortcuts: ArrowDown / ArrowUp / Space / M
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (uploadOpen || reportTarget || commentsOpen) return;
-      if (e.key === 'ArrowDown' && activeIndex < reels.length - 1) {
+      if (uploadOpen || reportTarget || commentsOpen || soundDrawerOpen) return;
+      const tag = (document.activeElement?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setActiveIndex((i) => i + 1);
-        setPaused(false);
-      } else if (e.key === 'ArrowUp' && activeIndex > 0) {
+        goNextReel();
+      } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIndex((i) => i - 1);
-        setPaused(false);
+        goPrevReel();
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        togglePlayPause();
+      } else if (e.key.toLowerCase() === 'm') {
+        setMuted((m) => !m);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeIndex, reels.length, uploadOpen, reportTarget, commentsOpen]);
+  }, [uploadOpen, reportTarget, commentsOpen, soundDrawerOpen, goNextReel, goPrevReel, togglePlayPause]);
 
   const cyclePlaybackRate = () => {
     const next: 1 | 1.5 | 2 = playbackRate === 1 ? 1.5 : playbackRate === 1.5 ? 2 : 1;
@@ -248,15 +417,16 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     toast.success(next.includes(reelId) ? 'Reel u ruajt në koleksionin tuaj.' : 'Reel u hoq nga të ruajturat.');
   };
 
-  const togglePlayPause = () => {
-    const el = videoRef.current;
-    if (!el) return;
-    if (el.paused) {
-      void el.play().catch(() => {});
-      setPaused(false);
-    } else {
-      el.pause();
-      setPaused(true);
+  const handleFollowAuthor = async (authorId: string, authorName: string) => {
+    if (!identity) return onRequireAuth();
+    if (authorId === identity.uid) return;
+    const currently = Boolean(followedAuthors[authorId]);
+    setFollowedAuthors((prev) => ({ ...prev, [authorId]: !currently }));
+    try {
+      await setFollowUser(authorId, !currently);
+      toast.success(!currently ? `Tani po ndiqni ${authorName}.` : `Ndalët ndjekjen e ${authorName}.`);
+    } catch {
+      setFollowedAuthors((prev) => ({ ...prev, [authorId]: currently }));
     }
   };
 
@@ -318,21 +488,29 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     setUploadProgress(0);
     try {
       const durationSec = await readVideoDuration(videoFile);
+      const activeFilterCss = PHOTO_FILTERS.find((f) => f.id === selectedFilterId)?.css || '';
       await publishReel({
         file: videoFile,
         caption,
         durationSec,
         cover: coverBlob,
-        audioTitle: audioTitle.trim() || 'Audio origjinale e autorit',
+        audioTitle: audioTitle.trim() || `Tingull origjinal — ${identity.name}`,
+        audioUrl: selectedMusic?.previewUrl || null,
+        audioArtwork: selectedMusic?.artwork || null,
+        audioStartSec: selectedMusic?.startSec ?? 0,
+        audioVolume: selectedMusic?.volume ?? 85,
+        filterCss: activeFilterCss || null,
         author: { id: identity.uid, name: identity.name, avatar: identity.avatar },
         onProgress: (f) => setUploadProgress(Math.round(f * 100)),
       });
-      toast.success('Reel-i u publikua!');
+      toast.success('Reel-i u publikua me sukses!');
       setUploadOpen(false);
       setVideoFile(null);
       setCoverBlob(null);
       setCaption('');
       setAudioTitle('');
+      setSelectedMusic(null);
+      setSelectedFilterId('none');
       setCopyrightConfirmed(false);
       await loadReels(true);
     } catch (err) {
@@ -355,12 +533,52 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     }
   };
 
+  const reuseSoundFromReel = (reel: Reel) => {
+    if (!identity) return onRequireAuth();
+    const title = reel.audioTitle || `Tingull origjinal — ${reel.authorName}`;
+    setAudioTitle(title);
+    if (reel.audioUrl) {
+      setSelectedMusic({
+        id: `reuse_${reel.id}`,
+        title,
+        artist: reel.authorName,
+        artwork: reel.audioArtwork || undefined,
+        previewUrl: reel.audioUrl,
+        startSec: reel.audioStartSec ?? 0,
+        durationSec: 30,
+        volume: reel.audioVolume ?? 85,
+      });
+    } else {
+      setSelectedMusic(null);
+    }
+    setSoundDrawerOpen(false);
+    setUploadOpen(true);
+    toast.success('Kënga u ngarkua në Reel Studio — zgjidhni videon tuaj!');
+  };
+
+  const studioFilterCss = PHOTO_FILTERS.find((f) => f.id === selectedFilterId)?.css || '';
+
   return (
     <div className="space-y-4">
-      {/* Compact Studio Bar */}
+      {/* Hidden synced music player for the active TikTok Reel */}
+      {activeReel?.audioUrl && (
+        <audio
+          key={`audio_${activeReel.id}`}
+          ref={bgAudioRef}
+          src={activeReel.audioUrl}
+          loop
+          muted={muted}
+          onLoadedMetadata={(e) => {
+            if (activeReel.audioStartSec) e.currentTarget.currentTime = activeReel.audioStartSec;
+            if (!paused && !uploadOpen) void e.currentTarget.play().catch(() => {});
+          }}
+        />
+      )}
+
+      {/* Compact Studio Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0b1f3a] text-white dark:bg-blue-600">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#0b1f3a] via-blue-700 to-cyan-500 text-white shadow-sm">
             <Clapperboard className="h-4.5 w-4.5" />
           </div>
           <div>
@@ -368,7 +586,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               Reels · Debati Qytetar
             </h2>
             <p className="text-xs text-slate-500">
-              Video vertikale 9:16 deri 90 sekonda · Kredi muzikore & mbrojtje Copyright
+              Rrëshqit lart/poshtë si TikTok · Kërkim muzike me emër · 0 URL manuale
             </p>
           </div>
         </div>
@@ -380,26 +598,24 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               if (!identity) return onRequireAuth();
               setUploadOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
           >
             <Plus className="h-4 w-4" /> Krijo Reel
           </button>
         )}
       </div>
 
-      {/* Cinema Vertical Player Stage */}
+      {/* Cinema Vertical TikTok Player Stage */}
       {loading && reels.length === 0 ? (
-        <div className="mx-auto h-[620px] max-w-[400px] animate-pulse rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="mx-auto h-[660px] max-w-[390px] animate-pulse rounded-[30px] bg-slate-200 dark:bg-slate-800" />
       ) : !activeReel ? (
-        <div className="mx-auto max-w-lg rounded-3xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            <Clapperboard className="h-7 w-7" />
+        <div className="mx-auto flex h-[560px] max-w-[380px] flex-col items-center justify-center rounded-[30px] border border-slate-800 bg-gradient-to-b from-slate-900 via-[#081529] to-black p-8 text-center text-white shadow-2xl">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600/20 text-blue-400 ring-1 ring-blue-500/30">
+            <Clapperboard className="h-8 w-8" />
           </div>
-          <h3 className="mt-4 text-base font-bold text-slate-900 dark:text-white">
-            Skena e Reels është gati për videon e parë
-          </h3>
-          <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500">
-            Ngarkoni video vertikale MP4/WebM nga terreni, iniciativa lokale ose mesazhe qytetare me kredi të qartë audio/muzike.
+          <h3 className="mt-5 text-lg font-black tracking-tight">Skena TikTok Reels është gati</h3>
+          <p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-300">
+            Publiko videon e parë vertikale 9:16, zgjidh muzikën direkt me emër kënge, vendos filtër dhe ndaje me të gjithë Kosovën.
           </p>
           {videosEnabled && (
             <button
@@ -408,20 +624,54 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 if (!identity) return onRequireAuth();
                 setUploadOpen(true);
               }}
-              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white hover:bg-blue-700"
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-blue-600 px-6 py-3 text-xs font-bold text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500"
             >
-              <Upload className="h-4 w-4" /> Ngarko Reel-in e Parë
+              <Upload className="h-4 w-4" /> Krijo Reel-in e Parë
             </button>
           )}
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-4 lg:flex-row lg:items-stretch">
-          {/* 9:16 Full-Bleed Theater Frame */}
+          {/* 9:16 Full-Bleed TikTok Theater Frame */}
           <div className="relative flex items-center gap-3">
             <div
               onDoubleClick={handleDoubleTap}
-              className="relative h-[640px] w-[360px] max-w-[92vw] overflow-hidden rounded-3xl border border-slate-800 bg-black shadow-xl"
+              onTouchStart={(e) => {
+                touchStartYRef.current = e.touches[0]?.clientY ?? null;
+              }}
+              onTouchEnd={(e) => {
+                if (touchStartYRef.current === null) return;
+                const deltaY = touchStartYRef.current - (e.changedTouches[0]?.clientY ?? touchStartYRef.current);
+                touchStartYRef.current = null;
+                if (deltaY > 48) goNextReel();
+                else if (deltaY < -48) goPrevReel();
+              }}
+              onWheel={(e) => {
+                const now = Date.now();
+                if (now - wheelLockRef.current < 420) return;
+                if (e.deltaY > 36) {
+                  wheelLockRef.current = now;
+                  goNextReel();
+                } else if (e.deltaY < -36) {
+                  wheelLockRef.current = now;
+                  goPrevReel();
+                }
+              }}
+              className="relative h-[calc(100dvh-148px)] min-h-[540px] max-h-[760px] w-[382px] max-w-[94vw] overflow-hidden rounded-[30px] border border-slate-800 bg-black shadow-2xl select-none sm:h-[680px]"
             >
+              {/* Hidden preloader for instant 0ms next-Reel playback */}
+              {nextReel?.mediaUrl && (
+                <video
+                  key={`preload_${nextReel.id}`}
+                  src={nextReel.mediaUrl}
+                  preload="auto"
+                  muted
+                  playsInline
+                  aria-hidden="true"
+                  className="pointer-events-none hidden"
+                />
+              )}
+
               <video
                 key={activeReel.id}
                 ref={videoRef}
@@ -430,10 +680,31 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 autoPlay
                 playsInline
                 loop
-                muted={muted}
+                muted={muted || Boolean(activeReel.audioUrl)}
                 onClick={togglePlayPause}
-                className="h-full w-full cursor-pointer object-cover"
+                onPointerDown={startHoldFast}
+                onPointerUp={endHoldFast}
+                onPointerCancel={endHoldFast}
+                onPointerLeave={endHoldFast}
+                onLoadedMetadata={(e) => {
+                  if (Number.isFinite(e.currentTarget.duration)) {
+                    setDurationSecState(e.currentTarget.duration);
+                  }
+                }}
+                onTimeUpdate={(e) => {
+                  const v = e.currentTarget;
+                  setCurrentTimeSec(v.currentTime);
+                  if (v.duration > 0) setProgressPct((v.currentTime / v.duration) * 100);
+                }}
+                className={`h-full w-full cursor-pointer object-cover transition-opacity duration-200 ${activeReel.filterCss || ''}`}
               />
+
+              {/* TikTok Hold-to-2x Speed Floating Indicator */}
+              {holdingFast && (
+                <div className="pointer-events-none absolute left-1/2 top-20 z-20 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-[11px] font-black tracking-wide text-white backdrop-blur-md">
+                  2x Shpejtësi &raquo;
+                </div>
+              )}
 
               {/* Center Play/Pause Indicator */}
               {paused && (
@@ -447,43 +718,86 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 </button>
               )}
 
-              {/* Double-Tap Heart Feedback */}
+              {/* Double-Tap Heart Animation */}
               {doubleTapHeart && (
                 <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <Heart className="h-20 w-20 animate-ping fill-rose-500 text-rose-500" />
+                  <Heart className="h-24 w-24 animate-ping fill-rose-500 text-rose-500" />
                 </div>
               )}
 
-              {/* Top Bar: Counter + Mute */}
-              <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 via-black/30 to-transparent p-4 text-white">
-                <span className="rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
-                  Reel {activeIndex + 1} / {reels.length}
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/45 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-xs">
-                    <Eye className="h-3.5 w-3.5" /> {activeReel.viewCount}
+              {/* Top TikTok Feed Tabs + Controls */}
+              <div className="absolute inset-x-0 top-0 flex flex-col gap-2 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-4 pb-6 pt-3.5 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1 rounded-full bg-black/40 p-1 backdrop-blur-md">
+                    {([
+                      ['for_you', 'Për Ty'],
+                      ['latest', 'Të Rejat'],
+                      ['trending', 'Popullore'],
+                    ] as const).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => {
+                          setFeedTab(id);
+                          setActiveIndex(0);
+                          setPaused(false);
+                        }}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+                          feedTab === id ? 'bg-white text-slate-950' : 'text-white/80 hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={cyclePlaybackRate}
+                      title="Shpejtësia e luajtjes"
+                      className="rounded-full bg-black/45 px-2 py-1 text-[10.5px] font-bold text-white backdrop-blur-xs hover:bg-black/70"
+                    >
+                      {playbackRate}x
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMuted((m) => !m)}
+                      aria-label={muted ? 'Aktivizo zërin' : 'Hiq zërin'}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs hover:bg-black/70"
+                    >
+                      {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] font-semibold text-white/75">
+                  <span>Reel {activeIndex + 1} / {orderedReels.length}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="h-3 w-3" /> {activeReel.viewCount} shikime
                   </span>
-                  <button
-                    type="button"
-                    onClick={cyclePlaybackRate}
-                    title="Shpejtësia e luajtjes"
-                    className="rounded-full bg-black/45 px-2 py-1 text-[11px] font-bold text-white backdrop-blur-xs hover:bg-black/70"
-                  >
-                    {playbackRate}x
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMuted((m) => !m)}
-                    aria-label={muted ? 'Aktivizo zërin' : 'Hiq zërin'}
-                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs hover:bg-black/70"
-                  >
-                    {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                  </button>
                 </div>
               </div>
 
-              {/* Floating Right-Side TikTok/IG Action Rail */}
-              <div className="absolute bottom-20 right-3 flex flex-col items-center gap-4 text-white">
+              {/* Floating Right-Side TikTok Action Rail */}
+              <div className="absolute bottom-16 right-3 flex flex-col items-center gap-4 text-white">
+                {/* Author Avatar + Quick Follow (+) */}
+                <div className="relative mb-1">
+                  <DebatiAvatar name={activeReel.authorName} src={activeReel.authorAvatar} size="md" />
+                  {identity?.uid !== activeReel.authorId && (
+                    <button
+                      type="button"
+                      onClick={() => void handleFollowAuthor(activeReel.authorId, activeReel.authorName)}
+                      title={followedAuthors[activeReel.authorId] ? 'Po ndiqni' : 'Ndiq krijuesin'}
+                      className={`absolute -bottom-2 left-1/2 flex h-5 w-5 -translate-x-1/2 items-center justify-center rounded-full text-white shadow-md transition ${
+                        followedAuthors[activeReel.authorId] ? 'bg-emerald-500' : 'bg-rose-500 hover:bg-rose-600'
+                      }`}
+                    >
+                      {followedAuthors[activeReel.authorId] ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+                    </button>
+                  )}
+                </div>
+
+                {/* Like */}
                 <button
                   type="button"
                   onClick={() => void handleLikeReel(activeReel)}
@@ -505,17 +819,24 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   <span className="text-[11px] font-bold drop-shadow-xs">{activeReel.likedBy.length}</span>
                 </button>
 
+                {/* Comments */}
                 <button
                   type="button"
-                  onClick={() => setCommentsOpen((v) => !v)}
+                  onClick={() => {
+                    setSoundDrawerOpen(false);
+                    setCommentsOpen((v) => !v);
+                  }}
                   className="flex flex-col items-center gap-1"
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65">
                     <MessageCircle className="h-5 w-5" />
                   </span>
-                  <span className="text-[11px] font-bold drop-shadow-xs">Komente</span>
+                  <span className="text-[11px] font-bold drop-shadow-xs">
+                    {commentsOpen ? comments.length : 'Komente'}
+                  </span>
                 </button>
 
+                {/* Bookmark */}
                 <button
                   type="button"
                   onClick={() => toggleSaveReel(activeReel.id)}
@@ -524,7 +845,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   <span
                     className={`flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-md transition ${
                       savedReelIds.includes(activeReel.id)
-                        ? 'bg-blue-600 text-white'
+                        ? 'bg-amber-500 text-white'
                         : 'bg-black/45 text-white hover:bg-black/65'
                     }`}
                   >
@@ -535,11 +856,17 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   </span>
                 </button>
 
+                {/* Share */}
                 <button
                   type="button"
                   onClick={() => {
-                    void navigator.clipboard?.writeText(`${window.location.origin}/debati/reels?r=${activeReel.id}`);
-                    toast.success('Lidhja e Reel-it u kopjua.');
+                    const url = `${window.location.origin}/debati/reels?r=${activeReel.id}`;
+                    if (navigator.share) {
+                      void navigator.share({ title: activeReel.authorName, text: activeReel.caption, url }).catch(() => {});
+                    } else {
+                      void navigator.clipboard?.writeText(url);
+                      toast.success('Lidhja e Reel-it u kopjua.');
+                    }
                   }}
                   className="flex flex-col items-center gap-1"
                 >
@@ -549,68 +876,145 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   <span className="text-[11px] font-bold drop-shadow-xs">Ndaj</span>
                 </button>
 
+                {/* Delete or Report */}
                 {identity?.uid === activeReel.authorId ? (
                   <button
                     type="button"
                     onClick={() => void handleDeleteReel(activeReel.id)}
                     title="Fshi Reel-in"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur-md hover:bg-rose-600 hover:text-white"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-rose-300 backdrop-blur-md hover:bg-rose-600 hover:text-white"
                   >
-                    <Trash2 className="h-4.5 w-4.5" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={() => setReportTarget(activeReel)}
                     title="Raporto ose shkelje Copyright"
-                    className="flex h-10 w-10 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-rose-600"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-rose-600"
                   >
-                    <Flag className="h-4.5 w-4.5" />
+                    <Flag className="h-4 w-4" />
                   </button>
                 )}
+
+                {/* Spinning TikTok Vinyl Music Disc with Center Spindle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCommentsOpen(false);
+                    setSoundDrawerOpen((v) => !v);
+                  }}
+                  title="Shiko këngën / përdor këtë tingull"
+                  className="relative mt-1 flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-[3.5px] border-slate-900 bg-gradient-to-tr from-slate-900 via-blue-700 to-cyan-400 shadow-lg ring-1 ring-white/20"
+                >
+                  {activeReel.audioArtwork ? (
+                    <img
+                      src={activeReel.audioArtwork}
+                      alt=""
+                      className={`h-full w-full object-cover ${paused ? '' : 'animate-spin'}`}
+                      style={{ animationDuration: '5s' }}
+                    />
+                  ) : (
+                    <Disc3 className={`h-6 w-6 text-white ${paused ? '' : 'animate-spin'}`} style={{ animationDuration: '5s' }} />
+                  )}
+                  <span className="pointer-events-none absolute h-2.5 w-2.5 rounded-full border border-white/50 bg-slate-950" />
+                </button>
               </div>
 
-              {/* Bottom Overlay: Author, Caption & Audio Attribution */}
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pr-16 text-white">
-                <div className="flex items-center gap-2.5">
-                  <DebatiAvatar name={activeReel.authorName} src={activeReel.authorAvatar} size="sm" />
-                  <div>
-                    <div className="text-xs font-bold">{activeReel.authorName}</div>
-                    <div className="text-[10px] text-white/70">
-                      {formatRelativeSq(activeReel.createdAtMs ?? undefined)}
-                    </div>
-                  </div>
+              {/* Bottom Overlay: Author, Expandable Caption with #Hashtags & TikTok Equalizer Music Pill */}
+              <div className="absolute inset-x-0 bottom-3 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pr-16 text-white">
+                <div className="flex items-center gap-2">
+                  <span className="text-[13px] font-black tracking-tight">@{activeReel.authorName.toLowerCase().replace(/\s+/g, '')}</span>
+                  <span className="text-[10.5px] text-white/65">· {formatRelativeSq(activeReel.createdAtMs ?? undefined)}</span>
+                  {identity?.uid !== activeReel.authorId && (
+                    <button
+                      type="button"
+                      onClick={() => void handleFollowAuthor(activeReel.authorId, activeReel.authorName)}
+                      className={`ml-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                        followedAuthors[activeReel.authorId]
+                          ? 'bg-white/20 text-white'
+                          : 'border border-white/60 text-white hover:bg-white hover:text-slate-950'
+                      }`}
+                    >
+                      {followedAuthors[activeReel.authorId] ? 'Po ndiqni' : <><UserPlus className="h-2.5 w-2.5" /> Ndiq</>}
+                    </button>
+                  )}
                 </div>
                 {activeReel.caption && (
-                  <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-white/95">{activeReel.caption}</p>
+                  <button
+                    type="button"
+                    onClick={() => setCaptionExpanded((v) => !v)}
+                    className="mt-1.5 block w-full text-left text-xs leading-relaxed text-white/95"
+                  >
+                    <span className={captionExpanded ? '' : 'line-clamp-2'}>
+                      {activeReel.caption.split(/(#[\p{L}\p{N}_]+)/gu).map((part, idx) =>
+                        part.startsWith('#') ? (
+                          <span key={idx} className="font-bold text-sky-300">{part}</span>
+                        ) : (
+                          <React.Fragment key={idx}>{part}</React.Fragment>
+                        ),
+                      )}
+                    </span>
+                    {activeReel.caption.length > 85 && (
+                      <span className="ml-1 text-[10.5px] font-bold text-white/70">
+                        {captionExpanded ? 'më pak' : 'më shumë'}
+                      </span>
+                    )}
+                  </button>
                 )}
                 <button
                   type="button"
                   onClick={() => {
-                    if (!identity) return onRequireAuth();
-                    setAudioTitle(activeReel.audioTitle || `Tingull origjinal — ${activeReel.authorName}`);
-                    setUploadOpen(true);
-                    toast.success('Tingulli u ngarkua në Reel Studio — tani zgjidhni videon tuaj!');
+                    setCommentsOpen(false);
+                    setSoundDrawerOpen(true);
                   }}
-                  title="Përdor këtë tingull në Reel-in tënd"
-                  className="mt-2.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs transition hover:bg-white/25"
+                  title="Shiko këngën ose përdore në Reel-in tënd"
+                  className="mt-2.5 inline-flex max-w-full items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-xs transition hover:bg-white/25"
                 >
-                  <Music2 className="h-3.5 w-3.5 shrink-0 animate-spin" style={{ animationDuration: '5s' }} />
+                  {/* Animated 3-bar TikTok audio equalizer */}
+                  <span className="flex h-3 items-end gap-[2px] shrink-0" aria-hidden="true">
+                    <span className={`w-[2.5px] rounded-full bg-sky-300 ${paused ? 'h-1' : 'h-2.5 animate-pulse'}`} />
+                    <span className={`w-[2.5px] rounded-full bg-white ${paused ? 'h-1.5' : 'h-3 animate-bounce'}`} style={{ animationDuration: '0.7s' }} />
+                    <span className={`w-[2.5px] rounded-full bg-sky-300 ${paused ? 'h-1' : 'h-2 animate-pulse'}`} style={{ animationDelay: '0.2s' }} />
+                  </span>
                   <span className="truncate">{activeReel.audioTitle || `Tingull origjinal — ${activeReel.authorName}`}</span>
-                  <span className="shrink-0 rounded-full bg-blue-600/90 px-1.5 py-0.5 text-[9px] font-black">Përdor</span>
+                  <span className="shrink-0 rounded-full bg-blue-600/95 px-1.5 py-0.5 text-[9px] font-black">Përdor</span>
                 </button>
+              </div>
+
+              {/* TikTok Bottom Thin Interactive Progress Scrubber + Live Time */}
+              <div
+                onClick={(e) => {
+                  const v = videoRef.current;
+                  if (!v || !v.duration) return;
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+                  v.currentTime = ratio * v.duration;
+                  setCurrentTimeSec(v.currentTime);
+                  setProgressPct(ratio * 100);
+                }}
+                className="group absolute inset-x-0 bottom-0 flex h-4 cursor-pointer items-end"
+              >
+                <span className="pointer-events-none absolute bottom-3.5 right-3 rounded bg-black/55 px-1.5 py-0.5 text-[9.5px] font-bold text-white/85 opacity-0 transition-opacity group-hover:opacity-100">
+                  {formatMediaTime(currentTimeSec)} / {formatMediaTime(durationSecState)}
+                </span>
+                <div className="h-1 w-full bg-white/25 transition-all group-hover:h-2">
+                  <div
+                    className="relative h-full bg-white transition-[width] duration-100"
+                    style={{ width: `${progressPct}%` }}
+                  >
+                    <span className="absolute -right-1.5 -top-1 h-3 w-3 rounded-full bg-white opacity-0 shadow-md transition-opacity group-hover:opacity-100" />
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Vertical Prev / Next Stepper */}
+            {/* Vertical Prev / Next Desktop Stepper */}
             <div className="hidden flex-col gap-2 sm:flex">
               <button
                 type="button"
                 disabled={activeIndex === 0}
-                onClick={() => {
-                  setActiveIndex((i) => Math.max(0, i - 1));
-                  setPaused(false);
-                }}
+                onClick={goPrevReel}
                 aria-label="Reel i mëparshëm"
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-35 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
@@ -618,15 +1022,8 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (activeIndex < reels.length - 1) {
-                    setActiveIndex((i) => i + 1);
-                    setPaused(false);
-                  } else if (!done) {
-                    void loadReels(false);
-                  }
-                }}
-                disabled={activeIndex >= reels.length - 1 && done}
+                onClick={goNextReel}
+                disabled={activeIndex >= orderedReels.length - 1 && done}
                 aria-label="Reel tjetër"
                 className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-35 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
               >
@@ -643,9 +1040,10 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
             </div>
           </div>
 
-          {/* Slide-Side Real-Time Comments Panel */}
+          {/* Slide-Side (Desktop) / Frosted Bottom-Sheet (Mobile) Real-Time Comments Panel */}
           {commentsOpen && (
-            <div className="flex h-[640px] w-full max-w-[360px] flex-col rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="fixed inset-x-0 bottom-0 z-40 flex h-[74dvh] w-full flex-col rounded-t-[28px] border border-slate-200 bg-white/95 shadow-2xl backdrop-blur-xl lg:static lg:z-auto lg:h-[680px] lg:max-w-[360px] lg:rounded-[30px] lg:bg-white dark:border-slate-800 dark:bg-slate-900/95 lg:dark:bg-slate-900">
+              <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 lg:hidden dark:bg-slate-700" />
               <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                 <h3 className="text-xs font-bold text-slate-900 dark:text-white">
                   Komentet ({comments.length})
@@ -672,31 +1070,128 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   ))
                 )}
               </div>
-              <form onSubmit={handleAddReelComment} className="flex gap-2 border-t border-slate-100 p-3 dark:border-slate-800">
-                <input
-                  type="text"
-                  value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  placeholder="Shto koment..."
-                  maxLength={300}
-                  className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950"
-                />
-                <button
-                  type="submit"
-                  disabled={sendingComment}
-                  className="rounded-xl bg-blue-600 px-3 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
+              <div className="border-t border-slate-100 px-3 pt-2 dark:border-slate-800">
+                <div className="mb-2 flex items-center justify-between gap-1">
+                  {QUICK_COMMENT_EMOJIS.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setCommentText((prev) => `${prev}${prev ? ' ' : ''}${em}`.slice(0, 300))}
+                      className="flex-1 rounded-lg py-1 text-base transition hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+                <form onSubmit={handleAddReelComment} className="flex gap-2 pb-3">
+                  <input
+                    type="text"
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Shto koment..."
+                    maxLength={300}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sendingComment}
+                    className="rounded-xl bg-blue-600 px-3 py-2 text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* Slide-Side (Desktop) / Frosted Bottom-Sheet (Mobile) TikTok Sound Drawer */}
+          {soundDrawerOpen && (
+            <div className="fixed inset-x-0 bottom-0 z-40 flex h-[74dvh] w-full flex-col rounded-t-[28px] border border-slate-200 bg-white/95 shadow-2xl backdrop-blur-xl lg:static lg:z-auto lg:h-[680px] lg:max-w-[360px] lg:rounded-[30px] lg:bg-white dark:border-slate-800 dark:bg-slate-900/95 lg:dark:bg-slate-900">
+              <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-slate-300 lg:hidden dark:bg-slate-700" />
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                <h3 className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white">
+                  <Music2 className="h-4 w-4 text-blue-600" /> Tingulli i Reel-it
+                </h3>
+                <button type="button" onClick={() => setSoundDrawerOpen(false)}>
+                  <X className="h-4 w-4 text-slate-400" />
                 </button>
-              </form>
+              </div>
+              <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+                <div className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-950/70">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-tr from-blue-600 to-cyan-500 text-white">
+                    {activeReel.audioArtwork ? (
+                      <img src={activeReel.audioArtwork} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <Disc3 className="h-7 w-7" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-black text-slate-900 dark:text-white">
+                      {activeReel.audioTitle || `Tingull origjinal — ${activeReel.authorName}`}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-slate-500">
+                      Përdorur nga {activeReel.authorName} · {activeReel.audioUrl ? 'Muzikë me parapamje live' : 'Tingull origjinal'}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => reuseSoundFromReel(activeReel)}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
+                >
+                  <Plus className="h-4 w-4" /> Përdor këtë tingull në Reel-in tënd
+                </button>
+
+                <div>
+                  <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Reels të tjera në komunitet
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {orderedReels.slice(0, 6).map((r, idx) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveIndex(idx);
+                          setSoundDrawerOpen(false);
+                          setPaused(false);
+                        }}
+                        className="group relative aspect-[9/14] overflow-hidden rounded-xl bg-slate-900 text-left"
+                      >
+                        {r.coverUrl ? (
+                          <img src={r.coverUrl} alt="" className="h-full w-full object-cover transition group-hover:scale-105" />
+                        ) : (
+                          <video src={r.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                        )}
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent p-2 text-[10px] font-bold text-white">
+                          <div className="truncate">{r.authorName}</div>
+                          <div className="text-[9px] text-white/75">{r.likedBy.length} pëlqime</div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
       )}
 
-      {/* Reel Studio Upload Modal — Full Instagram/TikTok 9:16 Creator Studio */}
+      {/* Reel Studio Upload Modal — Full TikTok 9:16 Creator Studio (Search Music by Name, Live Sync, Filters) */}
       {uploadOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm">
+          {selectedMusic?.previewUrl && (
+            <audio
+              ref={studioAudioRef}
+              src={selectedMusic.previewUrl}
+              loop
+              onLoadedMetadata={(e) => {
+                e.currentTarget.currentTime = selectedMusic.startSec || 0;
+                e.currentTarget.volume = Math.max(0.05, Math.min(1, selectedMusic.volume / 100));
+              }}
+            />
+          )}
           <form
             onSubmit={handlePublishReel}
             className="grid max-h-[92vh] w-full max-w-4xl gap-5 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-xs shadow-2xl md:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
@@ -707,11 +1202,22 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 {previewUrl ? (
                   <>
                     <video
+                      ref={studioVideoRef}
                       src={previewUrl}
                       controls
                       playsInline
                       loop
-                      className="h-full w-full object-cover"
+                      muted={Boolean(selectedMusic?.previewUrl) && !keepOriginalAudio}
+                      onPlay={() => {
+                        const a = studioAudioRef.current;
+                        if (a && selectedMusic?.previewUrl) {
+                          a.currentTime = selectedMusic.startSec || 0;
+                          a.volume = Math.max(0.05, Math.min(1, selectedMusic.volume / 100));
+                          void a.play().catch(() => {});
+                        }
+                      }}
+                      onPause={() => studioAudioRef.current?.pause()}
+                      className={`h-full w-full object-cover ${studioFilterCss}`}
                     />
                     <div className="pointer-events-none absolute inset-x-0 bottom-12 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5 text-white">
                       <div className="text-[11px] font-black">{identity?.name || 'Krijues'}</div>
@@ -738,28 +1244,71 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   </label>
                 )}
               </div>
+
+              {/* Quick TikTok Video Filters */}
               {previewUrl && (
-                <label className="mt-2.5 cursor-pointer text-[11px] font-bold text-blue-400 hover:underline">
-                  Ndërro videon
-                  <input
-                    type="file"
-                    accept="video/mp4,video/webm"
-                    className="hidden"
-                    onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
-                  />
-                </label>
+                <div className="mt-3 w-full space-y-2">
+                  <div className="flex flex-wrap items-center justify-center gap-1">
+                    <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-blue-400" />
+                    {PHOTO_FILTERS.map((f) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setSelectedFilterId(f.id)}
+                        className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
+                          selectedFilterId === f.id
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-3 text-center">
+                    {selectedMusic?.previewUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setKeepOriginalAudio((v) => !v)}
+                        className={`rounded-lg px-2.5 py-1 text-[10.5px] font-bold transition ${
+                          keepOriginalAudio
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        Zëri origjinal: {keepOriginalAudio ? 'AKTIV' : 'PA ZË'}
+                      </button>
+                    )}
+                    <label className="cursor-pointer text-[11px] font-bold text-blue-400 hover:underline">
+                      Ndërro videon
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        className="hidden"
+                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
+                </div>
               )}
             </div>
 
-            {/* Right Metadata, TikTok Music Search & Copyright Form */}
+            {/* Right Metadata, TikTok Music Search (Zero URL) & Copyright Form */}
             <div className="flex flex-col justify-between space-y-3 md:col-span-7">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-black text-slate-900 dark:text-white">Reel Studio 9:16</h3>
-                    <p className="text-[11px] text-slate-500">Kërko muzikë me emër, rregullo kopertinën dhe publiko në sekonda</p>
+                    <p className="text-[11px] text-slate-500">Kërko muzikë vetëm me emër, rregullo kopertinën dhe publiko si në TikTok</p>
                   </div>
-                  <button type="button" onClick={() => setUploadOpen(false)} className="rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      studioAudioRef.current?.pause();
+                      setUploadOpen(false);
+                    }}
+                    className="rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
                     <X className="h-5 w-5 text-slate-400" />
                   </button>
                 </div>
@@ -771,7 +1320,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                     onChange={(e) => setCaption(e.target.value)}
                     maxLength={300}
                     rows={2}
-                    placeholder="Shkruani përshkrimin e videos dhe #etiketat..."
+                    placeholder="Shkruani përshkrimin e videos dhe #etiketat (p.sh. #Prishtina #Kosova)..."
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 dark:border-slate-700 dark:bg-slate-950"
                   />
                 </div>
@@ -783,17 +1332,25 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
 
                 <div>
                   <label className="font-bold text-slate-700 dark:text-slate-200">
-                    Muzika &amp; Tingujt (Kërko me Emër · Zero URL)
+                    Muzika &amp; Tingujt (Kërko me Emër Kënge · Zero URL)
                   </label>
                   <div className="mt-1.5">
                     <AudioAndMusicPicker
                       audioCredit={audioTitle}
                       onAudioCreditChange={setAudioTitle}
+                      onMusicTrackSelected={(track) => {
+                        setSelectedMusic(track);
+                        if (studioAudioRef.current && track?.previewUrl) {
+                          studioAudioRef.current.currentTime = track.startSec || 0;
+                          studioAudioRef.current.volume = Math.max(0.05, Math.min(1, track.volume / 100));
+                        }
+                      }}
                       showYoutubeTab={false}
                       communitySounds={reels.slice(0, 6).map((r) => ({
                         id: `reel_${r.id}`,
                         title: r.audioTitle || `Tingull origjinal — ${r.authorName}`,
                         artist: `@${r.authorName.toLowerCase().replace(/\s+/g, '')}`,
+                        previewUrl: r.audioUrl || undefined,
                       }))}
                     />
                   </div>
@@ -820,7 +1377,14 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               </div>
 
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                <button type="button" onClick={() => setUploadOpen(false)} className="rounded-xl px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    studioAudioRef.current?.pause();
+                    setUploadOpen(false);
+                  }}
+                  className="rounded-xl px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
                   Anulo
                 </button>
                 <button

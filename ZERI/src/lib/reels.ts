@@ -47,6 +47,16 @@ export interface Reel {
   coverUrl: string | null;
   /** Credit for music the author added; null when the original sound is used. */
   audioTitle: string | null;
+  /** Playable music preview URL selected by song name (never typed manually). */
+  audioUrl?: string | null;
+  /** Album artwork URL for the spinning TikTok vinyl disc. */
+  audioArtwork?: string | null;
+  /** Start offset (seconds) chosen in Music Studio. */
+  audioStartSec?: number;
+  /** Relative music volume (0-100). */
+  audioVolume?: number;
+  /** Optional visual filter CSS class applied in Reel Studio. */
+  filterCss?: string | null;
   caption: string;
   hashtags: string[];
   durationSec: number | null;
@@ -132,7 +142,12 @@ export function toReel(id: string, data: Record<string, any> | undefined): Reel 
     authorAvatar: isHttpsUrl(data.authorAvatar) ? data.authorAvatar : null,
     mediaUrl: data.mediaUrl,
     coverUrl: isHttpsUrl(data.coverUrl) ? data.coverUrl : null,
-    audioTitle: typeof data.audioTitle === 'string' && data.audioTitle.trim() ? data.audioTitle.trim().slice(0, 80) : null,
+    audioTitle: typeof data.audioTitle === 'string' && data.audioTitle.trim() ? data.audioTitle.trim().slice(0, 120) : null,
+    audioUrl: isHttpsUrl(data.audioUrl) ? data.audioUrl : null,
+    audioArtwork: isHttpsUrl(data.audioArtwork) ? data.audioArtwork : null,
+    audioStartSec: typeof data.audioStartSec === 'number' && data.audioStartSec >= 0 ? Math.min(60, data.audioStartSec) : 0,
+    audioVolume: typeof data.audioVolume === 'number' && data.audioVolume >= 0 ? Math.min(100, data.audioVolume) : 85,
+    filterCss: typeof data.filterCss === 'string' && data.filterCss.trim() ? data.filterCss.trim().slice(0, 80) : null,
     caption: typeof data.caption === 'string' ? data.caption : '',
     hashtags: Array.isArray(data.hashtags) ? data.hashtags.filter((t: unknown) => typeof t === 'string') : [],
     durationSec: typeof data.durationSec === 'number' ? data.durationSec : null,
@@ -227,6 +242,11 @@ export interface PublishReelInput {
   cover?: Blob | null;
   /** Credit text for added music; the author confirmed the right to use it in the editor. */
   audioTitle?: string | null;
+  audioUrl?: string | null;
+  audioArtwork?: string | null;
+  audioStartSec?: number;
+  audioVolume?: number;
+  filterCss?: string | null;
   author: { id: string; name: string; avatar?: string | null };
   onProgress?: (fraction: number) => void;
   /** Receives the upload task so the caller can cancel it. */
@@ -286,7 +306,16 @@ export async function publishReel(input: PublishReelInput): Promise<string> {
   }
 
   const avatar = input.author.avatar && isHttpsUrl(input.author.avatar) ? input.author.avatar : null;
-  const audioTitle = (input.audioTitle ?? '').trim().slice(0, 80);
+  const audioTitle = (input.audioTitle ?? '').trim().slice(0, 120);
+  const audioUrl = input.audioUrl && isHttpsUrl(input.audioUrl) ? input.audioUrl.slice(0, 600) : null;
+  const audioArtwork = input.audioArtwork && isHttpsUrl(input.audioArtwork) ? input.audioArtwork.slice(0, 600) : null;
+  const audioStartSec = typeof input.audioStartSec === 'number' && Number.isFinite(input.audioStartSec)
+    ? Math.max(0, Math.min(60, Math.round(input.audioStartSec)))
+    : undefined;
+  const audioVolume = typeof input.audioVolume === 'number' && Number.isFinite(input.audioVolume)
+    ? Math.max(0, Math.min(100, Math.round(input.audioVolume)))
+    : undefined;
+  const filterCss = (input.filterCss ?? '').trim().slice(0, 80);
   try {
     const created = await addDoc(collection(db, REELS_COLLECTION), {
       authorId: uid,
@@ -296,6 +325,11 @@ export async function publishReel(input: PublishReelInput): Promise<string> {
       mediaPath: path,
       ...(coverUrl ? { coverUrl, coverPath } : {}),
       ...(audioTitle ? { audioTitle } : {}),
+      ...(audioUrl ? { audioUrl } : {}),
+      ...(audioArtwork ? { audioArtwork } : {}),
+      ...(audioStartSec !== undefined ? { audioStartSec } : {}),
+      ...(audioVolume !== undefined ? { audioVolume } : {}),
+      ...(filterCss ? { filterCss } : {}),
       mediaType: 'video',
       caption,
       hashtags: extractHashtags(caption),

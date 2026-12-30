@@ -125,6 +125,9 @@ export interface DebatiPost {
   linkUrl: string | null;
   youtubeUrl?: string | null;
   audioCredit?: string | null;
+  audioUrl?: string | null;
+  audioArtwork?: string | null;
+  audioStartSec?: number;
   copyrightDeclared?: boolean;
   poll: DebatiPoll | null;
   quoteSnapshot: { id: string; authorName: string; content: string } | null;
@@ -450,6 +453,9 @@ export async function fetchDebatiFeed(params: {
           linkUrl: data.linkUrl ? String(data.linkUrl) : null,
           youtubeUrl: data.youtubeUrl ? String(data.youtubeUrl) : null,
           audioCredit: data.audioCredit ? String(data.audioCredit) : null,
+          audioUrl: data.audioUrl ? String(data.audioUrl) : null,
+          audioArtwork: data.audioArtwork ? String(data.audioArtwork) : null,
+          audioStartSec: typeof data.audioStartSec === 'number' ? data.audioStartSec : 0,
           copyrightDeclared: data.copyrightDeclared === true,
           poll: data.poll ?? null,
           quoteSnapshot: data.quoteSnapshot ?? null,
@@ -480,6 +486,9 @@ export async function createDebatiPost(input: {
   linkUrl?: string;
   youtubeUrl?: string;
   audioCredit?: string;
+  audioUrl?: string;
+  audioArtwork?: string;
+  audioStartSec?: number;
   copyrightDeclared?: boolean;
   pollOptions?: string[];
   pollQuestion?: string;
@@ -518,6 +527,9 @@ export async function createDebatiPost(input: {
     linkUrl: input.linkUrl || null,
     youtubeUrl: input.youtubeUrl || null,
     audioCredit: input.audioCredit || null,
+    audioUrl: input.audioUrl || null,
+    audioArtwork: input.audioArtwork || null,
+    audioStartSec: input.audioStartSec ?? 0,
     copyrightDeclared: input.copyrightDeclared === true,
     poll,
     quotePostId: input.quotePostId ?? null,
@@ -548,6 +560,9 @@ export async function createDebatiPost(input: {
     linkUrl: input.linkUrl || null,
     youtubeUrl: input.youtubeUrl || null,
     audioCredit: input.audioCredit || null,
+    audioUrl: input.audioUrl || null,
+    audioArtwork: input.audioArtwork || null,
+    audioStartSec: input.audioStartSec ?? 0,
     copyrightDeclared: input.copyrightDeclared === true,
     poll: poll
       ? {

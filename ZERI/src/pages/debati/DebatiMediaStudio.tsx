@@ -235,7 +235,16 @@ interface SearchTrackItem {
   genre?: string;
 }
 
-const QUICK_MUSIC_CHIPS = ['Dua Lipa', 'Era Istrefi', 'Rita Ora', 'MC Kresha', 'Lo-Fi Beats', 'Acoustic Kosovo'] as const;
+const QUICK_MUSIC_CHIPS = [
+  'Dua Lipa',
+  'Era Istrefi',
+  'Tayna',
+  'Noizy',
+  'MC Kresha',
+  'Dafina Zeqiri',
+  'Capital T',
+  'Lo-Fi Beats',
+] as const;
 
 const COMMUNITY_SOUNDS: SearchTrackItem[] = [
   { id: 'comm_1', title: 'Tingull Origjinal · Prishtina Natën', artist: '@komuniteti_prishtine', durationSec: 30, genre: 'Origjinal' },
@@ -291,7 +300,13 @@ export function AudioAndMusicPicker({
   };
 
   useEffect(() => {
-    void runSearch('Dua Lipa');
+    const handle = window.setTimeout(() => {
+      void runSearch(query || 'Dua Lipa');
+    }, query ? 320 : 0);
+    return () => window.clearTimeout(handle);
+  }, [query]);
+
+  useEffect(() => {
     return () => {
       if (audioElRef.current) {
         audioElRef.current.pause();
@@ -546,9 +561,15 @@ export function AudioAndMusicPicker({
                 }`}
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-white">
-                    <Music2 className="h-4 w-4" />
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => togglePreview(t)}
+                    disabled={!t.previewUrl}
+                    title={t.previewUrl ? 'Dëgjo tingullin' : 'Tingull origjinal'}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-white disabled:opacity-75"
+                  >
+                    {playingId === t.id ? <Pause className="h-3.5 w-3.5" /> : t.previewUrl ? <Play className="ml-0.5 h-3.5 w-3.5" /> : <Music2 className="h-4 w-4" />}
+                  </button>
                   <div className="min-w-0">
                     <div className="truncate font-bold text-slate-900 dark:text-white">{t.title}</div>
                     <div className="truncate text-[10.5px] text-slate-500">{t.artist}</div>
