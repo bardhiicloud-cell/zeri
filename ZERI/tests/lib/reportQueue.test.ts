@@ -20,6 +20,7 @@ interface R {
   createdAt: string;
   title: string;
   municipality: string;
+  office?: string;
   topic?: string;
   overdue?: boolean;
 }
@@ -27,16 +28,18 @@ interface R {
 const ctx: QueueContext<R> = {
   now: NOW,
   isOverdue: r => Boolean(r.overdue),
-  searchText: r => `${r.title} ${r.municipality}`,
+  searchText: r => `${r.title} ${r.municipality} ${r.office ?? ''}`,
   topicId: r => r.topic,
+  municipality: r => r.municipality,
+  office: r => r.office,
 };
 
 const reports: R[] = [
-  { id: 'a', status: 'Pending Review', createdAt: hoursFromNow(-2), title: 'Gropa në rrugë', municipality: 'Prishtinë', topic: 'roads' },
-  { id: 'b', status: 'In Progress', createdAt: hoursFromNow(-30), title: 'Ndriçim publik', municipality: 'Gjilan', topic: 'lighting', overdue: true },
-  { id: 'c', status: 'Resolved', createdAt: hoursFromNow(-24 * 10), title: 'Mbeturina', municipality: 'Pejë', topic: 'waste' },
-  { id: 'd', status: 'Rejected', createdAt: hoursFromNow(-24 * 40), title: 'Zhurmë', municipality: 'Prizren' },
-  { id: 'e', status: 'Assigned', createdAt: hoursFromNow(-5), title: 'Kanalizim', municipality: 'Ferizaj', topic: 'water' },
+  { id: 'a', status: 'Pending Review', createdAt: hoursFromNow(-2), title: 'Gropa në rrugë', municipality: 'Prishtinë', office: 'Drejtoria e Infrastrukturës', topic: 'roads' },
+  { id: 'b', status: 'In Progress', createdAt: hoursFromNow(-30), title: 'Ndriçim publik', municipality: 'Gjilan', office: 'Energjia dhe Ndriçimi', topic: 'lighting', overdue: true },
+  { id: 'c', status: 'Resolved', createdAt: hoursFromNow(-24 * 10), title: 'Mbeturina', municipality: 'Pejë', office: 'Mjedisi dhe Higjiena', topic: 'waste' },
+  { id: 'd', status: 'Rejected', createdAt: hoursFromNow(-24 * 40), title: 'Zhurmë', municipality: 'Prizren', office: 'Inspekcioni' },
+  { id: 'e', status: 'Assigned', createdAt: hoursFromNow(-5), title: 'Kanalizim', municipality: 'Ferizaj', office: 'Shërbimet Publike', topic: 'water' },
 ];
 
 const ids = (list: R[]) => list.map(r => r.id);
@@ -108,6 +111,12 @@ describe('filterQueue', () => {
     expect(ids(filterQueue(reports, { ...EMPTY_FILTERS, status: 'overdue' }, ctx))).toEqual(['b']);
   });
 
+  it('filters by municipality and municipal directorate / office', () => {
+    expect(ids(filterQueue(reports, { ...EMPTY_FILTERS, municipality: 'Prishtinë' }, ctx))).toEqual(['a']);
+    expect(ids(filterQueue(reports, { ...EMPTY_FILTERS, office: 'Inspekcioni' }, ctx))).toEqual(['d']);
+    expect(ids(filterQueue(reports, { ...EMPTY_FILTERS, municipality: 'Pejë', office: 'Mjedisi dhe Higjiena' }, ctx))).toEqual(['c']);
+  });
+
   it('does not mutate its input', () => {
     const copy = [...reports];
     filterQueue(reports, { ...EMPTY_FILTERS, query: 'x' }, ctx);
@@ -120,6 +129,7 @@ describe('activeFilterCount', () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
     expect(activeFilterCount({ ...EMPTY_FILTERS, query: 'x', status: 'resolved' })).toBe(0);
     expect(activeFilterCount({ ...EMPTY_FILTERS, topic: 'roads', time: 'weekly' })).toBe(2);
+    expect(activeFilterCount({ ...EMPTY_FILTERS, municipality: 'Pejë', office: 'Inspekcioni' })).toBe(2);
   });
 });
 

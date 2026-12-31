@@ -56,7 +56,7 @@ const HERITAGE_MISSION_LINKS = [
     label: 'Kosova · Historia',
     badge: '01',
     tourMenu: '/kosova',
-    emblem: '/heritage/stema-kosoves.svg',
+    emblem: '/heritage/stema-kosoves.png',
     tone: 'text-blue-700 dark:text-blue-300',
   },
   {

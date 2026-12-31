@@ -8,6 +8,8 @@ import {
 import { PHOTO_CREDITS } from '../../src/lib/heritage/photoCredits';
 import { MARTYR_PROFILES } from '../../src/lib/heritage/martyrProfiles';
 import { MARTYRS } from '../../src/lib/heritage/memorial';
+import { SEED_ENTRIES } from '../../src/lib/heritage/seed';
+import { ENTRY_PHOTOS } from '../../src/lib/heritage/sectionPhotos';
 
 describe('src/lib/heritage/sectionPhotos & credits integrity', () => {
   it('maps curated photos for all 10 Kosova chapters and keeps sensitive UÇK chapters image-free', () => {
@@ -18,8 +20,13 @@ describe('src/lib/heritage/sectionPhotos & credits integrity', () => {
     expect(sectionPhotoFor('uck', 'civilians')).toBeUndefined();
     expect(sectionPhotoFor('uck', 'missing')).toBeUndefined();
 
-    for (const item of [...Object.values(KOSOVA_SECTION_PHOTOS), ...Object.values(UCK_SECTION_PHOTOS)]) {
+    for (const item of [...Object.values(KOSOVA_SECTION_PHOTOS), ...Object.values(UCK_SECTION_PHOTOS), ...Object.values(ENTRY_PHOTOS)]) {
       expect(PHOTO_CREDITS[item.photo]).toBeDefined();
+    }
+
+    const kosovaEntries = SEED_ENTRIES.filter((e) => e.area === 'kosova');
+    for (const entry of kosovaEntries) {
+      expect(entryPhotoFor(entry), `Missing photo for /kosova entry: ${entry.id}`).toBeDefined();
     }
   });
 

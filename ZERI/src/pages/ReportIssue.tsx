@@ -15,7 +15,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { UrgentLevel } from '../types';
 import { cn } from '../lib/utils';
 import { getAccountabilityDueDate, getAccountabilityProfile } from '../lib/accountability';
-import { SECTOR_CATALOG, LEVEL_LABEL, checkLocation, nearestMunicipality, sectorByName, sectorLabel, suggestSectors } from '../lib/sectorCatalog';
+import { MUNICIPAL_DIRECTORATES, SECTOR_CATALOG, LEVEL_LABEL, checkLocation, nearestMunicipality, sectorByName, sectorLabel, suggestSectors, type MunicipalDirectoratePreset } from '../lib/sectorCatalog';
 
 
 import { KOSOVO_MUNICIPALITIES, MUNICIPALITY_COORDINATES } from '../lib/constants';
@@ -393,6 +393,7 @@ export default function ReportIssue() {
   const [topicCategory, setTopicCategory] = useState('');
   const [categorySearchTerm, setCategorySearchTerm] = useState('');
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
+  const [showAllDirectorates, setShowAllDirectorates] = useState(false);
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -483,6 +484,23 @@ export default function ReportIssue() {
     setCategorySearchTerm('');
     setIsCategoryDropdownOpen(false);
     setErrors(prev => (prev.category ? { ...prev, category: '' } : prev));
+  };
+
+  const pickDirectoratePreset = (preset: MunicipalDirectoratePreset, fillSampleTitle = false) => {
+    categoryAutoRef.current = false;
+    setTopicCategory(preset.topicId);
+    setCategory(preset.sectorName);
+    setCategorySearchTerm('');
+    setIsCategoryDropdownOpen(false);
+    if (fillSampleTitle && !title.trim()) {
+      setTitle(municipality ? `${preset.sampleTitle} (${municipality})` : preset.sampleTitle);
+    }
+    setErrors(prev => ({
+      ...prev,
+      ...(prev.topicCategory ? { topicCategory: '' } : {}),
+      ...(prev.category ? { category: '' } : {}),
+      ...(fillSampleTitle && prev.title ? { title: '' } : {}),
+    }));
   };
   const locationCheck = React.useMemo(
     () => checkLocation(coordinates[0], coordinates[1], municipality),
@@ -1552,6 +1570,114 @@ export default function ReportIssue() {
           </div>
 
           <div className="space-y-6 md:space-y-8">
+            {/* 1-Click Municipality (38 Komunat) + 16 Municipal Directorates Express Picker */}
+            <div className="rounded-2xl border border-blue-200/70 bg-slate-50/90 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/50 space-y-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600/10 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:bg-blue-400/15 dark:text-blue-300">
+                    38 Komunat · 16 Drejtori Komunale
+                  </span>
+                  <h2 className="mt-1 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                    {dt('Zgjidh Komunën dhe Drejtorinë me 1 Klik')}
+                  </h2>
+                </div>
+                <select
+                  aria-label={dt('Zgjidhni komunën nga 38 komunat e Kosovës')}
+                  value={municipality}
+                  onChange={e => {
+                    setMunicipality(e.target.value);
+                    if (errors.municipality) setErrors({ ...errors, municipality: '' });
+                    if (MUNICIPALITY_COORDINATES[e.target.value]) {
+                      setCoordinates(MUNICIPALITY_COORDINATES[e.target.value]);
+                    }
+                  }}
+                  className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold uppercase tracking-wider text-slate-900 outline-none focus:border-blue-600 dark:border-white/15 dark:bg-slate-900 dark:text-white sm:min-w-[220px]"
+                >
+                  <option value="">{dt('Zgjidh Komunën (38 Komunat)')}</option>
+                  {KOSOVO_MUNICIPALITIES.map(m => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={dt('Komunat më të shpeshta')}>
+                {(['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë', 'Podujevë', 'Vushtrri', 'Suharekë'] as const).map(city => {
+                  const active = municipality === city;
+                  return (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setMunicipality(city);
+                        if (errors.municipality) setErrors({ ...errors, municipality: '' });
+                        if (MUNICIPALITY_COORDINATES[city]) setCoordinates(MUNICIPALITY_COORDINATES[city]);
+                      }}
+                      className={cn(
+                        'rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors',
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-slate-200 bg-white text-slate-700 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
+                      )}
+                    >
+                      {city}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {municipality
+                      ? `${dt('Drejtoritë e Komunës')} ${municipality} (${dt('adresim automatik + afat ligjor')})`
+                      : dt('Drejtoritë Komunale & Shërbimet Lokale (prek për adresim automatik)')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllDirectorates(v => !v)}
+                    className="text-xs font-extrabold text-blue-600 hover:underline dark:text-blue-400"
+                  >
+                    {showAllDirectorates
+                      ? dt('Mbyll listën')
+                      : `${dt('Të gjitha')} (${MUNICIPAL_DIRECTORATES.length})`}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  {(showAllDirectorates ? MUNICIPAL_DIRECTORATES : MUNICIPAL_DIRECTORATES.slice(0, 8)).map(dir => {
+                    const active = category === dir.sectorName;
+                    const entry = sectorByName(dir.sectorName);
+                    return (
+                      <button
+                        key={dir.id}
+                        type="button"
+                        onClick={() => pickDirectoratePreset(dir, true)}
+                        aria-pressed={active}
+                        className={cn(
+                          'flex flex-col items-start rounded-xl border p-2.5 text-left transition-all',
+                          active
+                            ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                            : 'border-slate-200/90 bg-white text-slate-800 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100',
+                        )}
+                      >
+                        <span className="line-clamp-1 text-xs font-extrabold">
+                          {dt(dir.shortTitle)}
+                        </span>
+                        <span className={cn('mt-0.5 line-clamp-1 text-[11px]', active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400')}>
+                          {dt(dir.subtitle)}
+                        </span>
+                        {entry && (
+                          <span className={cn('mt-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold', active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
+                            {municipality ? `Komuna ${municipality}` : dt('Komunal')} · {entry.responseHours}h
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
             <div>
               <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 md:mb-3 border-l-2 border-indigo-600 pl-3">{dt(`Emërtimi i Çështjes`)}</label>
               <input 

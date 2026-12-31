@@ -32,8 +32,8 @@ const G = {
   utilities: 'Shërbimet Publike (Kompani & Agjenci)',
   safety: 'Siguria, Policia dhe Emergjencat',
   other: 'Shërbime të Tjera (Lokal dhe Qendror)',
-  citizen: 'Shërbimen Qytetare',
-  env: 'Mjedsi dhe Natyrë',
+  citizen: 'Shërbimet Qytetare',
+  env: 'Mjedisi dhe Natyra',
   rec: 'Komuna - Rekreatim',
   politics: 'Politika, Drejtësia dhe Administrata',
   economy: 'Ekonomia, Puna dhe Financat',
@@ -111,6 +111,10 @@ export const SECTOR_CATALOG: readonly SectorEntry[] = [
   M('Komuna - Gjendja Civile (Certifikata, Regjistrime, Dokumente)', G.citizen, 'Komuna - Zyra përkatëse', 'Administrata Komunale', ['komuna'], 'certifikatë lindjeje, martese, vdekjes, gjendja civile, regjistër, dokument komunal, vërtetim'),
   M('Komuna - Hapësira e lira për Aktivitete të jashtme', G.rec, 'Komuna - Zyra përkatëse', 'Drejtoria e Kulturës, Rinisë dhe Sportit', ['sport', 'rinia', 'mjedis'], 'park, lirë, aktivitet, jashtme, rekreatim, sport, grimotë'),
   M('Komuna - Pazari dhe Tregu (Higjiena, Çmimet, Vendet e shitjes)', G.other, 'Inspekcioni Komunal', 'Inspekcioni', ['tregti-cmime', 'biznes'], 'pazar, treg, shitës, çmim, higjienë, ushqim, bankë shitjeje, tregu i gjelbër'),
+  M('Komuna - Drejtoria e Shërbimeve Publike (Mirëmbajtje urbane, Sinjalizim, Mirëmbajtje dimërore)', G.infra, 'Komuna - Drejtoria e Shërbimeve Publike', 'Drejtoria e Shërbimeve Publike', ['komuna', 'infrastrukture', 'rruge', 'mbeturina'], 'shërbime publike, mirëmbajtje dimërore, borë, kripë, sinjalistikë, shenja trafiku, ulëse parku, shportë mbeturinash', 48),
+  M('Komuna - Drejtoria e Administratës së Përgjithshme (Shërbime për qytetarë, E-Kiosku, Arkiva)', G.citizen, 'Komuna - Drejtoria e Administratës', 'Drejtoria e Administratës', ['komuna', 'teknologji-digjitalizim'], 'administratë komunale, e-kiosk, arkivë, sportel, pritje në radhë, vulë, protokoll komunal'),
+  M('Komuna - Drejtoria e Pronës dhe Gjeodezisë (Shpronësim, Gjeodezi, Ndarje parcelash)', G.citizen, 'Komuna - Drejtoria e Kadastrit dhe Pronës', 'Drejtoria e Kadastrit', ['urbanizem', 'ndertim-banim', 'komuna'], 'gjeodezi, shpronësim, matje toke, pronë publike, kufi parcele, hartë kadastrale'),
+  M('Komuna - Drejtoria e Mjedisit dhe Efikasitetit të Energjisë (Cilësia e ajrit, Lumenjtë, Gjelbërimi)', G.env, 'Komuna - Drejtoria e Mjedisit', 'Mjedisi dhe Higjiena', ['mjedis', 'energji', 'pyje-natyre'], 'cilësi ajri, shtrat lumi, ndotje akustike, efikasitet energjie, mbjellje drunjsh, lumë'),
 
   // ── Nivel qendror: administratë, drejtësi, zgjedhje
   C('Ministria e Punëve të Brendshme (Pasaporta, Letërnjoftime, Gjendja Civile)', G.other, 'Ministria e Punëve të Brendshme', 'Shërbimet Administrative', ['polici-siguri', 'komuna', 'qeveri'], 'dokumente, pasaportë, letërnjoftim, kufiri, MPB, patentë shofer, vula'),
@@ -163,6 +167,172 @@ export const SECTOR_CATALOG: readonly SectorEntry[] = [
 ];
 
 const BY_NAME = new Map(SECTOR_CATALOG.map(entry => [entry.name, entry]));
+
+export interface MunicipalDirectoratePreset {
+  id: string;
+  shortTitle: string;
+  subtitle: string;
+  office: string;
+  topicId: ReportTopicId;
+  sectorName: string;
+  sampleTitle: string;
+}
+
+/**
+ * Canonical 16 Kosovo Municipal Directorates & Local Public Services
+ * surfaced for 1-tap citizen routing across all 38 Kosovo municipalities.
+ */
+export const MUNICIPAL_DIRECTORATES: readonly MunicipalDirectoratePreset[] = [
+  {
+    id: 'infrastruktura',
+    shortTitle: 'Drejtoria e Infrastrukturës',
+    subtitle: 'Gropa në rrugë, asfaltim, trotuare, ura',
+    office: 'Drejtoria e Infrastrukturës',
+    topicId: 'rruge',
+    sectorName: 'Komuna - Drejtoria e Infrastrukturës (Rrugë lokale, Gropa, Asfaltim në qytet/fshat)',
+    sampleTitle: 'Dëmtim i rrugës dhe gropa të rrezikshme për qarkullim',
+  },
+  {
+    id: 'sherbime-publike',
+    shortTitle: 'Drejtoria e Shërbimeve Publike',
+    subtitle: 'Ndriçimi publik, sinjalizimi, mirëmbajtja dimërore',
+    office: 'Energjia dhe Ndriçimi',
+    topicId: 'energji',
+    sectorName: 'Komuna - Ndriçimi Publik (Llamba të djegura në rrugë, Errësirë)',
+    sampleTitle: 'Mungesë e ndriçimit publik në rrugë / lagje',
+  },
+  {
+    id: 'inspekcioni',
+    shortTitle: 'Drejtoria e Inspekcionit',
+    subtitle: 'Ndërtim pa leje, uzurpim hapësire, zhurmë, tregje',
+    office: 'Inspekcioni',
+    topicId: 'ndertim-banim',
+    sectorName: 'Inspekcioni Komunal (Zhurmë në lokale, Tregje, Ndërtime pa leje)',
+    sampleTitle: 'Uzurpim i hapësirës publike / punime pa mbrojtje',
+  },
+  {
+    id: 'mjedisi-pastrimi',
+    shortTitle: 'Drejtoria e Mjedisit & Pastrimi',
+    subtitle: 'Deponi ilegale, kontejnerë, parqe dhe lumenj',
+    office: 'Mjedisi dhe Higjiena',
+    topicId: 'mbeturina',
+    sectorName: 'Komuna - Deponi Ilegale, Ndotje e natyrës, dhe Mjedisi',
+    sampleTitle: 'Grumbullim i mbeturinave / deponi ilegale në lagje',
+  },
+  {
+    id: 'ujesjellesi-kanalizimi',
+    shortTitle: 'Ujësjellësi & Kanalizimi (KRU)',
+    subtitle: 'Rrjedhje uji, pusetë e hapur, ujëra të zeza',
+    office: 'Shërbimet Publike',
+    topicId: 'uje-kanalizim',
+    sectorName: 'Komuna - Kanalizimi lokal dhe Ujërat e zeza (Zgjerim rrjeti, Bllokim i madh)',
+    sampleTitle: 'Bllokim i kanalizimit / rrjedhje e ujit në rrugë',
+  },
+  {
+    id: 'urbanizmi',
+    shortTitle: 'Drejtoria e Urbanizmit',
+    subtitle: 'Leje ndërtimi, plan rregullues, zonim urban',
+    office: 'Drejtoria e Urbanizmit',
+    topicId: 'urbanizem',
+    sectorName: 'Komuna - Drejtoria e Urbanizmit (Leje ndërtimi, Plan rregullues, Zonim)',
+    sampleTitle: 'Shkelje e planit rregullues urban në lagje',
+  },
+  {
+    id: 'arsimi',
+    shortTitle: 'Drejtoria e Arsimit (DKA)',
+    subtitle: 'Çerdhe, shkolla fillore e të mesme, siguria në oborr',
+    office: 'Drejtoria e Arsimit',
+    topicId: 'arsim',
+    sectorName: 'Komuna - Drejtoria e Arsimit (Kopshte, Shkolla fillore dhe të mesme)',
+    sampleTitle: 'Kushtet dhe siguria rreth objektit shkollor',
+  },
+  {
+    id: 'shendetesia-qkmf',
+    shortTitle: 'Drejtoria e Shëndetësisë (QKMF)',
+    subtitle: 'QKMF, QMF, ambulanca lokale, furnizim e higjienë',
+    office: 'Drejtoria e Shëndetësisë',
+    topicId: 'shendetesi',
+    sectorName: 'Komuna - QKMF / Ambulancat lokale (Shëndetësia primare)',
+    sampleTitle: 'Mungesë shërbimi ose pajisjesh në QKMF / QMF',
+  },
+  {
+    id: 'emergjenca-mbrojtja',
+    shortTitle: 'Mbrojtja & Emergjencat Komunale',
+    subtitle: 'Vërshime, rrëshqitje dheu, objekte me rrezik shembjeje',
+    office: 'Emergjencat',
+    topicId: 'emergjenca',
+    sectorName: 'Komuna - Mbrojtja Civile (Përmbytje, Rrëshqitje dheu, Dëbora)',
+    sampleTitle: 'Rrezik publik nga vërshimet / dëmtim strukture',
+  },
+  {
+    id: 'parking-trafik',
+    shortTitle: 'Mobiliteti, Trafiku & Parkingjet',
+    subtitle: 'Trotuare të bllokuara, stacione autobusi, qarkullim',
+    office: 'Drejtoria e Shërbimeve Publike',
+    topicId: 'parking',
+    sectorName: 'Komuna - Parkingjet dhe Qarkullimi (Parkim ilegal, Zona blu, Sinjalizim)',
+    sampleTitle: 'Bllokim i trotuarit për këmbësorë dhe karroca',
+  },
+  {
+    id: 'kadastri-prona',
+    shortTitle: 'Drejtoria e Kadastrit & Pronës',
+    subtitle: 'Prona komunale, gjeodezi, parcela dhe certifikata',
+    office: 'Drejtoria e Kadastrit',
+    topicId: 'urbanizem',
+    sectorName: 'Komuna - Drejtoria e Kadastrit dhe Pronës (Pronë komunale, Certifikata)',
+    sampleTitle: 'Çështje me pronën komunale / kufirin kadastral',
+  },
+  {
+    id: 'bujqesia-pylltaria',
+    shortTitle: 'Drejtoria e Bujqësisë & Pyjeve',
+    subtitle: 'Rrugë fushore, kanale ujitjeje, subvencione, pyje',
+    office: 'Drejtoria e Bujqësisë dhe Zhvillimit Rural',
+    topicId: 'bujqesi',
+    sectorName: 'Komuna - Drejtoria e Bujqësisë dhe Zhvillimit Rural (Subvencione, Rrugë fushore)',
+    sampleTitle: 'Dëmtim i rrugës fushore / kanalit të ujitjes',
+  },
+  {
+    id: 'kultura-rinia-sporti',
+    shortTitle: 'Drejtoria për Kulturë, Rini & Sport',
+    subtitle: 'Fusha sportive, qendra rinore, trashëgimi lokale',
+    office: 'Drejtoria e Kulturës, Rinisë dhe Sportit',
+    topicId: 'sport',
+    sectorName: 'Komuna - Drejtoria e Kulturës, Rinisë dhe Sportit (Objekte sportive, Qendra rinore)',
+    sampleTitle: 'Mirëmbajtja e fushës sportive / hapësirës rinore',
+  },
+  {
+    id: 'mireqenia-sociale',
+    shortTitle: 'Mirëqenia Sociale & Qasja PAK',
+    subtitle: 'Qendra për Punë Sociale, rampa PAK, asistencë',
+    office: 'Drejtoria e Shëndetësisë dhe Mirëqenies Sociale',
+    topicId: 'mireqenie-sociale',
+    sectorName: 'Komuna - Qendra për Punë Sociale (Fëmijë në rrezik, Dhunë në familje, Kujdestari)',
+    sampleTitle: 'Mungesë qasjeje për personat me aftësi të kufizuara',
+  },
+  {
+    id: 'financat-ekonomia',
+    shortTitle: 'Drejtoria e Financave & Ekonomisë',
+    subtitle: 'Tatimi në pronë, taksa komunale, buxheti & tregjet',
+    office: 'Drejtoria e Financave',
+    topicId: 'financa-buxhet',
+    sectorName: 'Komuna - Drejtoria e Financave (Taksa komunale, Tarifa, Buxheti)',
+    sampleTitle: 'Ankesë mbi tarifën / shpenzimin buxhetor komunal',
+  },
+  {
+    id: 'administrata-kryetari',
+    shortTitle: 'Administrata, Gjendja Civile & Kryetari',
+    subtitle: 'Certifikata, e-kiosk, transparencë, Kuvendi Komunal',
+    office: 'Zyra e Kryetarit',
+    topicId: 'komuna',
+    sectorName: 'Komuna - Zyra e Kryetarit dhe Shërbimi ndaj Qytetarëve (Ankesa, Transparencë, Kuvendi Komunal)',
+    sampleTitle: 'Vonesë në shërbimin administrativ komunal',
+  },
+];
+
+/** Every distinct responsible office / municipal directorate in the catalog, sorted in Albanian. */
+export const ALL_RESPONSIBLE_OFFICES: readonly string[] = Array.from(
+  new Set(SECTOR_CATALOG.map(entry => entry.office)),
+).sort((a, b) => a.localeCompare(b, 'sq'));
 
 /** The catalog entry for a stored category, if the category came from this catalog. */
 export function sectorByName(name: string | undefined | null): SectorEntry | undefined {

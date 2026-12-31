@@ -28,6 +28,7 @@ export interface ReportRowProps {
   dueAt: string;
   topicLabel: string;
   institution: string;
+  office?: string;
   /** Offered only while the report awaits its first review. */
   onApprove?: () => void;
   onEmail: () => void;
@@ -45,6 +46,7 @@ export function ReportRow({
   dueAt,
   topicLabel,
   institution,
+  office,
   onApprove,
   onEmail,
   hasContact,
@@ -111,7 +113,12 @@ export function ReportRow({
             </span>
           )}
           <span className="truncate">{topicLabel}</span>
-          <span className="hidden truncate lg:inline">{institution}</span>
+          {office && (
+            <span className="inline-flex items-center rounded-md bg-slate-100 px-1.5 py-0.5 font-semibold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+              {dt(office)}
+            </span>
+          )}
+          <span className="hidden truncate xl:inline">{institution}</span>
           {report.assignedToUid && report.assignedTo && ['Draft', 'Pending Review'].includes(report.status) && (
             <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
               <UserPlus className="h-3 w-3" aria-hidden="true" /> {report.assignedTo}

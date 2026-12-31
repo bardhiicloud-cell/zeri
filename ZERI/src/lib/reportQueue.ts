@@ -18,9 +18,20 @@ export interface QueueFilters {
   /** A report-topic id. Empty means all. */
   topic: string;
   time: TimeKey;
+  /** A Kosovo municipality name (one of 38). Empty means all. */
+  municipality?: string;
+  /** A responsible municipal directorate / office name. Empty means all. */
+  office?: string;
 }
 
-export const EMPTY_FILTERS: QueueFilters = { query: '', status: '', topic: '', time: 'all' };
+export const EMPTY_FILTERS: QueueFilters = {
+  query: '',
+  status: '',
+  topic: '',
+  time: 'all',
+  municipality: '',
+  office: '',
+};
 
 const CLOSED_STATUSES = ['Resolved', 'Rejected', 'Closed'];
 const ACTIVE_STATUSES = ['Approved', 'Assigned', 'In Progress'];
@@ -82,6 +93,10 @@ export interface QueueContext<T> {
   searchText: (report: T) => string;
   /** The topic id this report belongs to, if any. */
   topicId: (report: T) => string | undefined;
+  /** Optional municipality extractor for 38-municipality filtering. */
+  municipality?: (report: T) => string | undefined;
+  /** Optional responsible directorate / office extractor. */
+  office?: (report: T) => string | undefined;
 }
 
 export function filterQueue<T extends { status: string; createdAt: string }>(
@@ -90,11 +105,19 @@ export function filterQueue<T extends { status: string; createdAt: string }>(
   context: QueueContext<T>
 ): T[] {
   const tokens = normalizeSearch(filters.query).split(' ').filter(Boolean);
+  const targetMunicipality = filters.municipality ? normalizeSearch(filters.municipality) : '';
+  const targetOffice = filters.office ? normalizeSearch(filters.office) : '';
 
   return reports.filter(report => {
     if (!matchesStatus(report.status, filters.status, context.isOverdue(report))) return false;
     if (!matchesTime(report.createdAt, filters.time, context.now)) return false;
     if (filters.topic && context.topicId(report) !== filters.topic) return false;
+    if (targetMunicipality && context.municipality) {
+      if (normalizeSearch(context.municipality(report) ?? '') !== targetMunicipality) return false;
+    }
+    if (targetOffice && context.office) {
+      if (normalizeSearch(context.office(report) ?? '') !== targetOffice) return false;
+    }
     if (tokens.length > 0) {
       const haystack = normalizeSearch(context.searchText(report));
       if (!tokens.every(token => haystack.includes(token))) return false;
@@ -105,7 +128,12 @@ export function filterQueue<T extends { status: string; createdAt: string }>(
 
 /** How many of the secondary filters (behind the "Filtra" button) are active. */
 export function activeFilterCount(filters: QueueFilters): number {
-  return (filters.topic ? 1 : 0) + (filters.time !== 'all' ? 1 : 0);
+  return (
+    (filters.topic ? 1 : 0) +
+    (filters.time !== 'all' ? 1 : 0) +
+    (filters.municipality ? 1 : 0) +
+    (filters.office ? 1 : 0)
+  );
 }
 
 export interface DueInfo {

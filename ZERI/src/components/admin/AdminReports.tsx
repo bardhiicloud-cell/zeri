@@ -8,6 +8,8 @@ import ReportDetailModal from '../ReportDetailModal.tsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLanguage } from '../../lib/LanguageContext';
 import { getAccountabilityProfile } from '../../lib/accountability';
+import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
+import { ALL_RESPONSIBLE_OFFICES, SECTOR_CATALOG } from '../../lib/sectorCatalog';
 import { isReportOverdue, reportDueAt } from '../../lib/reportDue';
 import { db } from '../../lib/firebase';
 import { collection, deleteDoc, doc, onSnapshot, query, setDoc, writeBatch, limit } from 'firebase/firestore';
@@ -236,8 +238,8 @@ export default function AdminReports({ department, openReportId }: { department?
         ? { flag }
         : onlyMine && canHaveMine
         ? { status: serverStatus || undefined, assignee: 'me' }
-        : { status: serverStatus || undefined, municipality: scopeName || undefined }),
-    [codeQuery, serverStatus, scopeName, onlyMine, canHaveMine, flag, canSeeFlags]
+        : { status: serverStatus || undefined, municipality: scopeName || filters.municipality || undefined }),
+    [codeQuery, serverStatus, scopeName, filters.municipality, onlyMine, canHaveMine, flag, canSeeFlags]
   );
   const serverList = useServerReports(serverParams, !department);
   const serverActive = !department && serverList.status !== 'error';
@@ -279,10 +281,13 @@ export default function AdminReports({ department, openReportId }: { department?
     searchText: r => [
       r.title, r.description, r.id, r.trackingId, r.location?.address, r.location?.municipality,
       r.category, getReportTopicLabel(r), r.responsibleInstitution,
+      r.responsibleOffice || getAccountabilityProfile(r.category).office,
       // Topic keywords are synonyms ("gropë", "asfalt"): searching them finds the report.
       getReportTopic(r)?.keywords.join(' '),
     ].filter(Boolean).join(' '),
     topicId: r => getReportTopic(r)?.id,
+    municipality: r => r.location?.municipality,
+    office: r => r.responsibleOffice || getAccountabilityProfile(r.category).office,
   }), [now]);
 
   const filteredReports = useMemo(
@@ -713,8 +718,12 @@ export default function AdminReports({ department, openReportId }: { department?
     { id: 'Resolved', title: 'Të Zgjidhura' }
   ];
 
-  const toolbarTopics = REPORT_TOPICS.map(topic => ({ id: topic.id, label: `${topic.icon} ${getReportTopicValueLabel(topic.id)}` }));
-  const hasAnyFilter = Boolean(filters.query || filters.status || filters.topic || filters.time !== 'all' || flag || onlyMine);
+  const toolbarTopics = REPORT_TOPICS.map(topic => ({ id: topic.id, label: getReportTopicValueLabel(topic.id) }));
+  const officialInstitutions = useMemo(
+    () => Array.from(new Set(SECTOR_CATALOG.map(entry => entry.institution === 'Komuna - Zyra përkatëse' ? `Komuna - ${entry.office}` : entry.institution))).sort((a, b) => a.localeCompare(b, 'sq')),
+    [],
+  );
+  const hasAnyFilter = Boolean(filters.query || filters.status || filters.topic || filters.municipality || filters.office || filters.time !== 'all' || flag || onlyMine);
   const clearAllFilters = () => {
     setFlag('');
     setOnlyMine(false);
@@ -731,6 +740,8 @@ export default function AdminReports({ department, openReportId }: { department?
           onClear={clearAllFilters}
           tabCounts={tabCounts}
           topics={toolbarTopics}
+          municipalities={KOSOVO_MUNICIPALITIES}
+          offices={ALL_RESPONSIBLE_OFFICES}
           scopeName={scopeName}
           view={viewMode}
           onView={setViewMode}
@@ -744,7 +755,7 @@ export default function AdminReports({ department, openReportId }: { department?
         {isContactDirectoryOpen && (
           <div className="grid gap-5 p-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <form onSubmit={handleAddContact} className="grid content-start gap-3 sm:grid-cols-2">
-              <p className="text-xs font-black text-slate-800 dark:text-slate-100 sm:col-span-2">{dt('Shto kontakt publik të përgjegjësit')}</p>
+              <p className="text-xs font-black text-slate-800 dark:text-slate-100 sm:col-span-2">{dt('Shto kontakt publik të përgjegjësit (38 Komunat & Drejtoritë)')}</p>
               <div className="flex flex-wrap gap-2 sm:col-span-2">
                 <button type="button" onClick={downloadContactTemplate} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-black text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-slate-800">{dt('Shkarko formatin CSV')}</button>
                 <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-indigo-200 px-3 text-[11px] font-black text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400/20 dark:text-indigo-200 dark:hover:bg-indigo-400/10">
@@ -752,25 +763,46 @@ export default function AdminReports({ department, openReportId }: { department?
                   <input type="file" accept=".csv,text/csv" onChange={event => void handleImportContacts(event)} className="sr-only" />
                 </label>
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 sm:col-span-2">CSV: name, role, email, municipality, institution, sourceUrl. Importi bën përditësim sipas çiftit komunë + institucion.</p>
+              <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 sm:col-span-2">CSV: name, role, email, municipality, institution, sourceUrl. Importi bën përditësim sipas çiftit komunë + drejtori/institucion.</p>
+              <datalist id="zeri-official-institutions">
+                {officialInstitutions.map(inst => (
+                  <option key={inst} value={inst} />
+                ))}
+              </datalist>
               {([
-                ['name', 'Emri i zyrtarit'],
-                ['role', 'Roli / pozita'],
+                ['name', 'Emri i zyrtarit / drejtorit'],
+                ['role', 'Roli / pozita (p.sh. Drejtor i Infrastrukturës)'],
                 ['email', 'Email profesional publik'],
-                ['institution', 'Institucioni përgjegjës'],
-                ['municipality', 'Komuna (ose Kosovë për nivel qendror)'],
+                ['institution', 'Drejtoria Komunale / Institucioni përgjegjës'],
+                ['municipality', 'Komuna (38 Komunat ose Kosovë)'],
                 ['sourceUrl', 'Lidhje zyrtare verifikimi'],
               ] as const).map(([field, label]) => (
                 <label key={field} className={`block ${field === 'sourceUrl' ? 'sm:col-span-2' : ''}`}>
                   <span className="mb-1 block text-[11px] font-bold text-slate-500 dark:text-slate-400">{dt(label)}</span>
-                  <input
-                    required
-                    type={field === 'email' ? 'email' : field === 'sourceUrl' ? 'url' : 'text'}
-                    value={newContact[field]}
-                    onChange={event => setNewContact(current => ({ ...current, [field]: event.target.value }))}
-                    placeholder={field === 'sourceUrl' ? 'https://...' : ''}
-                    className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
-                  />
+                  {field === 'municipality' ? (
+                    <select
+                      required
+                      value={newContact.municipality}
+                      onChange={event => setNewContact(current => ({ ...current, municipality: event.target.value }))}
+                      className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    >
+                      <option value="">{dt('Zgjidh komunën ose Kosovë')}</option>
+                      <option value="Kosovë">{dt('Kosovë (Institucion Qendror)')}</option>
+                      {KOSOVO_MUNICIPALITIES.map(m => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      required
+                      type={field === 'email' ? 'email' : field === 'sourceUrl' ? 'url' : 'text'}
+                      list={field === 'institution' ? 'zeri-official-institutions' : undefined}
+                      value={newContact[field]}
+                      onChange={event => setNewContact(current => ({ ...current, [field]: event.target.value }))}
+                      placeholder={field === 'sourceUrl' ? 'https://...' : field === 'institution' ? dt('Zgjidh ose shkruaj drejtorinë...') : ''}
+                      className="min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-white/10 dark:bg-slate-800 dark:text-white"
+                    />
+                  )}
                 </label>
               ))}
               <button type="submit" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 text-xs font-black text-white hover:bg-indigo-700 sm:col-span-2">
@@ -914,6 +946,7 @@ export default function AdminReports({ department, openReportId }: { department?
                       dueAt={reportDueAt(report)}
                       topicLabel={getReportTopicLabel(report)}
                       institution={report.responsibleInstitution || accountability.institution}
+                      office={report.responsibleOffice || accountability.office}
                       onApprove={canChange && report.status === 'Pending Review' ? () => void approveOne(report.id) : undefined}
                       onEmail={() => handleEmailReport(report)}
                       hasContact={Boolean(contact)}

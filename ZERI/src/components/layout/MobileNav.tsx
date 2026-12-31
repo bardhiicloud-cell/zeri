@@ -87,7 +87,7 @@ const HERITAGE_MISSION_LINKS = [
     sub: '10 kapituj të dokumentuar & vendet më të bukura',
     badge: '01',
     tourMenu: '/kosova',
-    emblem: '/heritage/stema-kosoves.svg',
+    emblem: '/heritage/stema-kosoves.png',
     bg: 'border-blue-200/80 bg-gradient-to-r from-[#0a1b4d] to-[#163888] text-white',
   },
   {

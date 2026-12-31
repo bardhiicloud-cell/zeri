@@ -2,7 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { REPORT_TOPICS } from '../../src/lib/reportTopics';
 import { KOSOVO_MUNICIPALITIES, MUNICIPALITY_COORDINATES } from '../../src/lib/constants';
 import { getAccountabilityProfile } from '../../src/lib/accountability';
-import { SECTOR_CATALOG, checkLocation, nearestMunicipality, sectorLabel, suggestSectors } from '../../src/lib/sectorCatalog';
+import {
+  ALL_RESPONSIBLE_OFFICES,
+  MUNICIPAL_DIRECTORATES,
+  SECTOR_CATALOG,
+  checkLocation,
+  nearestMunicipality,
+  sectorByName,
+  sectorLabel,
+  suggestSectors,
+} from '../../src/lib/sectorCatalog';
 
 describe('sector catalog', () => {
   it('has unique names and every topic has at least one body that answers it', () => {
@@ -36,6 +45,17 @@ describe('sector catalog', () => {
   it('keeps the label plain when no municipality is chosen', () => {
     const entry = SECTOR_CATALOG.find(e => e.level === 'Komunale')!;
     expect(sectorLabel(entry, '')).toBe(entry.name);
+  });
+
+  it('maps all 16 municipal directorates to valid sector catalog entries and report topics', () => {
+    expect(MUNICIPAL_DIRECTORATES.length).toBeGreaterThanOrEqual(16);
+    const topicIds = new Set(REPORT_TOPICS.map(t => t.id));
+    for (const dir of MUNICIPAL_DIRECTORATES) {
+      const entry = sectorByName(dir.sectorName);
+      expect(entry, dir.id).toBeDefined();
+      expect(topicIds.has(dir.topicId), dir.topicId).toBe(true);
+      expect(ALL_RESPONSIBLE_OFFICES.includes(entry!.office)).toBe(true);
+    }
   });
 });
 
