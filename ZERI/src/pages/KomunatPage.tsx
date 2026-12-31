@@ -607,13 +607,36 @@ export default function KomunatPage() {
                       </div>
                     )}
                     <p className="leading-relaxed text-slate-600 dark:text-slate-300">{muni.description}</p>
-                    <Link
-                      to={`/kontakt-numrat?komuna=${encodeURIComponent(muni.name)}`}
-                      className="inline-flex items-center gap-1.5 text-[11px] font-bold text-blue-700 hover:underline dark:text-blue-300"
-                    >
-                      <Phone className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      Kontaktet institucionale për {muni.name}
-                    </Link>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      <Link
+                        to={`/harta?municipality=${encodeURIComponent(muni.name)}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 shadow-2xs ring-1 ring-slate-200/80 transition hover:text-blue-700 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
+                      >
+                        <MapPin className="h-3 w-3 text-blue-600" aria-hidden="true" /> Harta e {muni.name}
+                      </Link>
+                      <Link
+                        to={`/kontakt-numrat?komuna=${encodeURIComponent(muni.name)}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 shadow-2xs ring-1 ring-slate-200/80 transition hover:text-blue-700 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
+                      >
+                        <Phone className="h-3 w-3 text-emerald-600" aria-hidden="true" /> Kontaktet
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserMunicipality(muni.name);
+                          navigate('/statistikat');
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 shadow-2xs ring-1 ring-slate-200/80 transition hover:text-blue-700 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
+                      >
+                        <ArrowRight className="h-3 w-3 text-indigo-600" aria-hidden="true" /> Statistikat
+                      </button>
+                      <Link
+                        to={`/debati?muni=${encodeURIComponent(muni.name)}`}
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-800 shadow-2xs ring-1 ring-slate-200/80 transition hover:text-blue-700 dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10"
+                      >
+                        <Users className="h-3 w-3 text-cyan-600" aria-hidden="true" /> Debati
+                      </Link>
+                    </div>
                   </div>
                 )}
 

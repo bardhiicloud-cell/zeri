@@ -580,15 +580,6 @@ export default function LajmePage() {
           </div>
         </section>
 
-        {/* Strategic Top Leaderboard Slot scoped to active municipality */}
-        <AdBanner
-          position="top"
-          slotIndex={0}
-          slotLabel="Lajme · Pozicioni 1 (Krye)"
-          municipality={mineMunicipality || undefined}
-          className="max-w-none"
-        />
-
         {/* Filter bar: pinned cleanly right below the 56px Newsroom Masthead */}
         {allNews.length > 0 && <div className="sticky top-[56px] z-20 rounded-2xl border border-slate-200 bg-white px-3 pt-3 shadow-sm md:bg-white/95 md:backdrop-blur-xl dark:border-white/10 dark:bg-slate-900 md:dark:bg-slate-900/95">
           <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center">
@@ -1095,10 +1086,6 @@ export default function LajmePage() {
           </section>
         )}
 
-        {filteredNews.length > 0 && (
-          <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
-        )}
-
         <section aria-labelledby="all-news-heading">
           <div className="mb-5 flex items-end justify-between gap-4 border-b border-slate-200 pb-3 dark:border-white/10">
             <div>
@@ -1272,13 +1259,6 @@ export default function LajmePage() {
               </div>
               </div>
             </article>
-            {(index + 1) % 6 === 0 && index + 1 < archiveArticles.length && (
-              <div className="sm:col-span-2 xl:col-span-3">
-                {filteredNews.length > 0 && (
-          <AdBanner position="feed" slotIndex={2} slotLabel="Lajme · Pozicioni 3 (Arkivi)" municipality={mineMunicipality || undefined} className="max-w-none" />
-        )}
-              </div>
-            )}
             </React.Fragment>
           ))}
           </div>
@@ -1447,8 +1427,6 @@ export default function LajmePage() {
                   </div>
                 </div>
               </section>
-
-              <AdBanner position="article" className="max-w-none" municipality={activeArticle.municipality} />
 
               <div className="grid gap-8 lg:grid-cols-[56px_minmax(0,1fr)_320px] lg:items-start xl:gap-10">
                 <aside aria-label={dt('Shpërndaje lajmin')} className="order-1 flex items-center gap-2 border-b border-slate-200 pb-4 dark:border-white/10 lg:sticky lg:top-24 lg:flex-col lg:items-start lg:border-0 lg:pb-0">
@@ -1631,8 +1609,6 @@ export default function LajmePage() {
                   </div>
                 </section>
               )}
-
-              <AdBanner position="banner" className="max-w-none" municipality={activeArticle.municipality} />
             </div>
           </div>
         )}
