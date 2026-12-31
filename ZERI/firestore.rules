@@ -656,7 +656,8 @@ service cloud.firestore {
                       // and the draft/publish/schedule lifecycle.
                       'adjustments', 'filters', 'layers', 'stickers', 'gradient',
                       'font', 'hashtags', 'mentions', 'link', 'logo', 'badge',
-                      'status', 'scheduledAt', 'publishedAt', 'title'
+                      'status', 'scheduledAt', 'publishedAt', 'title',
+                      'audioTitle', 'audioUrl', 'audioArtwork', 'audioStartSec', 'visibility'
                     ]);
       // The author may edit their own story (Save Draft → Publish, reschedule);
       // staff (moderators/agents) may hide or annotate any story. Authorship and

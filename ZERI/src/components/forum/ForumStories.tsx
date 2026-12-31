@@ -14,15 +14,23 @@ import {
   ArrowLeft,
   Check,
   Eye,
+  Globe,
+  Lock,
+  Music2,
+  Pause,
+  Play,
   Send,
   ChevronLeft,
   ChevronRight,
   CirclePlay,
   ImagePlus,
   Plus,
+  Search,
   SlidersHorizontal,
   Type,
   Upload,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -48,11 +56,27 @@ interface ForumStory {
   overlayY?: number;
   overlayColor?: string;
   overlaySize?: number;
+  audioTitle?: string;
+  audioUrl?: string;
+  audioArtwork?: string;
+  audioStartSec?: number;
+  visibility?: 'public' | 'followers';
   createdAt?: Timestamp;
   expiresAt: Timestamp;
   /** Set by staff moderation; a hidden story is pulled from the public strip. */
   isHidden?: boolean;
 }
+
+interface StoryMusicItem {
+  id: string;
+  title: string;
+  artist: string;
+  artwork?: string;
+  previewUrl: string;
+}
+
+const STORY_QUICK_CHIPS = ['Dua Lipa', 'Era Istrefi', 'Tayna', 'Noizy', 'Dafina Zeqiri', 'MC Kresha'] as const;
+const STORY_QUICK_EMOJIS = ['❤️', '🔥', '👏', '😂', '😮', '🙌'] as const;
 
 interface ForumStoriesProps {
   currentUser: User | null;
@@ -95,12 +119,22 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const [isDraggingOverlay, setIsDraggingOverlay] = useState(false);
   const [isDropping, setIsDropping] = useState(false);
   const [editingText, setEditingText] = useState(false);
-  const [tool, setTool] = useState<'filters' | 'text'>('filters');
+  const [tool, setTool] = useState<'filters' | 'text' | 'music'>('filters');
+  const [storyVisibility, setStoryVisibility] = useState<'public' | 'followers'>('public');
+  const [musicQuery, setMusicQuery] = useState('');
+  const [musicResults, setMusicResults] = useState<StoryMusicItem[]>([]);
+  const [searchingMusic, setSearchingMusic] = useState(false);
+  const [selectedStoryMusic, setSelectedStoryMusic] = useState<StoryMusicItem | null>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [isPublishing, setIsPublishing] = useState(false);
   const [activeStoryGroup, setActiveStoryGroup] = useState<ForumStory[] | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
+  const [storyPaused, setStoryPaused] = useState(false);
+  const [storyMuted, setStoryMuted] = useState(false);
+  const [storyProgress, setStoryProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const storyAudioRef = useRef<HTMLAudioElement>(null);
+  const touchStartXRef = useRef<number | null>(null);
   const [replyText, setReplyText] = useState('');
   const [isReplying, setIsReplying] = useState(false);
   const [viewers, setViewers] = useState<{ count: number; list: StoryViewer[] } | null>(null);
@@ -153,19 +187,96 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     return () => URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
 
+  // Search songs by name (zero manual URLs) when Music drawer is open in Story Composer
+  const searchStorySongs = async (qRaw: string) => {
+    const q = qRaw.trim() || 'Dua Lipa';
+    setSearchingMusic(true);
+    try {
+      const res = await fetch(`/api/v1/debati/music/search?q=${encodeURIComponent(q)}`);
+      if (res.ok) {
+        const data = (await res.json()) as { tracks?: Array<Record<string, unknown>> };
+        setMusicResults(
+          (data.tracks ?? [])
+            .filter((t) => typeof t.previewUrl === 'string' && t.previewUrl)
+            .slice(0, 8)
+            .map((t) => ({
+              id: String(t.id ?? Math.random()),
+              title: String(t.title ?? 'Këngë'),
+              artist: String(t.artist ?? 'Artist'),
+              artwork: typeof t.artwork === 'string' ? t.artwork : undefined,
+              previewUrl: String(t.previewUrl),
+            })),
+        );
+      }
+    } catch {
+      setMusicResults([]);
+    } finally {
+      setSearchingMusic(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isComposerOpen || tool !== 'music') return;
+    const handle = window.setTimeout(() => {
+      void searchStorySongs(musicQuery);
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [isComposerOpen, tool, musicQuery]);
+
+  // Smooth 60ms animated progress timer for active image Stories
   useEffect(() => {
     if (!activeStoryGroup) return;
     const story = activeStoryGroup[activeStoryIndex];
-    if (!story || story.mediaType === 'video' || replyText || showViewers) return;
-    const timer = window.setTimeout(() => {
-      if (activeStoryIndex < activeStoryGroup.length - 1) {
-        setActiveStoryIndex((index) => index + 1);
-      } else {
-        setActiveStoryGroup(null);
+    if (!story || story.mediaType === 'video') return;
+    if (storyPaused || Boolean(replyText) || showViewers) return;
+    const tick = window.setInterval(() => {
+      setStoryProgress((prev) => {
+        if (prev >= 100) {
+          if (activeStoryIndex < activeStoryGroup.length - 1) {
+            setActiveStoryIndex((idx) => idx + 1);
+          } else {
+            setActiveStoryGroup(null);
+          }
+          return 0;
+        }
+        return prev + 1;
+      });
+    }, 60);
+    return () => window.clearInterval(tick);
+  }, [activeStoryGroup, activeStoryIndex, storyPaused, replyText, showViewers]);
+
+  // Reset progress & sync story background music on slide change
+  useEffect(() => {
+    setStoryProgress(0);
+    setStoryPaused(false);
+  }, [activeStoryGroup, activeStoryIndex]);
+
+  // Keyboard navigation in Story Viewer (ArrowLeft, ArrowRight, Space, Escape)
+  useEffect(() => {
+    if (!activeStoryGroup) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') {
+        if (e.key === 'Escape') setActiveStoryGroup(null);
+        return;
       }
-    }, 6000);
-    return () => window.clearTimeout(timer);
-  }, [activeStoryGroup, activeStoryIndex, replyText, showViewers]);
+      if (e.key === 'Escape') setActiveStoryGroup(null);
+      else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (activeStoryIndex < activeStoryGroup.length - 1) setActiveStoryIndex((i) => i + 1);
+        else setActiveStoryGroup(null);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (activeStoryIndex > 0) setActiveStoryIndex((i) => i - 1);
+        else setActiveStoryGroup(null);
+      } else if (e.key === ' ') {
+        e.preventDefault();
+        setStoryPaused((p) => !p);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeStoryGroup, activeStoryIndex]);
 
   const currentStory = activeStoryGroup?.[activeStoryIndex] ?? null;
   const viewerUid = auth.currentUser?.uid ?? currentUser?.id ?? '';
@@ -184,15 +295,16 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     void recordStoryViewApi(currentStory.id).catch(() => undefined);
   }, [currentStory?.id, isOwnActiveStory, currentUser?.id]);
 
-  const sendReply = async () => {
-    if (!currentStory || isReplying || !replyText.trim()) return;
+  const sendReply = async (customMessage?: string) => {
+    const textToSend = (customMessage ?? replyText).trim();
+    if (!currentStory || isReplying || !textToSend) return;
     setIsReplying(true);
     try {
-      await replyToStoryApi(currentStory.id, replyText.trim());
-      setReplyText('');
-      toast.success(dt('Përgjigjja u dërgua.'));
+      await replyToStoryApi(currentStory.id, textToSend);
+      if (!customMessage) setReplyText('');
+      toast.success(customMessage ? `Reaguat me ${customMessage}` : dt('Përgjigjja u dërgua.'));
     } catch (error) {
-      toast.error(error?.message || dt('Përgjigjja nuk u dërgua.'));
+      toast.error((error as Error)?.message || dt('Përgjigjja nuk u dërgua.'));
     } finally {
       setIsReplying(false);
     }
@@ -208,12 +320,23 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     const byAuthor = new Map<string, ForumStory[]>();
     for (const story of visibleStories) {
       const isOwnStory = story.authorId === currentUser?.id || story.authorId === auth.currentUser?.uid;
-      if (!isOwnStory && !followed.has(story.authorId)) continue;
+      const isFollowersOnly = story.visibility === 'followers';
+      if (!isOwnStory && isFollowersOnly && !followed.has(story.authorId)) continue;
       const group = byAuthor.get(story.authorId) ?? [];
       group.push(story);
       byAuthor.set(story.authorId, group);
     }
-    return [...byAuthor.values()].map((group) => group.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt)));
+    const groupsList = [...byAuthor.values()].map((group) =>
+      group.sort((a, b) => toMillis(a.createdAt) - toMillis(b.createdAt)),
+    );
+    // Sort: Followed authors first, then newest public community authors
+    groupsList.sort((a, b) => {
+      const aFollowed = followed.has(a[0]?.authorId ?? '') ? 1 : 0;
+      const bFollowed = followed.has(b[0]?.authorId ?? '') ? 1 : 0;
+      if (aFollowed !== bFollowed) return bFollowed - aFollowed;
+      return toMillis(b[b.length - 1]?.createdAt) - toMillis(a[a.length - 1]?.createdAt);
+    });
+    return groupsList;
   }, [visibleStories, followedUserIds, currentUser?.id]);
 
   const ownStories = storyGroups.find((group) =>
@@ -263,6 +386,9 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     setOverlayPos({ x: 50, y: 85 });
     setOverlayColor('#ffffff');
     setOverlaySize(18);
+    setSelectedStoryMusic(null);
+    setMusicQuery('');
+    setStoryVisibility('public');
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
@@ -297,6 +423,15 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
         overlayY: Math.round(overlayPos.y),
         overlayColor,
         overlaySize,
+        visibility: storyVisibility,
+        ...(selectedStoryMusic
+          ? {
+              audioTitle: `${selectedStoryMusic.title} — ${selectedStoryMusic.artist}`.slice(0, 120),
+              audioUrl: selectedStoryMusic.previewUrl.slice(0, 600),
+              audioArtwork: (selectedStoryMusic.artwork || '').slice(0, 600),
+              audioStartSec: 0,
+            }
+          : {}),
         createdAt: serverTimestamp(),
         expiresAt: Timestamp.fromMillis(Date.now() + DAY_MS),
         // Required by the rules: visibility is a stored flag so that hiding a story
@@ -354,29 +489,59 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
           <CirclePlay className="h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
         </div>
         <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
-          <button
-            type="button"
-            onClick={() => {
-              if (!currentUser || currentUser.role === 'guest') {
-                onRequireAuth();
-                return;
-              }
-              setIsComposerOpen(true);
-            }}
-            aria-label="Krijo Debat Story"
-            className="group flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 text-center"
-          >
-            <span className="relative flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full border-2 border-dashed border-blue-400 bg-blue-50 text-blue-700 transition group-hover:bg-blue-100 dark:border-blue-500/60 dark:bg-blue-950/40 dark:text-blue-300">
+          {/* Single unified "Shto / Story im" bubble — never duplicated */}
+          <div className="relative flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                if (ownStories) {
+                  openStory(ownStories);
+                  return;
+                }
+                if (!currentUser || currentUser.role === 'guest') {
+                  onRequireAuth();
+                  return;
+                }
+                setIsComposerOpen(true);
+              }}
+              aria-label={ownStories ? 'Shiko Story-n tënd' : 'Krijo Debat Story'}
+              className="group relative flex h-[3.25rem] w-[3.25rem] items-center justify-center rounded-full"
+            >
               {ownStories ? (
-                <img loading="lazy" decoding="async" src={ownStories[0].authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser?.name || 'Q')}`} alt="" className="h-full w-full rounded-full object-cover" />
-              ) : <ImagePlus className="h-5 w-5" aria-hidden="true" />}
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white dark:border-zinc-900">
-                <Plus className="h-3 w-3" aria-hidden="true" />
-              </span>
+                <span className="h-full w-full rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-cyan-400 p-[2px] transition-transform group-hover:scale-105">
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={ownStories[0].authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(currentUser?.name || 'Q')}`}
+                    alt=""
+                    className="h-full w-full rounded-full border-2 border-white object-cover dark:border-zinc-900"
+                  />
+                </span>
+              ) : (
+                <span className="flex h-full w-full items-center justify-center rounded-full border-2 border-dashed border-blue-400 bg-blue-50 text-blue-700 transition group-hover:bg-blue-100 dark:border-blue-500/60 dark:bg-blue-950/40 dark:text-blue-300">
+                  <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!currentUser || currentUser.role === 'guest') {
+                  onRequireAuth();
+                  return;
+                }
+                setIsComposerOpen(true);
+              }}
+              title="Shto Story të re"
+              aria-label="Shto Story të re"
+              className="absolute right-1.5 top-8 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-xs hover:bg-blue-700 dark:border-zinc-900"
+            >
+              <Plus className="h-3 w-3" aria-hidden="true" />
+            </button>
+            <span className="w-full truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              {ownStories ? `Story im (${ownStories.length})` : 'Story im'}
             </span>
-            <span className="w-full truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">Story im</span>
-          </button>
-          {ownStories && renderStoryBubble(ownStories, true)}
+          </div>
           {followedGroups.map((group) => renderStoryBubble(group))}
         </div>
       </section>
@@ -442,12 +607,25 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                 <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/60 to-transparent" />
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/80 to-transparent" />
 
+                {selectedStoryMusic?.previewUrl && (
+                  <audio src={selectedStoryMusic.previewUrl} autoPlay loop />
+                )}
+
                 {/* Top bar */}
                 <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
                   <button type="button" onClick={() => { setSelectedFile(null); setEditingText(false); }} aria-label={dt('Ndrysho median')} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 backdrop-blur hover:bg-black/60">
                     <ArrowLeft className="h-5 w-5" />
                   </button>
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setTool('music'); setEditingText(false); }}
+                      aria-label="Shto muzikë me emër"
+                      title="Shto muzikë me emër (Zero URL)"
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${tool === 'music' ? 'bg-white text-black' : 'bg-black/40 hover:bg-black/60'}`}
+                    >
+                      <Music2 className="h-5 w-5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => { setTool('text'); setEditingText(true); }}
@@ -469,6 +647,29 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                     </button>
                   </div>
                 </div>
+
+                {/* Instagram Floating Music Sticker on Canvas */}
+                {selectedStoryMusic && !editingText && (
+                  <div className="absolute left-1/2 top-16 z-20 flex max-w-[82%] -translate-x-1/2 items-center gap-2 rounded-2xl bg-black/65 px-3 py-1.5 text-white shadow-lg backdrop-blur-md">
+                    {selectedStoryMusic.artwork ? (
+                      <img src={selectedStoryMusic.artwork} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+                    ) : (
+                      <Music2 className="h-4 w-4 shrink-0 text-sky-400" />
+                    )}
+                    <div className="min-w-0 text-left">
+                      <div className="truncate text-xs font-black">{selectedStoryMusic.title}</div>
+                      <div className="truncate text-[10px] text-white/75">{selectedStoryMusic.artist}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStoryMusic(null)}
+                      aria-label="Hiq këngën"
+                      className="ml-1 rounded-full p-1 text-white/70 hover:bg-white/15 hover:text-white"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {/* Text on the canvas: drag to move, tap to edit. */}
                 {textOverlay && !editingText && (
@@ -596,13 +797,87 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                         ))}
                       </div>
                     )}
+                    {tool === 'music' && (
+                      <div className="rounded-2xl bg-black/80 p-3 backdrop-blur-xl">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-white/60" />
+                          <input
+                            type="search"
+                            value={musicQuery}
+                            onChange={(e) => setMusicQuery(e.target.value)}
+                            placeholder="Kërko këngën ose artistin me emër..."
+                            className="h-9 w-full rounded-xl border border-white/20 bg-white/10 pl-8 pr-3 text-xs text-white placeholder:text-white/50 outline-none focus:border-blue-400"
+                          />
+                        </div>
+                        <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                          {STORY_QUICK_CHIPS.map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => setMusicQuery(chip)}
+                              className="shrink-0 rounded-full bg-white/15 px-2.5 py-0.5 text-[10.5px] font-bold text-white hover:bg-blue-600"
+                            >
+                              ♪ {chip}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="mt-2 max-h-36 space-y-1 overflow-y-auto">
+                          {searchingMusic ? (
+                            <p className="py-3 text-center text-xs text-white/60">Duke kërkuar këngë…</p>
+                          ) : (
+                            musicResults.map((track) => {
+                              const picked = selectedStoryMusic?.id === track.id;
+                              return (
+                                <button
+                                  key={track.id}
+                                  type="button"
+                                  onClick={() => setSelectedStoryMusic(track)}
+                                  className={`flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs transition ${
+                                    picked ? 'bg-blue-600 text-white' : 'hover:bg-white/10'
+                                  }`}
+                                >
+                                  <span className="flex min-w-0 items-center gap-2">
+                                    {track.artwork ? (
+                                      <img src={track.artwork} alt="" className="h-8 w-8 shrink-0 rounded-lg object-cover" />
+                                    ) : (
+                                      <Music2 className="h-4 w-4 shrink-0" />
+                                    )}
+                                    <span className="min-w-0">
+                                      <span className="block truncate font-bold">{track.title}</span>
+                                      <span className="block truncate text-[10.5px] text-white/70">{track.artist}</span>
+                                    </span>
+                                  </span>
+                                  <span className="shrink-0 rounded-lg bg-white/20 px-2 py-0.5 text-[10px] font-black">
+                                    {picked ? 'Zgjedhur ✓' : 'Zgjidh'}
+                                  </span>
+                                </button>
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    )}
                     {tool === 'text' && !textOverlay && (
                       <button type="button" onClick={() => setEditingText(true)} className="mx-auto flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-sm font-bold backdrop-blur hover:bg-white/25">
                         <Type className="h-4 w-4" /> {dt('Prek për të shtuar tekst')}
                       </button>
                     )}
-                    <div className="flex items-center justify-between gap-3">
-                      <p className="text-[11px] leading-snug text-white/60">{dt('Publik • zhduket pas 24 orësh')}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setStoryVisibility((v) => (v === 'public' ? 'followers' : 'public'))}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur hover:bg-white/25"
+                      >
+                        {storyVisibility === 'public' ? (
+                          <>
+                            <Globe className="h-3.5 w-3.5 text-sky-300" /> Publike · 24h
+                          </>
+                        ) : (
+                          <>
+                            <Lock className="h-3.5 w-3.5 text-amber-300" /> Vetëm Ndjekësit · 24h
+                          </>
+                        )}
+                      </button>
                       <button
                         type="button"
                         onClick={() => void publishStory()}
@@ -629,18 +904,83 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             aria-label={`Debat Story nga ${activeStory.authorName}`}
             className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden bg-black sm:h-[min(90dvh,52rem)] sm:rounded-3xl"
             onClick={(event) => event.stopPropagation()}
+            onTouchStart={(e) => {
+              touchStartXRef.current = e.touches[0]?.clientX ?? null;
+            }}
+            onTouchEnd={(e) => {
+              if (touchStartXRef.current === null) return;
+              const dx = (e.changedTouches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
+              touchStartXRef.current = null;
+              if (dx < -50) goToStory(1);
+              else if (dx > 50) goToStory(-1);
+            }}
           >
+            {activeStory.audioUrl && (
+              <audio
+                key={`story_audio_${activeStory.id}`}
+                ref={storyAudioRef}
+                src={activeStory.audioUrl}
+                autoPlay={!storyPaused}
+                loop
+                muted={storyMuted}
+              />
+            )}
             <div className="absolute inset-x-3 top-3 z-20 flex gap-1">
               {activeStoryGroup.map((story, index) => (
                 <span key={story.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/30">
-                  <span className={`block h-full rounded-full ${index < activeStoryIndex ? 'w-full bg-white' : index === activeStoryIndex ? 'w-1/3 bg-white' : 'w-0'}`} />
+                  <span
+                    className="block h-full rounded-full bg-white transition-[width] duration-75"
+                    style={{
+                      width:
+                        index < activeStoryIndex
+                          ? '100%'
+                          : index === activeStoryIndex
+                            ? `${story.mediaType === 'video' ? 100 : storyProgress}%`
+                            : '0%',
+                    }}
+                  />
                 </span>
               ))}
             </div>
             <div className="absolute inset-x-3 top-7 z-20 flex items-center gap-2 text-white">
               <img loading="lazy" decoding="async" src={activeStory.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(activeStory.authorName)}`} alt="" className="h-9 w-9 rounded-full border border-white/40 object-cover" />
-              <span className="min-w-0 flex-1 truncate text-sm font-bold">{activeStory.authorName}</span>
-              <button type="button" onClick={() => setActiveStoryGroup(null)} aria-label="Mbyll story-n" className="rounded-full bg-black/30 p-2 text-white hover:bg-black/50">
+              <div className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{activeStory.authorName}</span>
+                {activeStory.audioTitle && (
+                  <span className="inline-flex max-w-full items-center gap-1 truncate text-[11px] text-sky-300">
+                    <Music2 className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{activeStory.audioTitle}</span>
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setStoryPaused((p) => {
+                    const next = !p;
+                    if (storyAudioRef.current) {
+                      if (next) storyAudioRef.current.pause();
+                      else void storyAudioRef.current.play().catch(() => {});
+                    }
+                    return next;
+                  });
+                }}
+                aria-label={storyPaused ? 'Vazhdo' : 'Pauzë'}
+                className="rounded-full bg-black/35 p-2 text-white hover:bg-black/55"
+              >
+                {storyPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+              </button>
+              {(activeStory.audioUrl || activeStory.mediaType === 'video') && (
+                <button
+                  type="button"
+                  onClick={() => setStoryMuted((m) => !m)}
+                  aria-label={storyMuted ? 'Aktivizo zërin' : 'Hiq zërin'}
+                  className="rounded-full bg-black/35 p-2 text-white hover:bg-black/55"
+                >
+                  {storyMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                </button>
+              )}
+              <button type="button" onClick={() => setActiveStoryGroup(null)} aria-label="Mbyll story-n" className="rounded-full bg-black/35 p-2 text-white hover:bg-black/55">
                 <X className="h-5 w-5" />
               </button>
             </div>
@@ -651,6 +991,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                 autoPlay
                 controls
                 playsInline
+                muted={storyMuted || Boolean(activeStory.audioUrl)}
                 onEnded={() => goToStory(1)}
                 className={`h-full w-full object-contain ${effectClass(activeStory.effect)}`}
               />
@@ -693,12 +1034,28 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                     </button>
                   </>
                 ) : (
-                  <form onSubmit={(e) => { e.preventDefault(); void sendReply(); }} className="flex items-center gap-2">
-                    <input value={replyText} onChange={(e) => setReplyText(e.target.value.slice(0, 500))} placeholder={dt('Përgjigju…')} aria-label={dt('Përgjigju story-t')}
-                      className="min-h-11 flex-1 rounded-full border border-white/40 bg-black/40 px-4 text-base text-white placeholder:text-white/60 outline-none focus:border-white" />
-                    <button type="submit" disabled={isReplying || !replyText.trim()} aria-label={dt('Dërgo')}
-                      className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-white disabled:opacity-50"><Send className="h-4 w-4" aria-hidden="true" /></button>
-                  </form>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-around px-2">
+                      {STORY_QUICK_EMOJIS.map((em) => (
+                        <button
+                          key={em}
+                          type="button"
+                          disabled={isReplying}
+                          onClick={() => void sendReply(em)}
+                          aria-label={`Reago me ${em}`}
+                          className="rounded-full bg-black/35 px-2.5 py-1 text-lg transition hover:scale-125 hover:bg-black/60"
+                        >
+                          {em}
+                        </button>
+                      ))}
+                    </div>
+                    <form onSubmit={(e) => { e.preventDefault(); void sendReply(); }} className="flex items-center gap-2">
+                      <input value={replyText} onChange={(e) => setReplyText(e.target.value.slice(0, 500))} placeholder={dt('Përgjigju…')} aria-label={dt('Përgjigju story-t')}
+                        className="min-h-11 flex-1 rounded-full border border-white/40 bg-black/40 px-4 text-base text-white placeholder:text-white/60 outline-none focus:border-white" />
+                      <button type="submit" disabled={isReplying || !replyText.trim()} aria-label={dt('Dërgo')}
+                        className="flex h-11 w-11 items-center justify-center rounded-full bg-blue-600 text-white disabled:opacity-50"><Send className="h-4 w-4" aria-hidden="true" /></button>
+                    </form>
+                  </div>
                 )}
               </div>
             )}

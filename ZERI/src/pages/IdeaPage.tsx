@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Lightbulb, Send, Loader2, Plus, ThumbsUp, ArrowRight } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Lightbulb, Send, Loader2, Plus, ThumbsUp, ArrowRight, Search, Share2, MessageSquare } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { postPublic } from '../lib/publicSubmit';
 import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
@@ -99,7 +100,18 @@ export default function IdeaPage() {
   });
   const [ideaFilter, setIdeaFilter] = useState<string>('Të gjitha');
   const [ideaSort, setIdeaSort] = useState<'votes' | 'newest'>('votes');
+  const [ideaSearch, setIdeaSearch] = useState<string>('');
+  const [searchParams] = useSearchParams();
+  const highlightedIdeaId = searchParams.get('idea') || '';
   const [sentReference, setSentReference] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightedIdeaId) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`idea-${highlightedIdeaId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [highlightedIdeaId]);
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState(ideaCategories[0]);
@@ -112,14 +124,23 @@ export default function IdeaPage() {
 
   const visibleIdeas = useMemo(() => {
     const merged: FeaturedIdea[] = [...userIdeas, ...FEATURED_IDEAS];
-    const filtered = ideaFilter === 'Të gjitha' ? merged : merged.filter((item) => item.category === ideaFilter);
+    const byCat = ideaFilter === 'Të gjitha' ? merged : merged.filter((item) => item.category === ideaFilter);
+    const q = ideaSearch.trim().toLowerCase();
+    const filtered = !q
+      ? byCat
+      : byCat.filter(
+          (item) =>
+            item.title.toLowerCase().includes(q) ||
+            item.summary.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q),
+        );
     return [...filtered].sort((a, b) => {
       if (ideaSort === 'newest') return (b.createdAt ?? 0) - (a.createdAt ?? 0);
       const votesA = a.baseVotes + (supportedIds.includes(a.id) ? 1 : 0);
       const votesB = b.baseVotes + (supportedIds.includes(b.id) ? 1 : 0);
       return votesB - votesA;
     });
-  }, [ideaFilter, ideaSort, supportedIds, userIdeas]);
+  }, [ideaFilter, ideaSearch, ideaSort, supportedIds, userIdeas]);
 
   const toggleSupportIdea = (idea: FeaturedIdea) => {
     triggerHaptic('success');
@@ -310,9 +331,21 @@ export default function IdeaPage() {
 
         {view === 'browse' ? (
           <section className="space-y-3.5">
-            {/* Compact Category Filter Strip */}
+            {/* Search + Full Category Filter Strip */}
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+              <input
+                type="search"
+                value={ideaSearch}
+                onChange={(e) => setIdeaSearch(e.target.value)}
+                placeholder="Kërko ide qytetare (p.sh. autobusët, QKMF, AI, buxheti)..."
+                aria-label="Kërko ide qytetare"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+              />
+            </div>
+
             <div className="hide-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {['Të gjitha', ...ideaCategories.slice(0, 4)].map((cat) => (
+              {['Të gjitha', ...ideaCategories].map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -335,10 +368,17 @@ export default function IdeaPage() {
                 const supported = supportedIds.includes(idea.id);
                 const votes = idea.baseVotes + (supported ? 1 : 0);
                 const progress = Math.min(100, Math.round((votes / 250) * 100));
+                const isHighlighted = highlightedIdeaId === idea.id;
                 return (
                   <article
+                    id={`idea-${idea.id}`}
                     key={idea.id}
-                    className="flex flex-col justify-between rounded-2xl border border-slate-200/85 bg-white p-5 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:border-white/10 dark:bg-slate-900"
+                    className={cn(
+                      'flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-2xs transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md dark:bg-slate-900',
+                      isHighlighted
+                        ? 'border-blue-500 ring-2 ring-blue-500/30'
+                        : 'border-slate-200/85 dark:border-white/10',
+                    )}
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 text-[11px] font-bold">
@@ -373,7 +413,7 @@ export default function IdeaPage() {
                       <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                         <div className="h-full rounded-full bg-blue-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
                       </div>
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <button
                           type="button"
                           onClick={() => toggleSupportIdea(idea)}
@@ -387,17 +427,44 @@ export default function IdeaPage() {
                           <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
                           <span>{supported ? `Mbështetur · ${votes}` : `Mbështet · ${votes}`}</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCategory(idea.category);
-                            setTitle(`Zgjerim: ${idea.title.slice(0, 65)}`);
-                            setView('propose');
-                          }}
-                          className="text-xs font-bold text-blue-700 hover:underline dark:text-cyan-400"
-                        >
-                          Zgjero idenë →
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to={`/debati?discuss=${encodeURIComponent(idea.title)}&link=${encodeURIComponent(`${window.location.origin}/ide?idea=${idea.id}`)}`}
+                            title="Diskuto këtë ide në Debati Qytetar"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-2.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-400 hover:text-blue-700 dark:border-white/10 dark:text-slate-200"
+                          >
+                            <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                            <span>Debato</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const url = `${window.location.origin}/ide?idea=${encodeURIComponent(idea.id)}`;
+                              if (navigator.share) {
+                                void navigator.share({ title: idea.title, text: idea.summary, url }).catch(() => {});
+                              } else {
+                                void navigator.clipboard?.writeText(url);
+                                toast.success('Lidhja e idesë u kopjua!');
+                              }
+                            }}
+                            title="Shpërndaje idenë"
+                            aria-label="Shpërndaje idenë"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-blue-400 hover:text-blue-700 dark:border-white/10 dark:text-slate-300"
+                          >
+                            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCategory(idea.category);
+                              setTitle(`Zgjerim: ${idea.title.slice(0, 65)}`);
+                              setView('propose');
+                            }}
+                            className="text-xs font-bold text-blue-700 hover:underline dark:text-cyan-400"
+                          >
+                            Zgjero →
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </article>

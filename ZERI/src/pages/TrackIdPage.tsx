@@ -101,16 +101,41 @@ export default function TrackIdPage() {
       abortRef.current?.abort();
       setPhase({ kind: 'loading' });
       try {
-        // News, donations and health cases are read only by the server; say so at once when it is not there.
+        // News, donations and health cases are read by the server; check device history as graceful fallback when offline.
+        const localSaved = getGuestReportHistory().find((item) => item.trackingId?.toUpperCase() === trackingId);
+        const inferKind = (ref: string): SectorStatus['kind'] =>
+          ref.startsWith('LJ-') ? 'news'
+          : ref.startsWith('DN-') ? 'donation'
+          : ref.startsWith('HC-') ? 'health'
+          : ref.startsWith('SH-') ? 'shortage'
+          : ref.startsWith('ID-') ? 'idea'
+          : ref.startsWith('PP-') ? 'poll'
+          : 'feedback';
+
         if (!(await apiReady())) {
           // Donation records are public by rule, so their stage can be read directly.
           if (trackingId.startsWith('DN-')) {
-            const found = await lookupDonationDirect(trackingId).catch(() => { throw new TrackLookupError('network', 'Kërkimi nuk u krye. Kontrolloni lidhjen dhe provoni përsëri.'); });
-            if (!found) throw new TrackLookupError('not_found', 'Nuk u gjet asnjë dërgesë me këtë kod.');
-            setPhase({ kind: 'sector', status: found });
+            const found = await lookupDonationDirect(trackingId).catch(() => null);
+            if (found) {
+              setPhase({ kind: 'sector', status: found });
+              return;
+            }
+          }
+          if (localSaved) {
+            setPhase({
+              kind: 'sector',
+              status: {
+                kind: inferKind(trackingId),
+                reference: trackingId,
+                stage: 'Ruajtur në këtë pajisje · Në shqyrtim nga ekipi përkatës',
+                rejected: false,
+                createdAt: localSaved.createdAt ?? null,
+                updatedAt: null,
+              },
+            });
             return;
           }
-          // News tips and health cases are private: only the server may read them.
+          // News tips and health cases from other devices are private: only the server may read them.
           throw new TrackLookupError('network', 'Kodi juaj është i ruajtur. Ndjekja e fazës së lajmeve dhe rasteve shëndetësore hapet kur serveri i platformës të jetë aktiv; provoni përsëri më vonë.');
         }
         const response = await fetchWithTimeout(`/api/v1/public/submission-status?ref=${encodeURIComponent(trackingId)}`, { cache: 'no-store' }, 20000);

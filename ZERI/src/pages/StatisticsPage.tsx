@@ -116,10 +116,17 @@ function isResolvedStatus(status?: string): boolean {
   return status === 'Resolved' || status === 'Closed';
 }
 
+const SQ_SHORT_MONTHS = ['Jan', 'Shk', 'Mar', 'Pri', 'Maj', 'Qer', 'Kor', 'Gus', 'Sht', 'Tet', 'Nën', 'Dhj'] as const;
+
+function formatSqShortDay(date: Date): string {
+  return `${date.getDate()} ${SQ_SHORT_MONTHS[date.getMonth()]}`;
+}
+
 function formatReportDate(value?: string): string {
   if (!value) return 'Pa datë';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Pa datë' : date.toLocaleString('sq-AL');
+  if (Number.isNaN(date.getTime())) return 'Pa datë';
+  return `${date.getDate()} ${SQ_SHORT_MONTHS[date.getMonth()]} ${date.getFullYear()} · ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
 function computeMedian(values: number[]): number | null {
@@ -498,20 +505,20 @@ export default function StatisticsPage() {
     for (let i = timelineDays - 1; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
-      const dayName = d.toLocaleDateString('sq-AL', { month: 'short', day: 'numeric' });
+      const dayName = formatSqShortDay(d);
       tDataMap[dayName] = { new: 0, resolved: 0 };
     }
 
     filtered.forEach(r => {
       const createdAt = new Date(r.createdAt).getTime();
       if (Number.isFinite(createdAt)) {
-        const dayName = new Date(createdAt).toLocaleDateString('sq-AL', { month: 'short', day: 'numeric' });
+        const dayName = formatSqShortDay(new Date(createdAt));
         if (tDataMap[dayName]) tDataMap[dayName].new++;
       }
       if (isResolvedStatus(r.status) && r.updatedAt) {
         const resolvedAt = new Date(r.updatedAt).getTime();
         if (Number.isFinite(resolvedAt)) {
-          const dayName = new Date(resolvedAt).toLocaleDateString('sq-AL', { month: 'short', day: 'numeric' });
+          const dayName = formatSqShortDay(new Date(resolvedAt));
           if (tDataMap[dayName]) tDataMap[dayName].resolved++;
         }
       }
