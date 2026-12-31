@@ -147,6 +147,12 @@ export default function MapPage() {
   );
   const [showMobileLegend, setShowMobileLegend] = useState(false);
   const [isLocatingNeighborhood, setIsLocatingNeighborhood] = useState(false);
+  const [nearbyRadar, setNearbyRadar] = useState<{
+    lat: number;
+    lng: number;
+    total: number;
+    urgent: number;
+  } | null>(null);
   const neighborhoodGeocodeCache = React.useRef<Record<string, [number, number]>>({});
 
   /**
@@ -398,8 +404,37 @@ export default function MapPage() {
   const handleMyLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition((position) => {
-        setMapCenter([position.coords.latitude, position.coords.longitude]);
-        setMapZoom(14);
+        const uLat = position.coords.latitude;
+        const uLng = position.coords.longitude;
+        setMapCenter([uLat, uLng]);
+        setMapZoom(15);
+
+        // Compute 2km Haversine Civic Proximity Radar
+        const toRad = (deg: number) => (deg * Math.PI) / 180;
+        let nearTotal = 0;
+        let nearUrgent = 0;
+        for (const r of reports) {
+          if (!isAcceptedForPublic(r.status)) continue;
+          const rLat = Number(r.location?.lat);
+          const rLng = Number(r.location?.lng);
+          if (!Number.isFinite(rLat) || !Number.isFinite(rLng)) continue;
+          const dLat = toRad(rLat - uLat);
+          const dLng = toRad(rLng - uLng);
+          const a =
+            Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(uLat)) * Math.cos(toRad(rLat)) * Math.sin(dLng / 2) ** 2;
+          const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          if (distKm <= 2) {
+            nearTotal += 1;
+            if (r.urgency === 'Kritike' || r.urgency === 'E lartë') nearUrgent += 1;
+          }
+        }
+        setNearbyRadar({ lat: uLat, lng: uLng, total: nearTotal, urgent: nearUrgent });
+        toast.success(
+          nearTotal > 0
+            ? `Afër jush (2 km): ${nearTotal} raportime publike.`
+            : 'Pozicioni juaj u gjet — 0 raportime të hapura në rreze 2 km.',
+        );
       }, (error) => {
         console.error("Geolocation error:", error);
         toast.error("Nuk mund të qasemi në lokacionin tuaj. Sigurohuni që keni dhënë leje për lokacionin në shfletues.");
@@ -583,6 +618,30 @@ export default function MapPage() {
           isFullscreen ? 'flex-1 h-full' : 'h-[72dvh] min-h-[560px] max-h-[820px]',
         )}
       >
+      {/* Floating Waze-style 2km GPS Civic Proximity Radar Pill */}
+      {nearbyRadar && (
+        <div className="pointer-events-auto absolute bottom-4 left-1/2 z-[2100] flex max-w-[94vw] -translate-x-1/2 items-center gap-2.5 rounded-full border border-blue-400/40 bg-slate-950/90 px-4 py-2 text-xs font-bold text-white shadow-2xl backdrop-blur-xl">
+          <span className="h-2 w-2 shrink-0 animate-ping rounded-full bg-emerald-400" aria-hidden="true" />
+          <span className="truncate">
+            Afër jush (2 km): <strong>{nearbyRadar.total}</strong> çështje
+            {nearbyRadar.urgent > 0 ? ` (${nearbyRadar.urgent} urgjente)` : ''}
+          </span>
+          <Link
+            to={`/raporto?lat=${nearbyRadar.lat.toFixed(5)}&lng=${nearbyRadar.lng.toFixed(5)}`}
+            className="shrink-0 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-black text-white transition hover:bg-blue-500"
+          >
+            Raporto këtu →
+          </Link>
+          <button
+            type="button"
+            onClick={() => setNearbyRadar(null)}
+            aria-label="Mbyll radarin"
+            className="rounded-full p-1 text-slate-400 hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       {/* Mobile Floating Search & Quick Neighborhood Pill Bar */}
       {!isFullscreen && (
         <div data-tour="map-search" className="lg:hidden absolute top-3 left-3 right-3 z-[2000] pointer-events-none space-y-2">

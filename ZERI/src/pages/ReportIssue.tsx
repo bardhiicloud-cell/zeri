@@ -434,6 +434,12 @@ export default function ReportIssue() {
     const params = new URLSearchParams(routeLocation.search);
     const fromUrl = params.get('municipality') || params.get('komuna') || '';
     if (fromUrl && isSpecificScope(fromUrl)) return scopeKey(fromUrl);
+    const qLat = Number(params.get('lat'));
+    const qLng = Number(params.get('lng'));
+    if (Number.isFinite(qLat) && Number.isFinite(qLng) && qLat >= 41.8 && qLat <= 43.35 && qLng >= 19.9 && qLng <= 21.85) {
+      const near = nearestMunicipality(qLat, qLng);
+      if (near?.name) return near.name;
+    }
     return isSpecificScope(userMunicipality) ? scopeKey(userMunicipality) : '';
   });
   const preventSearch = React.useRef(false);
@@ -443,6 +449,11 @@ export default function ReportIssue() {
   const [isLocating, setIsLocating] = useState(false);
   const [coordinates, setCoordinates] = useState<[number, number]>(() => {
     const params = new URLSearchParams(routeLocation.search);
+    const qLat = Number(params.get('lat'));
+    const qLng = Number(params.get('lng'));
+    if (Number.isFinite(qLat) && Number.isFinite(qLng) && qLat >= 41.8 && qLat <= 43.35 && qLng >= 19.9 && qLng <= 21.85) {
+      return [qLat, qLng];
+    }
     const fromUrl = params.get('municipality') || params.get('komuna') || '';
     const initialMuni = fromUrl && isSpecificScope(fromUrl)
       ? scopeKey(fromUrl)

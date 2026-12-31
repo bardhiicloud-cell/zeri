@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, FileSearch, FolderOpen, HelpCircle, Map, PenSquare, Phone } from 'lucide-react';
+import { ArrowRight, CheckCircle2, FileSearch, FolderOpen, HelpCircle, Map, MessageSquare, Newspaper, PenSquare, Phone } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/utils';
@@ -75,6 +75,32 @@ const QUICK_ACCESS_CARDS: QuickAccessCard[] = [
     glowClass: 'bg-amber-400/15',
   },
   {
+    to: '/debati',
+    title: 'Debati Qytetar · Rrjeti Social',
+    description: 'Reels 9:16 me muzikë, Stories 24h, Grupe sipas qytetit e lagjes dhe debate publike.',
+    action: 'Hyr në Debati Qytetar',
+    tag: 'Reels · Grupe',
+    icon: MessageSquare,
+    iconGradient: 'bg-gradient-to-br from-indigo-600 to-blue-700 text-white shadow-[0_8px_20px_-6px_rgba(79,70,229,0.55)]',
+    hoverBorder: 'hover:border-indigo-300/90 dark:hover:border-indigo-500/40',
+    pillTone: 'bg-indigo-50 text-indigo-700 border-indigo-200/70 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/25',
+    ctaHover: 'group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600',
+    glowClass: 'bg-indigo-400/15',
+  },
+  {
+    to: '/lajme',
+    title: 'Lajmet & Njoftimet e Komunave',
+    description: 'Lajme të verifikuara nga redaksia me lexim me zë, përgjigje zyrtare dhe filtër 38 komuna.',
+    action: 'Lexo ose dëgjo lajmet',
+    tag: 'Redaksia Live',
+    icon: Newspaper,
+    iconGradient: 'bg-gradient-to-br from-slate-800 to-slate-950 text-white shadow-[0_8px_20px_-6px_rgba(15,23,42,0.55)]',
+    hoverBorder: 'hover:border-slate-400/90 dark:hover:border-slate-500/40',
+    pillTone: 'bg-slate-100 text-slate-800 border-slate-200/70 dark:bg-white/10 dark:text-slate-200 dark:border-white/15',
+    ctaHover: 'group-hover:bg-slate-900 group-hover:text-white group-hover:border-slate-900',
+    glowClass: 'bg-slate-400/15',
+  },
+  {
     to: '/ndihma',
     title: 'Më duhet ndihmë',
     description: 'Gjej udhëzime të thjeshta hap pas hapi ose kërko mbështetje nga ekipi i platformës.',
@@ -120,7 +146,7 @@ export function QuickAccessGrid() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {QUICK_ACCESS_CARDS.map((card) => {
           const Icon = card.icon;
 

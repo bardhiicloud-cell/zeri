@@ -4,7 +4,9 @@ import { useStore } from '../lib/store';
 import { Report } from '../types';
 import { formatDistanceToNow } from 'date-fns';
 import { sq } from 'date-fns/locale';
+import { Link } from 'react-router-dom';
 import { ThumbsUp, MessageCircle, MapPin, X, Send, User as UserIcon, Edit3, Trash2, Share2, Wand2, ArrowUpRight, ChevronLeft, ChevronRight, ImageOff, FileText, Music, Download } from 'lucide-react';
+import { shareOrDownloadCivicStoryCard } from '../lib/socialShareCard';
 import { cn } from '../lib/utils';
 import { validateComment } from '../lib/moderation';
 import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
@@ -41,8 +43,26 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
   const [isEditing, setIsEditing] = useState(false);
   const [resolvingStatus, setResolvingStatus] = useState(false);
   const [resolvedImageUrl, setResolvedImageUrl] = useState('');
-  const mediaScrollRef = useRef<HTMLDivElement>(null);
+  const [generatingStoryCard, setGeneratingStoryCard] = useState(false);
 
+  const handleGenerateStoryCard = async () => {
+    if (generatingStoryCard) return;
+    setGeneratingStoryCard(true);
+    try {
+      const mode = await shareOrDownloadCivicStoryCard(report);
+      toast.success(
+        mode === 'shared'
+          ? 'Kartela Story 9:16 u hap për shpërndarje!'
+          : 'Kartela Story 9:16 (PNG) u shkarkua — gati për Instagram / Facebook!',
+      );
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Kartela nuk u gjenerua.');
+    } finally {
+      setGeneratingStoryCard(false);
+    }
+  };
+
+  const mediaScrollRef = useRef<HTMLDivElement>(null);
   const scrollMedia = (direction: -1 | 1) => {
     const mediaTrack = mediaScrollRef.current;
     if (!mediaTrack) return;
@@ -449,6 +469,25 @@ export default function ReportDetailModal({ report, onClose }: ReportDetailModal
                       <ThumbsUp className="w-4 h-4 group-hover:scale-110 transition-transform" />
                       <span className="text-xs font-bold">{report.upvotes}</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleGenerateStoryCard()}
+                      disabled={generatingStoryCard}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl text-xs font-extrabold transition-colors shadow-2xs disabled:opacity-60"
+                      title="Gjenero kartelën 9:16 për Instagram Story / Facebook"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{generatingStoryCard ? '...' : 'Story 9:16'}</span>
+                    </button>
+                    <Link
+                      to={`/debati?discuss=${encodeURIComponent(report.title)}&link=${encodeURIComponent(`${window.location.origin}/harta?report=${report.id}`)}&muni=${encodeURIComponent(report.location?.municipality || '')}`}
+                      onClick={onClose}
+                      className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-neutral-50 hover:bg-blue-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 rounded-2xl text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors"
+                      title="Diskuto këtë çështje në Debati Qytetar"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5 text-blue-600" />
+                      <span>Debato</span>
+                    </Link>
                     <button
                       onClick={handleShare}
                       className="flex items-center gap-2 px-3 py-1.5 bg-neutral-50 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200/60 dark:border-white/10 hover:border-indigo-200 hover:text-indigo-600 rounded-2xl text-slate-700 dark:text-slate-200 transition-colors shadow-[0_2px_10px_-2px_rgba(0,0,0,0.03)] dark:shadow-[0_2px_10px_-2px_rgba(0,0,0,0.2)] group/share"

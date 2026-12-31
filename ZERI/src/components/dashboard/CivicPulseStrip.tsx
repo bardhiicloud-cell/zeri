@@ -351,6 +351,47 @@ export function CivicPulseStrip({ reports, allReports: allReportsProp, polls }: 
           </Link>
         </div>
 
+        {/* Executive Apple-Fitness Daily Civic Missions & Active Streak Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs shadow-2xs dark:border-white/10 dark:bg-slate-800/70">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-2.5 py-1 text-[10.5px] font-black uppercase tracking-wider text-white dark:bg-blue-600">
+              Angazhimi Ditor · {completedMissionsCount}/{missions.length}
+            </span>
+            {storage.streakDays > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30">
+                <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                {storage.streakDays} {storage.streakDays === 1 ? 'ditë aktive' : 'ditë rresht'}
+              </span>
+            )}
+            <span className="hidden text-[11px] font-bold text-slate-500 xl:inline dark:text-slate-400">
+              Statusi: <strong className="text-slate-800 dark:text-slate-200">{rankInfo.current.title}</strong> ({totalXp} pikë)
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {missions.map((m) => {
+              const targetHref =
+                m.id === 'poll' ? '/pulsi?tab=sondazhe' : m.id === 'scope' ? '/komunat' : '/pulsi';
+              return (
+                <Link
+                  key={m.id}
+                  to={targetHref}
+                  onClick={() => triggerHaptic('light')}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold transition',
+                    m.done
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:text-blue-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
+                  )}
+                >
+                  <CheckCircle2 className={cn('h-3.5 w-3.5 shrink-0', m.done ? 'text-emerald-600' : 'text-slate-300 dark:text-slate-600')} />
+                  <span>{m.title}</span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+
         {/* Apple-Style Horizontal Deck Header + Left/Right Controls */}
         <div>
           <div className="mb-3 flex items-center justify-between gap-3">
