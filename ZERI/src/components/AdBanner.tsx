@@ -159,6 +159,7 @@ export default function AdBanner({
     const positionMatched = ads.filter(
       (ad) =>
         ad.status === 'active' &&
+        !(typeof ad.maxViews === 'number' && ad.maxViews > 0 && (ad.views || 0) >= ad.maxViews) &&
         (ad.position === position ||
           (position === 'native-card' && (ad.position === 'feed' || ad.position === 'inline')) ||
           (position === 'vertical' && (ad.position === 'sidebar' || ad.position === 'floating')) ||
@@ -179,8 +180,15 @@ export default function AdBanner({
           ad.section === currentSection ||
           (currentSection === 'lajme' && ad.section === 'news'),
       );
-      if (exact.length > 0) return exact;
-      return pool.filter((ad) => !ad.section || ad.section === 'all' || ad.section === 'global');
+      const chosen = exact.length > 0 ? exact : pool.filter((ad) => !ad.section || ad.section === 'all' || ad.section === 'global');
+      // Weighted delivery algorithm: prioritize higher priorityWeight and lower-served campaigns first
+      return [...chosen].sort((a, b) => {
+        const wDiff = (b.priorityWeight || 1) - (a.priorityWeight || 1);
+        if (wDiff !== 0) return wDiff;
+        const aRatio = a.maxViews && a.maxViews > 0 ? (a.views || 0) / a.maxViews : (a.views || 0) / 10_000;
+        const bRatio = b.maxViews && b.maxViews > 0 ? (b.views || 0) / b.maxViews : (b.views || 0) / 10_000;
+        return aRatio - bRatio;
+      });
     };
 
     const localEligible = pickBySection(localTargetAds);

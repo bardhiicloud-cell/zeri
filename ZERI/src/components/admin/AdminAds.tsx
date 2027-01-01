@@ -66,6 +66,8 @@ const EMPTY_FORM = {
   mediaUrl: '',
   targetUrl: '',
   budget: '€100.00 / €500.00',
+  maxViews: '',
+  priorityWeight: 1,
   intervalMinutes: 10,
   isPartner: false,
   partnerDescription: '',
@@ -219,6 +221,8 @@ export default function AdminAds() {
       mediaUrl: formData.mediaUrl,
       targetUrl: formData.targetUrl.trim() || '#',
       budget: formData.budget,
+      ...(Number(formData.maxViews) > 0 ? { maxViews: Math.round(Number(formData.maxViews)) } : {}),
+      priorityWeight: Number(formData.priorityWeight) || 1,
       status: 'active',
       isPartner: formData.isPartner,
       ...(formData.isPartner && formData.partnerDescription.trim()
@@ -1155,6 +1159,39 @@ export default function AdminAds() {
                 <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
                   Kjo rubrikë ka <strong className="text-slate-700 dark:text-slate-200">{allowedCreatePositions.length} pozicione reale</strong> të përshtatura në website.
                 </p>
+              </div>
+            </div>
+
+            {/* Step 2b: Algorithmic Delivery & Impression Cap (Auto-Stop when Views Reached) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                  {dt('Limiti i shikimeve (hiqet automatikisht pas arritjes)')}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={formData.maxViews}
+                  onChange={e => setFormData({ ...formData, maxViews: e.target.value })}
+                  placeholder={dt('p.sh. 5000 (bosh = pa limit)')}
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5">
+                  {dt('Prioriteti i Algoritmit të Shfaqjes')}
+                </label>
+                <select
+                  value={formData.priorityWeight}
+                  onChange={e => setFormData({ ...formData, priorityWeight: Number(e.target.value) || 1 })}
+                  className="w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-white/10 rounded-xl text-sm outline-none focus:border-rose-500 text-slate-900 dark:text-white transition font-medium"
+                >
+                  <option value={1}>{dt('Normal (1×)')}</option>
+                  <option value={2}>{dt('Prioritet i Lartë (2×)')}</option>
+                  <option value={3}>{dt('VIP Ekskluziv (3×)')}</option>
+                </select>
               </div>
             </div>
 

@@ -108,8 +108,13 @@ export default function DebatiShell() {
   const notifications = useStore((s) => s.notifications);
   const { language, setLanguage } = useLanguage();
 
+  // Stories live at the top of Ballina (Home), never as a separate sidebar category.
   const activeSection: SectionId =
-    routeSection && VALID_SECTIONS.has(routeSection) ? (routeSection as SectionId) : 'home';
+    routeSection === 'stories'
+      ? 'home'
+      : routeSection && VALID_SECTIONS.has(routeSection)
+        ? (routeSection as SectionId)
+        : 'home';
 
   const [collapsed, setCollapsed] = useState(false);
   const [accountDrawerOpen, setAccountDrawerOpen] = useState(false);
@@ -299,7 +304,7 @@ export default function DebatiShell() {
     { id: 'home', label: 'Ballina', icon: Home },
     { id: 'explore', label: 'Eksploro', icon: Compass },
     ...(bootstrap.flags.videoUploads ? [{ id: 'reels' as const, label: 'Reels', icon: Clapperboard }] : []),
-    ...(bootstrap.flags.stories ? [{ id: 'stories' as const, label: 'Stories', icon: Film }] : []),
+    // Stories live at the top of Ballina (Home), matching modern social UX.
     { id: 'groups', label: 'Grupet', icon: FolderTree },
     { id: 'debates', label: 'Debatet', icon: Scale },
     ...(bootstrap.flags.privateMessaging ? [{ id: 'messages' as const, label: 'Mesazhet', icon: MessageCircle }] : []),

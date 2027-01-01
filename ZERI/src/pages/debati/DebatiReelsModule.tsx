@@ -51,6 +51,7 @@ import {
   type ReelsCursor,
 } from '../../lib/reels';
 import { setFollowUser, type DebatiIdentity } from '../../lib/debati/debatiClient';
+import { computeAffinityBoost } from '../../lib/civicAffinity';
 import { DebatiAvatar, formatRelativeSq } from './DebatiBadge';
 import {
   AudioAndMusicPicker,
@@ -207,8 +208,10 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
       list.sort((a, b) => (b.likedBy.length * 3 + b.viewCount) - (a.likedBy.length * 3 + a.viewCount));
     } else if (feedTab === 'for_you') {
       list.sort((a, b) => {
-        const scoreA = a.likedBy.length * 4 + a.viewCount + (a.createdAtMs ?? 0) / 1e11;
-        const scoreB = b.likedBy.length * 4 + b.viewCount + (b.createdAtMs ?? 0) / 1e11;
+        const affA = computeAffinityBoost(`${a.caption || ''} ${a.authorName || ''} ${a.audioTitle || ''}`);
+        const affB = computeAffinityBoost(`${b.caption || ''} ${b.authorName || ''} ${b.audioTitle || ''}`);
+        const scoreA = a.likedBy.length * 4 + a.viewCount + affA * 6 + (a.createdAtMs ?? 0) / 1e11;
+        const scoreB = b.likedBy.length * 4 + b.viewCount + affB * 6 + (b.createdAtMs ?? 0) / 1e11;
         return scoreB - scoreA;
       });
     }
@@ -575,45 +578,15 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
         />
       )}
 
-      {/* Compact Studio Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-tr from-[#0b1f3a] via-blue-700 to-cyan-500 text-white shadow-sm">
-            <Clapperboard className="h-4.5 w-4.5" />
-          </div>
-          <div>
-            <h2 className="text-[15px] font-bold tracking-tight text-slate-900 dark:text-white">
-              Reels · Debati Qytetar
-            </h2>
-            <p className="text-xs text-slate-500">
-              Rrëshqit lart/poshtë si TikTok · Kërkim muzike me emër · 0 URL manuale
-            </p>
-          </div>
-        </div>
-
-        {videosEnabled && (
-          <button
-            type="button"
-            onClick={() => {
-              if (!identity) return onRequireAuth();
-              setUploadOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" /> Krijo Reel
-          </button>
-        )}
-      </div>
-
-      {/* Cinema Vertical TikTok Player Stage */}
+      {/* Full-Bleed Instagram-Style Vertical Reels Cinema Stage (No Clunky White Header Box) */}
       {loading && reels.length === 0 ? (
-        <div className="mx-auto h-[660px] max-w-[390px] animate-pulse rounded-[30px] bg-slate-200 dark:bg-slate-800" />
+        <div className="mx-auto h-[calc(100dvh-132px)] min-h-[560px] max-h-[780px] w-full max-w-[410px] animate-pulse rounded-[28px] bg-slate-900" />
       ) : !activeReel ? (
-        <div className="mx-auto flex h-[560px] max-w-[380px] flex-col items-center justify-center rounded-[30px] border border-slate-800 bg-gradient-to-b from-slate-900 via-[#081529] to-black p-8 text-center text-white shadow-2xl">
+        <div className="mx-auto flex h-[calc(100dvh-132px)] min-h-[540px] max-h-[760px] w-full max-w-[410px] flex-col items-center justify-center rounded-[28px] border border-slate-800 bg-gradient-to-b from-slate-950 via-[#081529] to-black p-8 text-center text-white shadow-2xl">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600/20 text-blue-400 ring-1 ring-blue-500/30">
             <Clapperboard className="h-8 w-8" />
           </div>
-          <h3 className="mt-5 text-lg font-black tracking-tight">Skena TikTok Reels është gati</h3>
+          <h3 className="mt-5 text-lg font-black tracking-tight">Reels · Debati Qytetar</h3>
           <p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-300">
             Publiko videon e parë vertikale 9:16, zgjidh muzikën direkt me emër kënge, vendos filtër dhe ndaje me të gjithë Kosovën.
           </p>
@@ -752,6 +725,20 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   </div>
 
                   <div className="flex items-center gap-1.5">
+                    {videosEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!identity) return onRequireAuth();
+                          setUploadOpen(true);
+                        }}
+                        aria-label="Krijo Reel"
+                        className="inline-flex h-8 items-center gap-1 rounded-full bg-blue-600/90 px-2.5 text-[11px] font-extrabold text-white backdrop-blur-xs hover:bg-blue-500"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        <span>Krijo</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={cyclePlaybackRate}

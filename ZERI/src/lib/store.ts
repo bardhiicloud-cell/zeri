@@ -88,6 +88,10 @@ export interface AdCampaign {
   intervalMinutes?: number; // Added for discussion ad intervals
   views: number;
   clicks: number;
+  /** Optional impression cap: campaign stops serving automatically once views >= maxViews. */
+  maxViews?: number;
+  /** Delivery priority weight (1 = Normal, 2 = High, 3 = VIP). */
+  priorityWeight?: number;
   status: 'active' | 'completed' | 'paused';
   budget: string;
   /** Shown on the public Partners page as a sponsor card. */

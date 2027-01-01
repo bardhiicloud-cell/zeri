@@ -31,6 +31,7 @@ import {
 import { ALL_SCOPE, isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
 import { normalizeSearch } from '../lib/adminNav';
 import { resolveCivicIntent } from '../lib/civicIntentRouter';
+import { recordAffinitySignal } from '../lib/civicAffinity';
 import AdBanner from '../components/AdBanner.tsx';
 import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 import { QuickAccessGrid } from '../components/dashboard/QuickAccessGrid';
@@ -244,6 +245,7 @@ export default function Dashboard() {
           <form
             onSubmit={(event) => {
               event.preventDefault();
+              if (topSearchQuery.trim()) recordAffinitySignal(topSearchQuery.trim(), 3);
               if (liveIntent) {
                 navigate(liveIntent.to);
               } else if (topSearchQuery.trim()) {
