@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { signOut } from 'firebase/auth';
 import {
@@ -54,16 +54,18 @@ import {
   type DebatiPerson,
 } from '../../lib/debati/debatiClient';
 import { setDmPrivacy, type DmPrivacy } from '../../lib/directMessagesApi';
-import { DebatiAdminCenter } from './DebatiAdminCenter';
 import { DebatiAvatar, DebatiVerifiedTick, SponsoredTag } from './DebatiBadge';
-import { DebatiCivicAndEventsModule } from './DebatiCivicAndEventsModule';
-import { DebatiExploreAdsProfileModule } from './DebatiExploreAdsProfileModule';
 import { DebatiFeedAndStories } from './DebatiFeedAndStories';
-import { DebatiGroupsModule } from './DebatiGroupsModule';
-import { DebatiLegalAndCopyrightModule } from './DebatiLegalAndCopyrightModule';
-import { DebatiMessagingModule } from './DebatiMessagingModule';
-import { DebatiReelsModule } from './DebatiReelsModule';
-import { DebatiSettingsModule } from './DebatiSettingsModule';
+
+// Phase P6: Code-split secondary Debati modules to keep LCP/INP fast and initial bundle lean
+const DebatiAdminCenter = lazy(() => import('./DebatiAdminCenter').then((m) => ({ default: m.DebatiAdminCenter })));
+const DebatiCivicAndEventsModule = lazy(() => import('./DebatiCivicAndEventsModule').then((m) => ({ default: m.DebatiCivicAndEventsModule })));
+const DebatiExploreAdsProfileModule = lazy(() => import('./DebatiExploreAdsProfileModule').then((m) => ({ default: m.DebatiExploreAdsProfileModule })));
+const DebatiGroupsModule = lazy(() => import('./DebatiGroupsModule').then((m) => ({ default: m.DebatiGroupsModule })));
+const DebatiLegalAndCopyrightModule = lazy(() => import('./DebatiLegalAndCopyrightModule').then((m) => ({ default: m.DebatiLegalAndCopyrightModule })));
+const DebatiMessagingModule = lazy(() => import('./DebatiMessagingModule').then((m) => ({ default: m.DebatiMessagingModule })));
+const DebatiReelsModule = lazy(() => import('./DebatiReelsModule').then((m) => ({ default: m.DebatiReelsModule })));
+const DebatiSettingsModule = lazy(() => import('./DebatiSettingsModule').then((m) => ({ default: m.DebatiSettingsModule })));
 
 type SectionId =
   | 'home'
@@ -359,6 +361,16 @@ export default function DebatiShell() {
 
   return (
     <div className="min-h-screen bg-slate-50/90 pb-20 text-slate-900 md:pb-8 dark:bg-slate-950 dark:text-slate-100">
+      {/* WCAG 2.2 AA: Skip to main content link + polite live announcer */}
+      <a
+        href="#debati-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-blue-600 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
+      >
+        Kalo te përmbajtja kryesore
+      </a>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {`Seksioni aktiv: ${activeSection}`}
+      </div>
       {/* TOP BAR — Clean Apple / X / Linear Glass Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
         <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
@@ -704,6 +716,20 @@ export default function DebatiShell() {
             </div>
           )}
 
+          <div id="debati-main-content" tabIndex={-1} className="outline-none">
+          <Suspense
+            fallback={
+              <div
+                aria-busy="true"
+                aria-label="Duke ngarkuar modulin..."
+                className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="h-5 w-1/3 animate-pulse rounded-lg bg-slate-200 dark:bg-slate-800" />
+                <div className="h-24 w-full animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+                <div className="h-24 w-full animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800/70" />
+              </div>
+            }
+          >
           {activeSection === 'admin' ? (
             <DebatiAdminCenter
               adminRole={bootstrap.adminRole}
@@ -849,6 +875,8 @@ export default function DebatiShell() {
               onRequireAuth={requireAuth}
             />
           )}
+          </Suspense>
+          </div>
         </main>
 
         {/* RIGHT DISCOVERY & COMMUNITY SIDEBAR */}

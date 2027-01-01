@@ -1462,6 +1462,11 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /debati_dr_snapshots/{snapshotId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
     match /debati_drafts/{draftId} {
       allow read, write: if false;
     }

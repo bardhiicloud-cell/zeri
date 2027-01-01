@@ -1939,4 +1939,52 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     expect((await api('/api/v1/debati/admin/broadcast', { method: 'POST', uid: 'admin_zeri', body: { title: 'Njoftim Komunal', message: 'Njoftim zyrtar për qytetarët e Prishtinës.', municipality: 'Prishtinë' } })).status).toBe(201);
     expect((await api(`/api/v1/debati/admin/groups/${rootGroupId}/restrict`, { method: 'POST', uid: 'admin_zeri', body: { restricted: false } })).status).toBe(200);
   });
+
+  it('Phase P6: Security boundaries, DR readiness/snapshot & 20-way concurrent read load (< 250ms p95)', async () => {
+    // 1. Unauthenticated DR readiness probe succeeds without leaking PII
+    const health = await api('/api/v1/debati/health/dr');
+    expect(health.status).toBe(200);
+    expect(health.json.status).toBe('ok');
+    expect(health.json.firestoreReady).toBe(true);
+    expect(health.json.rpoMinutes).toBe(15);
+    expect(health.json.rtoMinutes).toBe(30);
+    expect(health.json.wcagTarget).toBe('WCAG 2.2 AA');
+
+    // 2. Non-staff cannot trigger DR snapshot (403); admin creates verifiable snapshot linked to SHA-256 audit head
+    expect((await api('/api/v1/debati/admin/dr/snapshot', { method: 'POST', uid: 'cit_driton', body: {} })).status).toBe(403);
+    const snapRes = await api('/api/v1/debati/admin/dr/snapshot', { method: 'POST', uid: 'admin_zeri', body: {} });
+    expect(snapRes.status).toBe(201);
+    expect(snapRes.json.snapshot.auditChainSeq).toBeGreaterThanOrEqual(1);
+    expect(snapRes.json.snapshot.auditChainHeadHash).toHaveLength(64);
+
+    // 3. 20 concurrent parallel reads: 100% HTTP 200 and p95 latency well under 250ms
+    const latencies: number[] = [];
+    const results = await Promise.all(
+      Array.from({ length: 20 }, async (_, idx) => {
+        const t0 = performance.now();
+        const r = await api(idx % 2 === 0 ? '/api/v1/debati/feed' : '/api/v1/debati/health/dr');
+        latencies.push(performance.now() - t0);
+        return r.status;
+      }),
+    );
+    expect(results.every((code) => code === 200)).toBe(true);
+    latencies.sort((a, b) => a - b);
+    const p95 = latencies[Math.floor(latencies.length * 0.95)] ?? 0;
+    expect(p95).toBeLessThan(250);
+
+    // 4. Negative validation boundaries across search, appeals & ad tracking
+    const shortSearch = await api('/api/v1/debati/search?q=a');
+    expect(shortSearch.status).toBe(200);
+    expect(shortSearch.json.posts).toEqual([]);
+    expect((await api('/api/v1/debati/appeals', { method: 'POST', uid: 'biz_dukagjini', body: { reason: 'shkurt' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/ads/campaigns/${'a'.repeat(130)}/track`, { method: 'POST', body: { event: 'click' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/ads/campaigns/no_camp/track', { method: 'POST', body: { event: 'click' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/profile/${'a'.repeat(130)}`)).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/users?q=Pej%C3%AB', { uid: 'admin_zeri' })).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/campaigns/${campaignId}/decision`, { method: 'POST', uid: 'admin_zeri', body: { decision: 'suspend' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/campaigns/${campaignId}/decision`, { method: 'POST', uid: 'admin_zeri', body: { decision: 'reject' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/ads/active?municipality=Prishtin%C3%AB&seen=ad1')).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/appeals/${appealId}/resolve`, { method: 'POST', uid: 'admin_zeri', body: { status: 'rejected' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/roles', { method: 'POST', uid: 'admin_zeri', body: { uid: 'cit_driton', role: 'none' } })).status).toBe(200);
+  });
 });

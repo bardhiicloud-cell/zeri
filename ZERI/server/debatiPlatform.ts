@@ -2379,6 +2379,58 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
     return res.status(400).json({ error: 'Veprim moderimi i panjohur.' });
   });
 
+  /* ── 12b. PHASE P6: DR READINESS, HEALTH PROBE & VERIFIABLE SNAPSHOTS ── */
+  app.get('/api/v1/debati/health/dr', async (_req: Request, res: Response) => {
+    const t0 = Date.now();
+    const firestoreReady = await deps
+      .db()
+      .collection('debati_settings')
+      .doc('config')
+      .get()
+      .then(() => true)
+      .catch(() => false);
+    const mem = process.memoryUsage();
+    return res.json({
+      status: firestoreReady ? 'ok' : 'degraded',
+      firestoreReady,
+      latencyMs: Date.now() - t0,
+      uptimeSeconds: Math.round(process.uptime()),
+      memoryRssMb: Math.round(mem.rss / (1024 * 1024)),
+      rpoMinutes: 15,
+      rtoMinutes: 30,
+      wcagTarget: 'WCAG 2.2 AA',
+      checkedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/v1/debati/admin/dr/snapshot', deps.requireAuth, requireDebatiPermission('audit'), async (req: Request, res: Response) => {
+    const ctx = (req as Request & { debatiCtx?: { uid: string; identity: PublicZeriIdentity } }).debatiCtx!;
+    const [postsSnap, groupsSnap, auditMetaSnap] = await Promise.all([
+      deps.db().collection('forumPosts').limit(200).get(),
+      deps.db().collection('debati_groups').limit(200).get(),
+      deps.db().collection('debati_audit_meta').doc('head').get(),
+    ]);
+    const headData = auditMetaSnap.exists ? (auditMetaSnap.data() ?? {}) : {};
+    const snapshot = {
+      createdBy: ctx.uid,
+      createdByName: ctx.identity.name,
+      createdAt: new Date().toISOString(),
+      rpoMinutes: 15,
+      rtoMinutes: 30,
+      sampledCounts: {
+        posts: postsSnap.size,
+        groups: groupsSnap.size,
+      },
+      auditChainSeq: Number(headData.seq) || 0,
+      auditChainHeadHash: String(headData.latestHash ?? 'GENESIS'),
+    };
+    const created = await deps.db().collection('debati_dr_snapshots').add(snapshot);
+    await logDebatiAudit(ctx.uid, ctx.identity.name, 'DR_SNAPSHOT_CREATED', created.id, {
+      auditChainSeq: snapshot.auditChainSeq,
+    });
+    return res.status(201).json({ ok: true, id: created.id, snapshot });
+  });
+
   /* ── 12. TIKTOK / INSTAGRAM-STYLE LIVE MUSIC SEARCH (ZERO MANUAL URLS) ── */
   app.get('/api/v1/debati/music/search', async (req: Request, res: Response) => {
     const q = String(req.query.q ?? '').trim().slice(0, 80) || 'Dua Lipa';
