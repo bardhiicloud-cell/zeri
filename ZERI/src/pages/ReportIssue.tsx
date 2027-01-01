@@ -17,6 +17,8 @@ import { cn } from '../lib/utils';
 import { getAccountabilityDueDate, getAccountabilityProfile } from '../lib/accountability';
 import { MUNICIPAL_DIRECTORATES, SECTOR_CATALOG, LEVEL_LABEL, checkLocation, nearestMunicipality, sectorByName, sectorLabel, suggestSectors, type MunicipalDirectoratePreset } from '../lib/sectorCatalog';
 import { buildSmartReportAssist, resolveCanonicalSector } from '../lib/smartReportAssist';
+import { isDuplicateMedia, probeImageReadable, rotateImageFile90 } from '../lib/mediaPipeline';
+import { ImagePreviewCard, UploadDropzone } from '../components/ui/CivicPrimitives';
 
 
 import { KOSOVO_MUNICIPALITIES, MUNICIPALITY_COORDINATES } from '../lib/constants';
@@ -578,6 +580,7 @@ export default function ReportIssue() {
     scanInfo?: MediaVerificationResult;
   }[]>([]);
   const [aiRejectionAlerts, setAiRejectionAlerts] = useState<Array<{ fileName: string; reason: string; code: string }>>([]);
+  const [previewMedia, setPreviewMedia] = useState<{ url: string; type: 'image' | 'video'; name: string } | null>(null);
 
   /*
    * The text of an unfinished report is kept on this device (photos cannot be), so a
@@ -733,17 +736,92 @@ export default function ReportIssue() {
     probe.src = url;
   });
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, explicitSource?: CaptureSource) => {
-    const files = Array.from(e.target.files ?? []);
-    const hasCaptureAttr = e.target.hasAttribute('capture');
-    // Allow re-selecting the same file after a validation error.
-    e.target.value = '';
+  const runMediaScanForItem = (
+    itemId: string,
+    file: File,
+    url: string,
+    type: 'image' | 'video' | 'audio' | 'document',
+    inferredSource: CaptureSource,
+    origMeta: { name: string; lastModified: number; mimeType: string },
+  ) => {
+    setMediaItems(prev => prev.map(item => (item.id === itemId ? { ...item, scanStatus: 'scanning' as const } : item)));
+    void (async () => {
+      const scanResult = await scanMediaWithGemini({
+        file,
+        mediaType: type,
+        captureSource: inferredSource,
+        flow: 'report',
+        originalFileName: origMeta.name,
+        originalLastModified: origMeta.lastModified,
+        originalMimeType: origMeta.mimeType,
+        context: {
+          title,
+          description,
+          municipality,
+          lat: coordinates[0],
+          lng: coordinates[1],
+        },
+      });
+
+      if (!scanResult.approved || scanResult.shouldDelete) {
+        if (url) URL.revokeObjectURL(url);
+        setMediaItems(prev => prev.filter(item => item.id !== itemId));
+        setAiRejectionAlerts(prev => [
+          { fileName: origMeta.name || file.name, reason: scanResult.reasonSq, code: scanResult.rejectionCode },
+          ...prev.slice(0, 4),
+        ]);
+        toast.error(scanResult.reasonSq, { duration: 9000 });
+        return;
+      }
+
+      setMediaItems(prev =>
+        prev.map(item => (item.id === itemId ? { ...item, scanStatus: 'verified', scanInfo: scanResult } : item)),
+      );
+
+      if (!scanResult.degraded) {
+        if (scanResult.suggestedTitle) setTitle(prev => prev || scanResult.suggestedTitle || '');
+        if (scanResult.suggestedDescription) setDescription(prev => prev || scanResult.suggestedDescription || '');
+        const resolved = resolveCanonicalSector({
+          suggestedCategory: scanResult.suggestedCategory,
+          suggestedTopicId: scanResult.suggestedTopicId,
+          text: `${scanResult.suggestedTitle ?? ''} ${scanResult.suggestedDescription ?? ''}`,
+          municipality,
+        });
+        if (resolved.topicId) setTopicCategory(prev => prev || resolved.topicId || '');
+        if (resolved.entry) setCategory(prev => prev || resolved.entry!.name);
+        if (scanResult.suggestedUrgency) setUrgency(scanResult.suggestedUrgency);
+        setAiInsights((prev: any) => prev ?? {
+          authenticityScore: scanResult.authenticityScore,
+          forensicsReport: scanResult.forensicsSummary,
+          routingReason: scanResult.reasonSq,
+        });
+      }
+    })();
+  };
+
+  const processSelectedFiles = async (files: File[], explicitSource?: CaptureSource, hasCaptureAttr = false) => {
     const limits = REPORT_MEDIA_LIMITS;
     let images = mediaItems.filter(m => m.type === 'image').length;
     let videos = mediaItems.filter(m => m.type === 'video').length;
+    const seen = mediaItems.map(m => ({ name: m.file.name, size: m.file.size, lastModified: m.file.lastModified, type: m.file.type }));
+
     for (const picked of files) {
+      if (isDuplicateMedia({ name: picked.name, size: picked.size, lastModified: picked.lastModified, type: picked.type }, seen)) {
+        toast(dt(`Skedari "${picked.name}" është ngarkuar tashmë.`));
+        continue;
+      }
+
       const inferredSource: CaptureSource =
         explicitSource ?? (hasCaptureAttr || (picked.lastModified > 0 && Date.now() - picked.lastModified < 90_000) ? 'camera' : 'gallery');
+
+      if (looksLikeImage(picked)) {
+        const probe = await probeImageReadable(picked);
+        if (!probe.ok) {
+          toast.error(dt(`Fotoja "${picked.name}" duket e dëmtuar ose e palexueshme.`));
+          continue;
+        }
+      }
+
       // Photos are shrunk to ~1600 px JPEG first (HEIC included): seconds to upload on 4G instead of minutes.
       const file = looksLikeImage(picked) ? await compressImage(picked) : picked;
       const mime = file.type || '';
@@ -777,6 +855,7 @@ export default function ReportIssue() {
       } else if (type === 'image') {
         images++;
       }
+      seen.push({ name: picked.name, size: picked.size, lastModified: picked.lastModified, type: picked.type });
       const itemId = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
       setMediaItems(prev => [
         ...prev,
@@ -784,59 +863,32 @@ export default function ReportIssue() {
       ].slice(0, 16));
       setMediaError(false);
 
-      // Automatically scan every uploaded photo, video, or document with Gemini AI
-      void (async () => {
-        const scanResult = await scanMediaWithGemini({
-          file,
-          mediaType: type,
-          captureSource: inferredSource,
-          flow: 'report',
-          originalFileName: picked.name,
-          originalLastModified: picked.lastModified,
-          originalMimeType: picked.type,
-          context: {
-            title,
-            description,
-            municipality,
-            lat: coordinates[0],
-            lng: coordinates[1],
-          },
-        });
+      runMediaScanForItem(itemId, file, url, type, inferredSource, {
+        name: picked.name,
+        lastModified: picked.lastModified,
+        mimeType: picked.type,
+      });
+    }
+  };
 
-        if (!scanResult.approved || scanResult.shouldDelete) {
-          if (url) URL.revokeObjectURL(url);
-          setMediaItems(prev => prev.filter(item => item.id !== itemId));
-          setAiRejectionAlerts(prev => [
-            { fileName: picked.name || file.name, reason: scanResult.reasonSq, code: scanResult.rejectionCode },
-            ...prev.slice(0, 4),
-          ]);
-          toast.error(scanResult.reasonSq, { duration: 9000 });
-          return;
-        }
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>, explicitSource?: CaptureSource) => {
+    const files = Array.from(e.target.files ?? []);
+    const hasCaptureAttr = e.target.hasAttribute('capture');
+    e.target.value = '';
+    await processSelectedFiles(files, explicitSource, hasCaptureAttr);
+  };
 
-        setMediaItems(prev =>
-          prev.map(item => (item.id === itemId ? { ...item, scanStatus: 'verified', scanInfo: scanResult } : item)),
-        );
-
-        if (!scanResult.degraded) {
-          if (scanResult.suggestedTitle) setTitle(prev => prev || scanResult.suggestedTitle || '');
-          if (scanResult.suggestedDescription) setDescription(prev => prev || scanResult.suggestedDescription || '');
-          const resolved = resolveCanonicalSector({
-            suggestedCategory: scanResult.suggestedCategory,
-            suggestedTopicId: scanResult.suggestedTopicId,
-            text: `${scanResult.suggestedTitle ?? ''} ${scanResult.suggestedDescription ?? ''}`,
-            municipality,
-          });
-          if (resolved.topicId) setTopicCategory(prev => prev || resolved.topicId || '');
-          if (resolved.entry) setCategory(prev => prev || resolved.entry!.name);
-          if (scanResult.suggestedUrgency) setUrgency(scanResult.suggestedUrgency);
-          setAiInsights((prev: any) => prev ?? {
-            authenticityScore: scanResult.authenticityScore,
-            forensicsReport: scanResult.forensicsSummary,
-            routingReason: scanResult.reasonSq,
-          });
-        }
-      })();
+  const handleRotateMedia = async (index: number) => {
+    const target = mediaItems[index];
+    if (!target || target.type !== 'image') return;
+    try {
+      const rotated = await rotateImageFile90(target.file);
+      const nextUrl = URL.createObjectURL(rotated);
+      if (target.url) URL.revokeObjectURL(target.url);
+      setMediaItems(prev => prev.map((m, i) => (i === index ? { ...m, file: rotated, url: nextUrl } : m)));
+      toast.success(dt('Fotoja u rrotullua 90° dhe u pastrua nga metadata EXIF.'));
+    } catch {
+      toast.error(dt('Fotoja nuk mund të rrotullohej.'));
     }
   };
 
@@ -1297,12 +1349,36 @@ export default function ReportIssue() {
       className="max-w-4xl mx-auto pt-6 pb-32 md:py-12 px-4 sm:px-6 lg:px-8 scroll-mt-20"
     >
       
-      {/* STEPS INDICATOR */}
+      {/* CLEAN ENTERPRISE STEPPER */}
       {step < 3 && (
-        <div className="flex items-center justify-center gap-4 mb-8 md:mb-16 w-full max-w-xs md:max-w-md mx-auto">
-          <div className={`flex items-center justify-center w-8 h-8 md:w-10 md:h-10 border-2 font-bold text-xs md:text-sm title-serif ${step === 1 ? 'bg-slate-900 dark:bg-slate-800 text-white dark:text-white border-slate-900 dark:border-white' : 'bg-transparent text-[var(--color-text)] dark:text-white border-slate-900 dark:border-white'}`}>1</div>
-          <div className="h-0.5 flex-1 bg-neutral-300"><div className={`h-full bg-indigo-600 transition ${step > 1 ? 'w-full' : 'w-0'}`} /></div>
-          <div className={`flex items-center justify-center w-8 h-8 md:w-10 md:h-10 border-2 font-bold text-xs md:text-sm title-serif transition-colors ${step === 2 ? 'bg-slate-900 dark:bg-slate-800 text-white dark:text-white border-slate-900 dark:border-white' : 'bg-transparent text-neutral-500 dark:text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] border-neutral-300 dark:border-slate-700'}`}>2</div>
+        <div className="mx-auto mb-6 flex w-full max-w-md items-center justify-center gap-3 sm:mb-8">
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors',
+              step === 1
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300',
+            )}
+          >
+            <span>1</span>
+            <span>{dt('Dëshmitë')}</span>
+          </button>
+          <div className="h-0.5 flex-1 rounded-full bg-slate-200 dark:bg-white/10">
+            <div className={cn('h-full rounded-full bg-blue-600 transition-all', step > 1 ? 'w-full' : 'w-0')} />
+          </div>
+          <span
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-extrabold transition-colors',
+              step === 2
+                ? 'border-blue-600 bg-blue-600 text-white'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-white/10 dark:bg-slate-900 dark:text-slate-400',
+            )}
+          >
+            <span>2</span>
+            <span>{dt('Detajet')}</span>
+          </span>
         </div>
       )}
 
@@ -1323,109 +1399,128 @@ export default function ReportIssue() {
       )}
 
       {step === 1 && (
-        <div className="bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[28px] p-5 sm:p-8 shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] transition-all duration-300 animate-in fade-in slide-in-from-bottom-4 duration-500 relative">
-          <div className="absolute top-4 right-4 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-400/25 text-blue-700 dark:text-blue-300 px-3 py-1 text-[11px] font-black tracking-wide">{dt(`Nr: 01`)}
-          </div>
-
-          <div className="mb-8 md:mb-12">
-            <h2 className="text-[28px] sm:text-[40px] font-bold text-[var(--color-text)] dark:text-white tracking-tight mb-4 leading-[1.1]">{dt(`Hap`)}{' '}<br className="sm:hidden" />{dt(`Procedurën`)}<span className="text-indigo-600">.</span>
-            </h2>
-            <p className="text-slate-700 dark:text-slate-200 dark:text-[var(--color-text-muted)] max-w-sm md:max-w-md font-serif italic text-sm md:text-lg">{dt(`Paraqit një çështje që ndikon drejtpërdrejt në shoqëri ose proceset e lëvizjes.`)}</p>
-          </div>
-          
-          <div className="space-y-6 md:space-y-8">
+        <div className="relative rounded-3xl border border-slate-200/80 bg-white/95 p-4 shadow-sm backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/90">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-slate-200/80 pb-5 dark:border-white/10">
             <div>
-               <div data-tour="report-upload" className="border-2 border-dashed border-slate-300 dark:border-white/20 p-4 md:p-8 flex flex-col items-center justify-center bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900/50 hover:bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:hover:bg-slate-800/50 dark:bg-slate-800 dark:hover:bg-slate-800 transition-colors relative h-40 sm:h-56 md:h-64 group cursor-pointer overflow-hidden mb-3 rounded-2xl">
-                 <div className="w-12 h-12 md:w-16 md:h-16 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/80 dark:bg-slate-900/60 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 rounded-2xl flex items-center justify-center mb-3 md:mb-4 group-hover:-translate-y-1 transition-transform">
-                   <Camera className="w-6 h-6 md:w-8 md:h-8 text-blue-900 dark:text-blue-300" />
-                 </div>
-                 <span className="text-xs md:text-lg font-bold text-[var(--color-text)] dark:text-white mb-1 uppercase tracking-wide title-serif text-center">{dt(`Ngarko Dëshminë (Foto/Video/Dokument/Audio)`)}</span>
-                 <span className="text-xs md:text-xs font-mono text-slate-700 dark:text-slate-200 dark:text-[var(--color-text-muted)] max-w-[260px] md:max-w-[380px] text-center uppercase">{dt(`JPG, PNG, MP4, MOV, PDF, DOC, MP3 · foto max ${formatBytes(MAX_UPLOAD_BYTES.reports)} · video max ${formatBytes(MAX_REPORT_VIDEO_BYTES)}`)}</span>
-                 <span className="text-xs md:text-xs text-slate-600 dark:text-slate-300 mt-1.5 text-center">{dt(`Çdo foto, video dhe dokument skanohet nga Gemini AI: fotot me AI ose nga shtete të huaja fshihen automatikisht.`)}</span>
-                 <input type="file" multiple aria-label={dt('Shto foto, video ose dokumente')} accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" onChange={(e) => void handleImageUpload(e)} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-               </div>
+              <span className="inline-flex rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                {dt('Hapi 1 nga 2 · Dëshmitë Vizuale')}
+              </span>
+              <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                {dt('Ngarko Dëshminë e Problemit')}
+              </h2>
+              <p className="mt-1 max-w-xl text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                {dt('Tërhiqni foto/video ose shkrepni direkt me kamerë. Metadata EXIF fshihet automatikisht për privatësinë tuaj.')}
+              </p>
+            </div>
+          </div>
 
-               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
-                 <label className="relative flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-xs font-extrabold text-blue-900 transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200 dark:hover:bg-blue-900/50">
-                   <Camera className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" aria-hidden="true" />
-                   <span>{dt('Shkrep Direkt me Kamerë (Live në Terren)')}</span>
-                   <input type="file" accept="image/*,video/*" capture="environment" onChange={(e) => void handleImageUpload(e, 'camera')} className="sr-only" />
-                 </label>
-                 <label className="relative flex min-h-12 cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs font-bold text-slate-800 transition hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800">
-                   <FileText className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-                   <span>{dt('Zgjidh nga Galeria ose Dokument (Verifikim me AI)')}</span>
-                   <input type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" onChange={(e) => void handleImageUpload(e, 'gallery')} className="sr-only" />
-                 </label>
-               </div>
+          <div className="space-y-5">
+            <div data-tour="report-upload" className="space-y-3">
+              <UploadDropzone
+                onFiles={(dropped, src) => void processSelectedFiles(dropped, src, false)}
+                accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt"
+                ariaLabel={dt('Shto foto, video ose dokumente')}
+                title={dt('Tërhiqni skedarët këtu ose klikoni për të zgjedhur')}
+                subtitle={dt(`JPG, PNG, WebP, MP4, MOV, PDF · foto deri ${formatBytes(MAX_UPLOAD_BYTES.reports)} · video deri ${formatBytes(MAX_REPORT_VIDEO_BYTES)}`)}
+                hint={dt('Detektim automatik i dublikateve, rrotullim 90°, pastrim EXIF dhe kontroll kundër fotove të rreme.')}
+              />
 
-               {aiRejectionAlerts.length > 0 && (
-                 <div className="mb-4 space-y-2" role="alert">
-                   {aiRejectionAlerts.map((alert, i) => (
-                     <div key={i} className="flex items-start justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-100">
-                       <div className="flex items-start gap-2.5 min-w-0">
-                         <ShieldAlert className="h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" aria-hidden="true" />
-                         <div className="min-w-0 text-xs">
-                           <p className="font-black uppercase tracking-wider text-rose-700 dark:text-rose-300">
-                             {dt('Skedari u fshi nga Gemini AI Forensics')}: {alert.fileName}
-                           </p>
-                           <p className="mt-1 font-semibold leading-relaxed">{alert.reason}</p>
-                         </div>
-                       </div>
-                       <button
-                         type="button"
-                         onClick={() => setAiRejectionAlerts(prev => prev.filter((_, idx) => idx !== i))}
-                         className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900/50"
-                       >
-                         {dt('Mbyll')}
-                       </button>
-                     </div>
-                   ))}
-                 </div>
-               )}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label className="relative flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-2.5 text-xs font-extrabold text-blue-800 transition hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-950/40 dark:text-blue-200 dark:hover:bg-blue-900/50">
+                  <Camera className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{dt('Shkrep Direkt me Kamerë')}</span>
+                  <input type="file" accept="image/*,video/*" capture="environment" onChange={(e) => void handleImageUpload(e, 'camera')} className="sr-only" />
+                </label>
+                <label className="relative flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:bg-slate-800">
+                  <FileText className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
+                  <span>{dt('Zgjidh nga Galeria ose Dokument')}</span>
+                  <input type="file" multiple accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.txt" onChange={(e) => void handleImageUpload(e, 'gallery')} className="sr-only" />
+                </label>
+              </div>
 
-               {mediaItems.length > 0 && (
-                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-6">
-                   {mediaItems.map((media, idx) => (
-                     <div key={media.id || idx} className="relative aspect-square rounded-xl overflow-hidden group border border-slate-200/60 dark:border-white/10">
-                       {media.type === 'image' ? (
-                         <img src={media.url} alt="Preview" className="w-full h-full object-cover transition" />
-                       ) : media.type === 'video' ? (
-                         <video src={media.url} className="w-full h-full object-cover transition" muted playsInline />
-                       ) : (
-                         <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-[var(--color-surface-subtle)] p-2 text-center">
-                           {media.type === 'audio'
-                             ? <Music className="w-6 h-6 text-indigo-600" />
-                             : <FileText className="w-6 h-6 text-indigo-600" />}
-                           <span className="text-xs font-bold text-[var(--color-text)] dark:text-white truncate w-full">{media.file.name}</span>
-                         </div>
-                       )}
-                       <div className="absolute top-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1 pointer-events-none">
-                         <span className="rounded-md bg-slate-900/80 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                           {media.captureSource === 'camera' ? dt('Kamerë Live') : dt('Galeri')}
-                         </span>
-                         {media.scanStatus === 'scanning' ? (
-                           <span className="inline-flex items-center gap-1 rounded-md bg-blue-600/90 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-                             <Loader2 className="h-3 w-3 animate-spin" /> {dt('AI Skanim...')}
-                           </span>
-                         ) : media.scanStatus === 'verified' ? (
-                           <span className={`inline-flex items-center gap-1 rounded-md ${media.scanInfo?.degraded ? 'bg-slate-700/90' : 'bg-emerald-600/95'} px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm`}>
-                             <CheckCircle2 className="h-3 w-3" /> {media.scanInfo?.degraded ? dt('Ngarkuar ✓') : dt('AI Kosovë ✓')}
-                           </span>
-                         ) : null}
-                       </div>
-                       <button
-                         type="button"
-                         onClick={() => removeMedia(idx)}
-                         aria-label={t('remove')}
-                         title={t('remove')}
-                         className="absolute bottom-1.5 right-1.5 z-10 inline-flex items-center gap-1 rounded-lg bg-slate-900/85 hover:bg-rose-600 text-white px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-sm transition-colors"
-                       >
-                         <X className="w-3 h-3" /> {t('remove')}
-                       </button>
-                     </div>
-                   ))}
-                 </div>
-               )}
+              {aiRejectionAlerts.length > 0 && (
+                <div className="space-y-2" role="alert">
+                  {aiRejectionAlerts.map((alert, i) => (
+                    <div key={i} className="flex items-start justify-between gap-3 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-rose-900 dark:border-rose-500/40 dark:bg-rose-950/50 dark:text-rose-100">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                        <div className="min-w-0 text-xs">
+                          <p className="font-extrabold text-rose-700 dark:text-rose-300">
+                            {dt('Skedari u refuzua')}: {alert.fileName}
+                          </p>
+                          <p className="mt-1 font-medium leading-relaxed">{alert.reason}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setAiRejectionAlerts(prev => prev.filter((_, idx) => idx !== i))}
+                        className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold text-rose-700 hover:bg-rose-100 dark:text-rose-200 dark:hover:bg-rose-900/50"
+                      >
+                        {dt('Mbyll')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {mediaItems.length > 0 && (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+                  {mediaItems.map((media, idx) => (
+                    <ImagePreviewCard
+                      key={media.id || idx}
+                      url={media.url}
+                      type={media.type}
+                      fileName={media.file.name}
+                      sizeLabel={formatBytes(media.file.size)}
+                      sourceLabel={media.captureSource === 'camera' ? dt('Kamerë') : dt('Galeri')}
+                      scanStatus={media.scanStatus}
+                      degraded={media.scanInfo?.degraded}
+                      onPreview={
+                        media.type === 'image' || media.type === 'video'
+                          ? () => setPreviewMedia({ url: media.url, type: media.type as 'image' | 'video', name: media.file.name })
+                          : undefined
+                      }
+                      onRotate={media.type === 'image' ? () => void handleRotateMedia(idx) : undefined}
+                      onRetryScan={() =>
+                        runMediaScanForItem(media.id, media.file, media.url, media.type, media.captureSource, {
+                          name: media.file.name,
+                          lastModified: media.file.lastModified,
+                          mimeType: media.file.type,
+                        })
+                      }
+                      onRemove={() => removeMedia(idx)}
+                    />
+                  ))}
+                </div>
+              )}
+
+              {previewMedia && (
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  onClick={() => setPreviewMedia(null)}
+                  className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+                >
+                  <div className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-slate-900" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-xs font-bold text-white">
+                      <span className="truncate">{previewMedia.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewMedia(null)}
+                        aria-label={dt('Mbyll pamjen')}
+                        className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                    {previewMedia.type === 'image' ? (
+                      <img src={previewMedia.url} alt={previewMedia.name} className="max-h-[80vh] w-auto object-contain" />
+                    ) : (
+                      <video src={previewMedia.url} controls autoPlay className="max-h-[80vh] w-auto" />
+                    )}
+                  </div>
+                </div>
+              )}
                
                {mediaItems.length > 0 && (() => {
                  const isScanningNow = mediaItems.some(m => m.scanStatus === 'scanning');
