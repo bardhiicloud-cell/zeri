@@ -6,7 +6,6 @@ import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   Copy,
-  ImagePlus,
   Loader2,
   Megaphone,
   ShieldCheck,
@@ -21,12 +20,16 @@ import {
   FileText,
   Lock,
   ArrowRight,
+  Eye,
+  RotateCw,
   type LucideIcon,
 } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import SubmissionOverlay from '../components/SubmissionOverlay';
 import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { isDuplicateMedia, probeImageReadable, rotateImageFile90 } from '../lib/mediaPipeline';
+import { UploadDropzone } from '../components/ui/CivicPrimitives';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import AdBanner from '../components/AdBanner.tsx';
 import { cn } from '../lib/utils';
@@ -82,7 +85,8 @@ export default function LajmeroPage() {
     contactPhone: '',
     website: '',
   });
-  const [media, setMedia] = useState<Array<{ name: string; url: string }>>([]);
+  const [media, setMedia] = useState<Array<{ name: string; url: string; file?: File }>>([]);
+  const [previewItem, setPreviewItem] = useState<{ name: string; url: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [scanningMedia, setScanningMedia] = useState(false);
   const [error, setError] = useState('');
@@ -97,14 +101,27 @@ export default function LajmeroPage() {
   const total = media.reduce((sum, m) => sum + m.url.length, 0);
   const mediaPct = Math.min(100, Math.round((total / MAX_TOTAL_CHARS) * 100));
 
-  const addFiles = async (list: FileList | null) => {
+  const addFiles = async (list: FileList | File[] | null) => {
     if (!list) return;
     setError('');
     setScanningMedia(true);
     try {
       const next = [...media];
+      const existingIdentities = next
+        .filter((m) => m.file)
+        .map((m) => ({ name: m.file!.name, size: m.file!.size, lastModified: m.file!.lastModified, type: m.file!.type }));
       for (const file of Array.from(list)) {
         if (next.length >= MAX_MEDIA) break;
+        const identity = { name: file.name, size: file.size, lastModified: file.lastModified, type: file.type };
+        if (isDuplicateMedia(identity, existingIdentities)) {
+          continue;
+        }
+        if (file.type.startsWith('image/')) {
+          const probe = await probeImageReadable(file);
+          if (!probe.ok) {
+            throw new Error(dt(`Fotoja "${file.name}" duket e dëmtuar ose e palexueshme.`));
+          }
+        }
         const verdict = await scanMediaWithGemini({
           file,
           mediaType: file.type.startsWith('video/') ? 'video' : 'image',
@@ -120,7 +137,8 @@ export default function LajmeroPage() {
           throw new Error(verdict.reasonSq || dt('Skedari u refuzua dhe u fshi nga Gemini AI (AI-gjeneruar, jashtë Kosovës ose në kundërshtim me ligjin).'));
         }
         const url = await toDataUri(file);
-        next.push({ name: file.name, url });
+        next.push({ name: file.name, url, file });
+        existingIdentities.push(identity);
       }
       if (next.reduce((sum, m) => sum + m.url.length, 0) > MAX_TOTAL_CHARS) {
         throw new Error(dt('Fotot janë shumë të mëdha bashkë; hiqni një ose zgjidhni më të vogla.'));
@@ -131,6 +149,18 @@ export default function LajmeroPage() {
     } finally {
       setScanningMedia(false);
       if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const rotateTipImage = async (idx: number) => {
+    const target = media[idx];
+    if (!target?.file || !target.file.type.startsWith('image/')) return;
+    try {
+      const rotated = await rotateImageFile90(target.file);
+      const nextUrl = await toDataUri(rotated);
+      setMedia((prev) => prev.map((item, i) => (i === idx ? { ...item, file: rotated, url: nextUrl } : item)));
+    } catch {
+      setError(dt('Fotoja nuk mund të rrotullohej.'));
     }
   };
 
@@ -421,8 +451,8 @@ export default function LajmeroPage() {
           </div>
 
           {/* 5. Evidence Media Desk */}
-          <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-slate-800/40">
-            <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-slate-800/40">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-black uppercase tracking-[0.12em] text-slate-700 dark:text-slate-200">
                 {dt('Foto ose video (deri në 3)')}
               </span>
@@ -431,55 +461,103 @@ export default function LajmeroPage() {
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-3">
-              {media.map((m, i) => (
-                <div
-                  key={m.name + i}
-                  className="relative h-24 w-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xs dark:border-white/10 dark:bg-slate-900"
-                >
-                  {m.url.startsWith('data:video') ? (
-                    <video src={m.url} className="h-full w-full object-cover" muted />
-                  ) : (
-                    <img loading="lazy" decoding="async" src={m.url} alt="" className="h-full w-full object-cover" />
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setMedia((list) => list.filter((_, j) => j !== i))}
-                    aria-label={dt('Hiq')}
-                    className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-slate-950/80 text-white"
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </div>
-              ))}
-              {media.length < MAX_MEDIA && (
-                <button
-                  type="button"
-                  data-tour="tip-media"
-                  disabled={scanningMedia}
-                  onClick={() => fileRef.current?.click()}
-                  className="flex h-24 w-36 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 bg-white text-xs font-bold text-slate-700 transition hover:border-blue-600 hover:text-blue-700 disabled:opacity-60 dark:border-white/20 dark:bg-slate-900 dark:text-slate-300"
-                >
-                  {scanningMedia ? (
-                    <Loader2 className="h-5 w-5 animate-spin text-blue-600" aria-hidden="true" />
-                  ) : (
-                    <ImagePlus className="h-5 w-5 text-blue-700 dark:text-cyan-400" aria-hidden="true" />
-                  )}
-                  <span>{scanningMedia ? 'Duke verifikuar…' : dt('Shto')}</span>
-                </button>
-              )}
-            </div>
+            {media.length < MAX_MEDIA && (
+              <div data-tour="tip-media">
+                <UploadDropzone
+                  onFiles={(files) => void addFiles(files)}
+                  accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+                  ariaLabel={dt('Shto foto ose video për redaksinë')}
+                  title={scanningMedia ? dt('Duke verifikuar dëshminë…') : dt('Tërhiqni foto/video këtu ose klikoni për të ngarkuar')}
+                  subtitle={dt('JPG, PNG, WebP ose video e shkurtër MP4/WebM · deri në 3 skedarë')}
+                  hint={dt('Pastrim automatik EXIF, detektim dublikatesh, rrotullim 90° dhe verifikim sigurie.')}
+                  className="min-h-36 py-4"
+                />
+              </div>
+            )}
 
             {media.length > 0 && (
-              <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {media.map((m, i) => (
+                  <div
+                    key={m.name + i}
+                    className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs dark:border-white/10 dark:bg-slate-900"
+                  >
+                    <div className="relative aspect-video bg-slate-100 dark:bg-slate-800">
+                      {m.url.startsWith('data:video') ? (
+                        <video src={m.url} className="h-full w-full object-cover" muted />
+                      ) : (
+                        <img loading="lazy" decoding="async" src={m.url} alt={m.name} className="h-full w-full object-cover" />
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between gap-1 px-2.5 py-1.5">
+                      <span className="truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">{m.name}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem({ name: m.name, url: m.url })}
+                          aria-label={dt('Shiko pamjen e plotë')}
+                          className="grid h-7 w-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                        {!m.url.startsWith('data:video') && m.file && (
+                          <button
+                            type="button"
+                            onClick={() => void rotateTipImage(i)}
+                            aria-label={dt('Rrotullo 90°')}
+                            className="grid h-7 w-7 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                          >
+                            <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setMedia((list) => list.filter((_, j) => j !== i))}
+                          aria-label={dt('Hiq')}
+                          className="grid h-7 w-7 place-items-center rounded-lg text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
+                        >
+                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {previewItem && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                onClick={() => setPreviewItem(null)}
+                className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 backdrop-blur-sm"
+              >
+                <div className="relative max-h-[90vh] max-w-4xl overflow-hidden rounded-2xl bg-slate-900" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex items-center justify-between border-b border-white/10 px-4 py-2.5 text-xs font-bold text-white">
+                    <span className="truncate">{previewItem.name}</span>
+                    <button type="button" onClick={() => setPreviewItem(null)} aria-label={dt('Mbyll')} className="rounded-lg p-1 text-slate-300 hover:bg-white/10 hover:text-white">
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                  {previewItem.url.startsWith('data:video') ? (
+                    <video src={previewItem.url} controls autoPlay className="max-h-[80vh] w-auto" />
+                  ) : (
+                    <img src={previewItem.url} alt={previewItem.name} className="max-h-[80vh] w-auto object-contain" />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {media.length > 0 && (
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div className="h-full rounded-full bg-blue-600 transition-[width]" style={{ width: `${mediaPct}%` }} />
               </div>
             )}
 
             {scanningMedia && (
-              <p role="status" className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+              <p role="status" className="flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                Duke analizuar dëshminë me AI…
+                Duke analizuar dëshminë…
               </p>
             )}
             <input
@@ -490,9 +568,6 @@ export default function LajmeroPage() {
               className="hidden"
               onChange={(e) => void addFiles(e.target.files)}
             />
-            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-              {dt('fotot zvogëlohen automatikisht')}
-            </p>
             {err('media')}
           </div>
 
