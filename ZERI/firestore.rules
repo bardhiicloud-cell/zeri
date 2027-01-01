@@ -1460,6 +1460,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /debati_group_invites/{code} {
+      allow read, write: if false;
+    }
+
     // ──────────────────────────────────────────────
     // Deny all other access by default
     // ──────────────────────────────────────────────

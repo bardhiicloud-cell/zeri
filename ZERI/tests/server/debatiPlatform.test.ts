@@ -16,7 +16,7 @@ import { registerDirectMessageRoutes } from '../../server/directMessages';
 import { registerForumPeopleRoutes } from '../../server/forumPeople';
 import { isPollLocked, parseIfMatchVersion, registerForumPostRoutes } from '../../server/forumPosts';
 import { registerForumReportRoutes } from '../../server/forumReports';
-import { registerForumReelRoutes } from '../../server/forumReels';
+import { reelFilePaths, registerForumReelRoutes } from '../../server/forumReels';
 import { registerStoryRoutes } from '../../server/storyViews';
 
 /* ───────────── Full In-Memory Firestore for HTTP Integration Tests ───────────── */
@@ -1692,5 +1692,139 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     });
     expect(okStaff.status).toBe(200);
     expect(okStaff.json.coverPath).toBeNull();
+
+    // Reel views (counted once per account) & delete (403 stranger, 404 missing)
+    const v1 = await api('/api/v1/forum/reels/reel_p3_1/view', { method: 'POST', uid: 'cit_driton' });
+    expect(v1.status).toBe(200);
+    expect(v1.json).toEqual({ viewCount: 1, counted: true });
+    const v2 = await api('/api/v1/forum/reels/reel_p3_1/view', { method: 'POST', uid: 'cit_driton' });
+    expect(v2.json).toEqual({ viewCount: 1, counted: false });
+    expect((await api('/api/v1/forum/reels/no_reel/view', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+    expect((await api('/api/v1/forum/reels/reel_p3_1', { method: 'DELETE', uid: 'cit_driton' })).status).toBe(403);
+    expect((await api('/api/v1/forum/reels/no_reel', { method: 'DELETE', uid: 'cit_arta' })).status).toBe(404);
+    expect(reelFilePaths({ mediaPath: 'forum_reels/u1/v.mp4', coverPath: 'forum_reels/u1/../x.jpg' }, 'u1')).toEqual(['forum_reels/u1/v.mp4']);
+    expect(reelFilePaths({ mediaPath: 123, coverPath: 'forum_reels/u2/c.jpg' }, 'u1')).toEqual([]);
+  });
+
+  it('Phase P4: Group governance (settings/rules/pinnedNotice, expiry invites, role delegation & local group audit log)', async () => {
+    // 1. Non-admin cannot update group settings or read audit logs
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}`, {
+      method: 'PATCH',
+      uid: 'biz_dukagjini',
+      body: { pinnedNotice: 'Unauthorized' },
+    })).status).toBe(403);
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}/audit-logs`, { uid: 'biz_dukagjini' })).status).toBe(403);
+
+    // 2. Owner/staff updates rules & pinnedNotice -> persisted + logged to group audit_logs
+    const patchRes = await api(`/api/v1/debati/groups/${rootGroupId}`, {
+      method: 'PATCH',
+      uid: 'admin_zeri',
+      body: {
+        description: 'Komuniteti zyrtar i qytetarëve të Pejës',
+        pinnedNotice: 'Takimi mujor mbahet të premten në ora 18:00.',
+        rules: ['Respekt reciprok', 'Vetëm fakte të verifikuara'],
+        privacy: 'invite_only',
+      },
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.json.group.pinnedNotice).toContain('Takimi mujor');
+    expect(patchRes.json.group.rules).toHaveLength(2);
+
+    // 3. Admin creates an expiring invite link (maxUses: 1) -> citizen redeems -> 2nd citizen gets 409 exhausted
+    const invRes = await api(`/api/v1/debati/groups/${rootGroupId}/invites`, {
+      method: 'POST',
+      uid: 'admin_zeri',
+      body: { expiresInHours: 24, maxUses: 1 },
+    });
+    expect(invRes.status).toBe(201);
+    const code = invRes.json.invite.code as string;
+
+    // Non-admin cannot create invites
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}/invites`, {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: {},
+    })).status).toBe(403);
+
+    const redeem1 = await api(`/api/v1/debati/groups/invites/${code}/redeem`, {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+    });
+    expect(redeem1.status).toBe(200);
+    expect(redeem1.json.groupId).toBe(rootGroupId);
+    expect(redeem1.json.status).toBe('active');
+
+    // Exhausted invite -> 409; invalid code -> 400; missing -> 404; expired -> 410
+    expect((await api(`/api/v1/debati/groups/invites/${code}/redeem`, { method: 'POST', uid: 'cit_driton' })).status).toBe(409);
+    expect((await api('/api/v1/debati/groups/invites/bad/redeem', { method: 'POST', uid: 'cit_driton' })).status).toBe(400);
+    expect((await api('/api/v1/debati/groups/invites/inv_missing_999/redeem', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+    await fs.collection('debati_group_invites').doc('inv_expired_01').set({
+      code: 'inv_expired_01',
+      groupId: rootGroupId,
+      maxUses: 5,
+      uses: 0,
+      expiresAtMs: Date.now() - 10_000,
+    });
+    expect((await api('/api/v1/debati/groups/invites/inv_expired_01/redeem', { method: 'POST', uid: 'cit_driton' })).status).toBe(410);
+
+    // 4. Role delegation (member -> moderator) + Group Audit Log records all governance actions
+    const roleRes = await api(`/api/v1/debati/groups/${rootGroupId}/members/biz_dukagjini`, {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: { action: 'set_role', role: 'moderator' },
+    });
+    expect(roleRes.status).toBe(200);
+
+    const auditRes = await api(`/api/v1/debati/groups/${rootGroupId}/audit-logs`, { uid: 'biz_dukagjini' });
+    expect(auditRes.status).toBe(200);
+    const actions = (auditRes.json.logs as Array<{ action: string }>).map((l) => l.action);
+    expect(actions).toEqual(expect.arrayContaining(['update_settings', 'invite_create', 'invite_redeem', 'member_role']));
+
+    // 5. Extra P4 edge cases: missing group 404 on PATCH & invites, alreadyMember redeem, bad role 400
+    expect((await api('/api/v1/debati/groups/no_group', { method: 'PATCH', uid: 'admin_zeri', body: {} })).status).toBe(404);
+    expect((await api('/api/v1/debati/groups/no_group/invites', { method: 'POST', uid: 'admin_zeri', body: {} })).status).toBe(404);
+    const inv2 = await api(`/api/v1/debati/groups/${rootGroupId}/invites`, { method: 'POST', uid: 'admin_zeri', body: {} });
+    expect(inv2.status).toBe(201);
+    const alreadyRes = await api(`/api/v1/debati/groups/invites/${inv2.json.invite.code}/redeem`, { method: 'POST', uid: 'biz_dukagjini' });
+    expect(alreadyRes.status).toBe(200);
+    expect(alreadyRes.json.alreadyMember).toBe(true);
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}/members/biz_dukagjini`, { method: 'PATCH', uid: 'admin_zeri', body: { action: 'set_role', role: 'invalid' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}/members/biz_dukagjini`, { method: 'PATCH', uid: 'admin_zeri', body: { action: 'unknown' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${rootGroupId}/members/biz_dukagjini`, { method: 'PATCH', uid: 'admin_zeri', body: { action: 'remove' } })).status).toBe(200);
+
+    // 6. Pending join request on private group -> admin approves -> member_approve logged
+    const privGrp = await api('/api/v1/debati/groups', {
+      method: 'POST',
+      uid: 'admin_zeri',
+      body: { name: 'Grup Privat P4', privacy: 'private' },
+    });
+    expect(privGrp.status).toBe(201);
+    const joinPending = await api(`/api/v1/debati/groups/${privGrp.json.id}/join`, { method: 'POST', uid: 'cit_driton' });
+    expect(joinPending.status).toBe(200);
+    expect(joinPending.json.status).toBe('pending');
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}/members/cit_driton`, { method: 'PATCH', uid: 'admin_zeri', body: { action: 'approve' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}/members/missing_u`, { method: 'PATCH', uid: 'admin_zeri', body: { action: 'approve' } })).status).toBe(404);
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}/members`, { uid: 'admin_zeri' })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}`, { method: 'PATCH', uid: 'admin_zeri', body: { privacy: 'invalid_priv' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}/leave`, { method: 'POST', uid: 'admin_zeri' })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${privGrp.json.id}/leave`, { method: 'POST', uid: 'cit_driton' })).status).toBe(200);
+    expect((await api('/api/v1/debati/groups', { method: 'POST', uid: 'admin_zeri', body: { name: 'ab' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/groups', { method: 'POST', uid: 'admin_zeri', body: { name: 'Grup Prind Joekzistent', parentGroupId: 'no_parent' } })).status).toBe(404);
+    const longId = 'a'.repeat(130);
+    expect((await api(`/api/v1/debati/groups/${longId}`, { method: 'PATCH', uid: 'admin_zeri', body: {} })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${longId}/audit-logs`, { uid: 'admin_zeri' })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${longId}/invites`, { method: 'POST', uid: 'admin_zeri', body: {} })).status).toBe(400);
+    expect((await api('/api/v1/debati/groups/no_group/join', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+    expect((await api(`/api/v1/debati/groups/${longId}/leave`, { method: 'POST', uid: 'cit_driton' })).status).toBe(400);
+    expect((await api(`/api/v1/debati/debates/${debateId}/arguments`, { method: 'POST', uid: 'mod_besa', body: { stance: 'supporting', claim: 'Argument pas mbylljes së debatit.' } })).status).toBe(409);
+    expect((await api('/api/v1/debati/debates/no_debate/arguments', { method: 'POST', uid: 'mod_besa', body: { stance: 'supporting', claim: 'Argument për debat që nuk ekziston.' } })).status).toBe(404);
+    expect((await api('/api/v1/debati/debates/no_debate/close', { method: 'POST', uid: 'mod_besa', body: {} })).status).toBe(404);
+    expect((await api(`/api/v1/debati/debates/${debateId}/close`, { method: 'POST', uid: 'biz_dukagjini', body: {} })).status).toBe(403);
+    expect((await api(`/api/v1/debati/debates/${longId}/close`, { method: 'POST', uid: 'mod_besa', body: {} })).status).toBe(400);
+    expect((await api(`/api/v1/debati/events/${longId}/rsvp`, { method: 'POST', uid: 'mod_besa', body: { status: 'declined' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/events/no_event/rsvp', { method: 'POST', uid: 'mod_besa', body: { status: 'declined' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/ads/campaigns', { method: 'POST', uid: 'biz_dukagjini', body: { headline: 'ab' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/ads/campaigns/${longId}`, { method: 'PATCH', uid: 'biz_dukagjini', body: { action: 'pause' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/ads/campaigns/no_camp', { method: 'PATCH', uid: 'biz_dukagjini', body: { action: 'pause' } })).status).toBe(403);
   });
 });

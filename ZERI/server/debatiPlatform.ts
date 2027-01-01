@@ -1194,13 +1194,17 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       await Promise.all([
         targetRef.update({ status: 'active', approvedAt: new Date().toISOString() }),
         deps.db().collection('debati_groups').doc(groupId).update({ membersCount: FieldValue.increment(1) }),
+        logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'member_approve', targetUid),
       ]);
       return res.json({ ok: true });
     }
     if (action === 'set_role') {
       const newRole = String((req.body ?? {}).role ?? 'member');
       if (!['admin', 'moderator', 'member'].includes(newRole)) return res.status(400).json({ error: 'Rol i pavlefshëm.' });
-      await targetRef.update({ role: newRole });
+      await Promise.all([
+        targetRef.update({ role: newRole }),
+        logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'member_role', targetUid, { role: newRole }),
+      ]);
       return res.json({ ok: true });
     }
     if (action === 'remove') {
@@ -1209,9 +1213,155 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       if (wasActive) {
         await deps.db().collection('debati_groups').doc(groupId).update({ membersCount: FieldValue.increment(-1) }).catch(() => {});
       }
+      await logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'member_remove', targetUid);
       return res.json({ ok: true });
     }
     return res.status(400).json({ error: 'Veprim i panjohur.' });
+  });
+
+  async function logGroupAudit(
+    groupId: string,
+    actorUid: string,
+    actorName: string,
+    action: string,
+    targetId: string,
+    detail?: Record<string, unknown>,
+  ) {
+    await deps.db().collection('debati_groups').doc(groupId).collection('audit_logs').add({
+      groupId,
+      actorUid,
+      actorName,
+      action,
+      targetId,
+      detail: detail ?? {},
+      createdAt: new Date().toISOString(),
+      createdAtMs: Date.now(),
+    }).catch(() => {});
+  }
+
+  /* ── 5B. P4: GROUP GOVERNANCE (SETTINGS, RULES, PINNED NOTICE, EXPIRY INVITES & LOCAL AUDIT LOG) ── */
+  app.patch('/api/v1/debati/groups/:groupId', deps.requireAuth, writeLimiter, async (req: Request, res: Response) => {
+    const groupId = req.params.groupId;
+    if (!isSafeDocId(groupId)) return res.status(400).json({ error: 'Grup i pavlefshëm.' });
+    const ctx = await callerIdentityAndRole(req);
+    if (!ctx || ctx.isGuest || ctx.isBanned) return res.status(403).json({ error: 'Qasja e ndaluar.' });
+
+    const [gSnap, callerMember] = await Promise.all([
+      deps.db().collection('debati_groups').doc(groupId).get(),
+      deps.db().collection('debati_group_members').doc(`${groupId}_${ctx.uid}`).get(),
+    ]);
+    if (!gSnap.exists) return res.status(404).json({ error: 'Grupi nuk ekziston.' });
+    const callerRole = String(callerMember.data()?.role ?? '');
+    if (!['owner', 'admin'].includes(callerRole) && !hasDebatiPermission(ctx.debatiRole, 'groups')) {
+      return res.status(403).json({ error: 'Vetëm themeluesi ose administratorët e grupit mund të ndryshojnë cilësimet.' });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const patch: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+    if (typeof body.description === 'string') patch.description = clip(body.description, 800);
+    if (typeof body.pinnedNotice === 'string') patch.pinnedNotice = clip(body.pinnedNotice, 500);
+    if (Array.isArray(body.rules)) patch.rules = body.rules.map((r) => clip(r, 200)).filter(Boolean).slice(0, 10);
+    if (['public', 'private', 'invite_only'].includes(String(body.privacy))) patch.privacy = String(body.privacy);
+
+    await deps.db().collection('debati_groups').doc(groupId).update(patch);
+    await logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'update_settings', groupId, { fields: Object.keys(patch) });
+    return res.json({ ok: true, group: { id: groupId, ...gSnap.data(), ...patch } });
+  });
+
+  app.get('/api/v1/debati/groups/:groupId/audit-logs', deps.requireAuth, async (req: Request, res: Response) => {
+    const groupId = req.params.groupId;
+    if (!isSafeDocId(groupId)) return res.status(400).json({ error: 'Grup i pavlefshëm.' });
+    const ctx = await callerIdentityAndRole(req);
+    if (!ctx || ctx.isGuest) return res.status(403).json({ error: 'Qasja e ndaluar.' });
+
+    const callerMember = await deps.db().collection('debati_group_members').doc(`${groupId}_${ctx.uid}`).get();
+    const callerRole = String(callerMember.data()?.role ?? '');
+    if (!['owner', 'admin', 'moderator'].includes(callerRole) && !hasDebatiPermission(ctx.debatiRole, 'groups')) {
+      return res.status(403).json({ error: 'Vetëm drejtuesit e grupit shohin regjistrin e auditimit.' });
+    }
+    const snap = await deps.db().collection('debati_groups').doc(groupId).collection('audit_logs').limit(100).get();
+    const logs = snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
+      .sort((a, b) => Number((b as Record<string, unknown>).createdAtMs ?? 0) - Number((a as Record<string, unknown>).createdAtMs ?? 0));
+    return res.json({ logs });
+  });
+
+  app.post('/api/v1/debati/groups/:groupId/invites', deps.requireAuth, writeLimiter, async (req: Request, res: Response) => {
+    const groupId = req.params.groupId;
+    if (!isSafeDocId(groupId)) return res.status(400).json({ error: 'Grup i pavlefshëm.' });
+    const ctx = await callerIdentityAndRole(req);
+    if (!ctx || ctx.isGuest || ctx.isBanned) return res.status(403).json({ error: 'Qasja e ndaluar.' });
+
+    const [gSnap, callerMember] = await Promise.all([
+      deps.db().collection('debati_groups').doc(groupId).get(),
+      deps.db().collection('debati_group_members').doc(`${groupId}_${ctx.uid}`).get(),
+    ]);
+    if (!gSnap.exists) return res.status(404).json({ error: 'Grupi nuk ekziston.' });
+    const callerRole = String(callerMember.data()?.role ?? '');
+    if (!['owner', 'admin', 'moderator'].includes(callerRole) && !hasDebatiPermission(ctx.debatiRole, 'groups')) {
+      return res.status(403).json({ error: 'Vetëm administratorët ose moderatorët mund të krijojnë ftesa.' });
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const expiresInHours = Math.min(168, Math.max(1, Number(body.expiresInHours) || 24));
+    const maxUses = Math.min(500, Math.max(1, Number(body.maxUses) || 25));
+    const code = `inv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+    const nowMs = Date.now();
+    const expiresAtMs = nowMs + expiresInHours * 3_600_000;
+    const inviteDoc = {
+      code,
+      groupId,
+      groupName: clip(gSnap.data()?.name, 90),
+      createdBy: ctx.uid,
+      createdByName: ctx.identity.name,
+      maxUses,
+      uses: 0,
+      expiresAtMs,
+      expiresAtIso: new Date(expiresAtMs).toISOString(),
+      createdAtIso: new Date(nowMs).toISOString(),
+    };
+    await deps.db().collection('debati_group_invites').doc(code).set(inviteDoc);
+    await logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'invite_create', code, { expiresInHours, maxUses });
+    return res.status(201).json({ ok: true, invite: inviteDoc });
+  });
+
+  app.post('/api/v1/debati/groups/invites/:code/redeem', deps.requireAuth, writeLimiter, async (req: Request, res: Response) => {
+    const code = String(req.params.code ?? '').trim();
+    if (!/^inv_[a-z0-9_]{6,40}$/i.test(code)) return res.status(400).json({ error: 'Kodi i ftesës nuk është i vlefshëm.' });
+    const ctx = await callerIdentityAndRole(req);
+    if (!ctx || ctx.isGuest || ctx.isBanned) return res.status(403).json({ error: 'Kyçuni për të pranuar ftesën.' });
+
+    const invRef = deps.db().collection('debati_group_invites').doc(code);
+    const invSnap = await invRef.get();
+    if (!invSnap.exists) return res.status(404).json({ error: 'Ftesa nuk u gjet.' });
+    const inv = invSnap.data() as { groupId?: string; expiresAtMs?: number; maxUses?: number; uses?: number };
+    const groupId = String(inv.groupId ?? '');
+    if (!isSafeDocId(groupId)) return res.status(404).json({ error: 'Grupi nuk u gjet.' });
+    if (Date.now() > Number(inv.expiresAtMs ?? 0)) return res.status(410).json({ error: 'Kjo ftesë ka skaduar.' });
+    if (Number(inv.uses ?? 0) >= Number(inv.maxUses ?? 1)) return res.status(409).json({ error: 'Kjo ftesë ka arritur kufirin e përdorimeve.' });
+
+    const mRef = deps.db().collection('debati_group_members').doc(`${groupId}_${ctx.uid}`);
+    const existing = await mRef.get();
+    if (existing.exists && existing.data()?.status === 'active') {
+      return res.json({ ok: true, groupId, status: 'active', alreadyMember: true });
+    }
+    await Promise.all([
+      mRef.set({
+        groupId,
+        userId: ctx.uid,
+        userName: ctx.identity.name,
+        userAvatar: ctx.identity.avatar,
+        userVerified: ctx.identity.isVerified,
+        role: 'member',
+        status: 'active',
+        joinedViaInvite: code,
+        joinedAt: new Date().toISOString(),
+      }),
+      deps.db().collection('debati_groups').doc(groupId).update({ membersCount: FieldValue.increment(1) }).catch(() => {}),
+      invRef.update({ uses: FieldValue.increment(1) }),
+      logGroupAudit(groupId, ctx.uid, ctx.identity.name, 'invite_redeem', code),
+    ]);
+    return res.json({ ok: true, groupId, status: 'active' });
   });
 
   /* ── 6. GROUP REAL-TIME CHAT & SHARED FILES ── */

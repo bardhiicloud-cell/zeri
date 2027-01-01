@@ -184,7 +184,30 @@ export interface DebatiGroup {
   membersCount: number;
   postsCount: number;
   isRestricted?: boolean;
+  pinnedNotice?: string;
   createdAt: string;
+}
+
+export interface DebatiGroupAuditLog {
+  id: string;
+  groupId: string;
+  actorUid: string;
+  actorName: string;
+  action: string;
+  targetId: string;
+  detail?: Record<string, unknown>;
+  createdAt: string;
+  createdAtMs: number;
+}
+
+export interface DebatiGroupInvite {
+  code: string;
+  groupId: string;
+  groupName: string;
+  maxUses: number;
+  uses: number;
+  expiresAtMs: number;
+  expiresAtIso: string;
 }
 
 export interface DebatiGroupChatMsg {
@@ -1119,4 +1142,43 @@ export async function scheduleDebatiPost(input: {
 export async function cancelScheduledDebatiPost(id: string): Promise<void> {
   const res = await apiJson(`/api/v1/forum/scheduled/${encodeURIComponent(id)}`, 'DELETE');
   if (!res.ok) throw new Error(res.error || 'Anulimi i postimit të planifikuar dështoi.');
+}
+
+/* ───────────────────────── P4: Group Governance, Expiry Invites & Audit Log ───────────────────────── */
+
+export async function updateDebatiGroupSettings(
+  groupId: string,
+  patch: { description?: string; pinnedNotice?: string; rules?: string[]; privacy?: 'public' | 'private' | 'invite_only' },
+): Promise<DebatiGroup> {
+  const res = await apiJson<{ ok: boolean; group: DebatiGroup }>(`/api/v1/debati/groups/${encodeURIComponent(groupId)}`, 'PATCH', patch);
+  if (!res.ok || !res.data?.group) throw new Error(res.error || 'Cilësimet e grupit nuk u ruajtën.');
+  return res.data.group;
+}
+
+export async function fetchGroupAuditLogs(groupId: string): Promise<DebatiGroupAuditLog[]> {
+  const res = await apiJson<{ logs: DebatiGroupAuditLog[] }>(`/api/v1/debati/groups/${encodeURIComponent(groupId)}/audit-logs`);
+  return res.ok && res.data ? res.data.logs : [];
+}
+
+export async function createGroupInvite(
+  groupId: string,
+  opts: { expiresInHours?: number; maxUses?: number } = {},
+): Promise<DebatiGroupInvite> {
+  const res = await apiJson<{ ok: boolean; invite: DebatiGroupInvite }>(
+    `/api/v1/debati/groups/${encodeURIComponent(groupId)}/invites`,
+    'POST',
+    opts,
+  );
+  if (!res.ok || !res.data?.invite) throw new Error(res.error || 'Lidhja e ftesës nuk u krijua.');
+  return res.data.invite;
+}
+
+export async function redeemGroupInvite(code: string): Promise<{ groupId: string; status: string }> {
+  const res = await apiJson<{ ok: boolean; groupId: string; status: string }>(
+    `/api/v1/debati/groups/invites/${encodeURIComponent(code)}/redeem`,
+    'POST',
+    {},
+  );
+  if (!res.ok || !res.data) throw new Error(res.error || 'Ftesa nuk u pranua.');
+  return { groupId: res.data.groupId, status: res.data.status };
 }
