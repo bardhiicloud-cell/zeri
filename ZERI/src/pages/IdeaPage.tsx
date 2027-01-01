@@ -7,6 +7,7 @@ import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
 import { triggerHaptic, useCivicPulse } from '../lib/civicPulse';
 import { useStore } from '../lib/store';
 import { isSpecificScope } from '../lib/municipalityScope';
+import { normalizeSearch } from '../lib/adminNav';
 import AdBanner from '../components/AdBanner';
 import { AuraPage, AuraHero, AuraOrbit } from '../components/aura/Aura';
 import { cn } from '../lib/utils';
@@ -125,14 +126,14 @@ export default function IdeaPage() {
   const visibleIdeas = useMemo(() => {
     const merged: FeaturedIdea[] = [...userIdeas, ...FEATURED_IDEAS];
     const byCat = ideaFilter === 'Të gjitha' ? merged : merged.filter((item) => item.category === ideaFilter);
-    const q = ideaSearch.trim().toLowerCase();
+    const q = normalizeSearch(ideaSearch);
     const filtered = !q
       ? byCat
       : byCat.filter(
           (item) =>
-            item.title.toLowerCase().includes(q) ||
-            item.summary.toLowerCase().includes(q) ||
-            item.category.toLowerCase().includes(q),
+            normalizeSearch(item.title).includes(q) ||
+            normalizeSearch(item.summary).includes(q) ||
+            normalizeSearch(item.category).includes(q),
         );
     return [...filtered].sort((a, b) => {
       if (ideaSort === 'newest') return (b.createdAt ?? 0) - (a.createdAt ?? 0);

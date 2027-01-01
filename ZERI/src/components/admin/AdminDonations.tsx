@@ -8,6 +8,18 @@ import { db } from '../../lib/firebase';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import DecisionBar from './DecisionBar';
 import { askConfirm } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
+
+function isSafeHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 interface PrivateApplicantContact {
   applicantName?: string;
@@ -97,16 +109,22 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
   };
 
   const handleAdd = () => {
-    if (!newCause.title || !newCause.description || !newCause.mediaUrl) {
+    if (!newCause.title.trim() || !newCause.description.trim() || !newCause.mediaUrl.trim()) {
       toast.error('Të gjitha fushat e detyrueshme duhet të plotësohen.');
+      return;
+    }
+    if (!isSafeHttpUrl(newCause.mediaUrl) || !isSafeHttpUrl(newCause.donationUrl || '')) {
+      toast.error(dt('URL-ja e medias ose donacionit duhet të fillojë me https:// ose http://.'));
       return;
     }
 
     if (editingId) {
       updateDonationCause(editingId, newCause);
       setEditingId(null);
+      toast.success(dt('Rasti i donacionit u përditësua.'));
     } else {
       addDonationCause({ ...newCause, status: 'approved' });
+      toast.success(dt('Rasti i ri i donacionit u publikua.'));
     }
 
     setNewCause({
@@ -155,9 +173,13 @@ export default function AdminDonations({ extended }: { extended?: boolean }) {
   /** Which pile is open. Rejected appeals are kept and visible, never silently deleted. */
   const [view, setView] = useState<'pending' | 'approved' | 'rejected'>('pending');
 
+  const needle = normalizeSearch(searchQuery);
   const filteredDonations = donationCauses.filter(c =>
-    c.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    c.id.toLowerCase().includes(searchQuery.toLowerCase())
+    !needle ||
+    normalizeSearch(c.title).includes(needle) ||
+    normalizeSearch(c.id).includes(needle) ||
+    normalizeSearch(c.municipality || '').includes(needle) ||
+    normalizeSearch(c.category || '').includes(needle)
   );
 
   const pendingCauses = filteredDonations.filter(c => (c.status ?? 'pending') === 'pending');

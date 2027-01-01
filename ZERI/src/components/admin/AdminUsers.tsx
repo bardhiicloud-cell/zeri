@@ -8,6 +8,7 @@ import { cn } from '../../lib/utils';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 import { askConfirm, askReason } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
 
 /** The directory row, which already carries every field the form needs. */
 type UserRow = ReturnType<typeof useCitizenDirectory>['citizens'][number];
@@ -46,6 +47,8 @@ export default function AdminUsers() {
   const users = citizens;
 
   const handleSendCredentials = async (email: string) => {
+    const ok = await askConfirm(dt(`A dëshironi të dërgoni email-in e rivendosjes së fjalëkalimit tek "${email}"?`));
+    if (!ok) return;
     try {
       // Lazy load firebase auth
       const { auth } = await import('../../lib/firebase');
@@ -81,11 +84,13 @@ export default function AdminUsers() {
   const [formData, setFormData] = useState(initialUserState);
 
   const filteredUsers = useMemo(() => {
+    const needle = normalizeSearch(searchQuery);
     return users.filter(user => {
-      const matchSearch = user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          (user.phone || '').includes(searchQuery) ||
-                          user.id.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch = !needle ||
+                          normalizeSearch(user.name).includes(needle) ||
+                          normalizeSearch(user.email).includes(needle) ||
+                          (user.phone || '').includes(searchQuery.trim()) ||
+                          normalizeSearch(user.id).includes(needle);
 
       const isStaff = user.role !== 'citizen';
       const matchTab = activeTab === 'staff' ? isStaff : !isStaff;
@@ -95,11 +100,13 @@ export default function AdminUsers() {
 
   // Statistics remain overall stats
   const stats = useMemo(() => {
+    const needle = normalizeSearch(searchQuery);
     const matchedUsers = users.filter(user =>
-      user.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (user.phone || '').includes(searchQuery) ||
-      user.id.toLowerCase().includes(searchQuery.toLowerCase())
+      !needle ||
+      normalizeSearch(user.name).includes(needle) ||
+      normalizeSearch(user.email).includes(needle) ||
+      (user.phone || '').includes(searchQuery.trim()) ||
+      normalizeSearch(user.id).includes(needle)
     );
     return {
       total: matchedUsers.length,
@@ -109,9 +116,10 @@ export default function AdminUsers() {
     };
   }, [users, searchQuery]);
 
-  // Pagination Logic
-  const totalPages = Math.ceil(filteredUsers.length / itemsPerPage);
-  const paginatedUsers = filteredUsers.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  // Pagination Logic (clamped so search/tab changes never land on an empty page)
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedUsers = filteredUsers.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
 
   const toggleSelectAll = () => {
     if (selectedIds.size === paginatedUsers.length && paginatedUsers.length > 0) {

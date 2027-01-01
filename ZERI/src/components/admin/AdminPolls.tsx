@@ -10,6 +10,7 @@ import { cn } from '../../lib/utils';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import { motion, AnimatePresence } from 'framer-motion';
 import { askConfirm } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
 
 interface PollProposalDoc {
   id: string;
@@ -73,20 +74,22 @@ export default function AdminPolls() {
 
   const filteredPolls = useMemo(() => {
     let result = polls;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(poll => 
-        poll.question.toLowerCase().includes(q) || 
-        poll.description.toLowerCase().includes(q) || 
-        poll.category?.toLowerCase().includes(q)
+    const q = normalizeSearch(searchQuery);
+    if (q) {
+      result = result.filter(poll =>
+        normalizeSearch(poll.question).includes(q) ||
+        normalizeSearch(poll.description || '').includes(q) ||
+        normalizeSearch(poll.category || '').includes(q) ||
+        normalizeSearch(poll.municipality || '').includes(q)
       );
     }
     return result;
   }, [polls, searchQuery]);
 
-  // Pagination Logic
-  const totalPages = Math.ceil(filteredPolls.length / itemsPerPage);
-  const paginatedPolls = filteredPolls.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
+  // Pagination Logic (clamped so search changes never strand on an empty page)
+  const totalPages = Math.max(1, Math.ceil(filteredPolls.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPolls = filteredPolls.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
 
   const toggleSelectBlock = (id: string) => {
     const newSet = new Set(selectedIds);
@@ -127,26 +130,36 @@ export default function AdminPolls() {
 
   const handleCreateOrUpdate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newPoll.question || !newPoll.expiresAt) {
-      // Avoid window.alert
+    if (!newPoll.question.trim() || !newPoll.expiresAt) {
+      toast.error(dt('Plotësoni pyetjen e sondazhit dhe datën e skadimit.'));
       return;
     }
-    
+    const cleanOptions = newPoll.options.filter(o => o.text.trim() !== '');
+    if (cleanOptions.length < 2) {
+      toast.error(dt('Sondazhi duhet të ketë të paktën 2 opsione të plotësuara.'));
+      return;
+    }
+
     let expDate = newPoll.expiresAt;
     try {
       expDate = new Date(newPoll.expiresAt).toISOString();
-    } catch (err) {}
-    
+    } catch {
+      /* keep raw */
+    }
+
     const submittedData = {
       ...newPoll,
+      question: newPoll.question.trim(),
       expiresAt: expDate,
-      options: newPoll.options.filter(o => o.text.trim() !== '')
+      options: cleanOptions,
     };
 
     if (editingPollId) {
       updatePoll(editingPollId, submittedData);
+      toast.success(dt('Sondazhi u përditësua me sukses.'));
     } else {
       createPoll({ ...submittedData, createdAt: new Date().toISOString() });
+      toast.success(dt('Sondazhi i ri u publikua me sukses.'));
       if (sourceProposalId) {
         updateDoc(doc(db, 'pollProposals', sourceProposalId), { status: 'approved' }).catch(() => undefined);
         setSourceProposalId(null);
