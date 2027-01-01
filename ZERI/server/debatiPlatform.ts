@@ -530,6 +530,19 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       }
 
       const body = (req.body ?? {}) as Record<string, unknown>;
+      const rawIdemKey = String(req.headers['idempotency-key'] ?? body.idempotencyKey ?? '').trim();
+      const safeIdemKey = rawIdemKey && /^[A-Za-z0-9_-]{8,96}$/.test(rawIdemKey) ? rawIdemKey : null;
+      const idemDocId = safeIdemKey ? `${ctx.uid}_${safeIdemKey}` : null;
+      if (idemDocId) {
+        const existingIdem = await deps.db().collection('debati_idempotency').doc(idemDocId).get();
+        if (existingIdem.exists) {
+          const prev = existingIdem.data() as { postId?: string; createdAtMs?: number } | undefined;
+          if (prev?.postId && Date.now() - (prev.createdAtMs ?? 0) < 86_400_000) {
+            return res.status(200).json({ ok: true, id: prev.postId, idempotentReplay: true });
+          }
+        }
+      }
+
       const content = clip(body.content, 5000);
       const postType = clip(body.postType, 30) || 'text';
       const category = clip(body.category, 60) || 'Komunitete Lokale';
@@ -648,6 +661,8 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
         comments: [],
         reactions: {},
         viewCount: 0,
+        version: 1,
+        revisionHistory: [],
         isHidden: false,
         isAd: false,
         createdAt: FieldValue.serverTimestamp(),
@@ -655,6 +670,13 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       };
 
       const created = await deps.db().collection('forumPosts').add(postDoc);
+      if (idemDocId) {
+        await deps.db().collection('debati_idempotency').doc(idemDocId).set({
+          uid: ctx.uid,
+          postId: created.id,
+          createdAtMs: Date.now(),
+        }).catch(() => {});
+      }
       if (groupId) {
         await deps.db().collection('debati_groups').doc(groupId).update({
           postsCount: FieldValue.increment(1),
@@ -662,11 +684,83 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
         }).catch(() => {});
       }
 
-      return res.status(201).json({ ok: true, id: created.id });
+      return res.status(201).json({ ok: true, id: created.id, version: 1 });
     } catch (err) {
       console.error('[DEBATI] create post failed:', (err as Error)?.message);
       return res.status(500).json({ error: 'Postimi nuk u publikua. Provoni përsëri.' });
     }
+  });
+
+  /* ── 3A. SERVER-PERSISTED POST DRAFTS (Max 20 per citizen, owner-only) ── */
+  app.get('/api/v1/debati/drafts', deps.requireAuth, async (req: Request, res: Response) => {
+    const uid = req.user?.uid;
+    if (!uid) return res.status(401).json({ error: 'Unauthorized' });
+    try {
+      const snap = await deps.db().collection('debati_drafts').where('authorId', '==', uid).limit(20).get();
+      const drafts = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
+        .sort((a, b) => Number((b as Record<string, unknown>).updatedAtMs ?? 0) - Number((a as Record<string, unknown>).updatedAtMs ?? 0));
+      return res.json({ drafts });
+    } catch (err) {
+      console.error('[DEBATI] list drafts failed:', (err as Error)?.message);
+      return res.status(500).json({ error: 'Draftet nuk u ngarkuan.' });
+    }
+  });
+
+  app.post('/api/v1/debati/drafts', deps.requireAuth, writeLimiter, async (req: Request, res: Response) => {
+    try {
+      const ctx = await callerIdentityAndRole(req);
+      if (!ctx || ctx.isGuest || ctx.isBanned) return res.status(403).json({ error: 'Kyçuni për të ruajtur drafte.' });
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const content = clip(body.content, 5000);
+      const mediaUrls = Array.isArray(body.mediaUrls) ? body.mediaUrls.filter(isHttpsOrLocalUrl).map(String).slice(0, 6) : [];
+      if (!content && mediaUrls.length === 0 && !body.poll) {
+        return res.status(400).json({ error: 'Drafti nuk mund të jetë bosh.' });
+      }
+      const existingId = isSafeDocId(body.id) ? String(body.id) : null;
+      const draftData = {
+        authorId: ctx.uid,
+        content,
+        postType: clip(body.postType, 30) || 'text',
+        category: clip(body.category, 60) || 'Komunitete Lokale',
+        municipality: clip(body.municipality, 60) || ctx.identity.municipality,
+        visibility: ['public', 'followers', 'group'].includes(String(body.visibility)) ? String(body.visibility) : 'public',
+        groupId: isSafeDocId(body.groupId) ? String(body.groupId) : null,
+        mediaUrls,
+        poll: body.poll && typeof body.poll === 'object' ? body.poll : null,
+        updatedAtIso: new Date().toISOString(),
+        updatedAtMs: Date.now(),
+      };
+      if (existingId) {
+        const ref = deps.db().collection('debati_drafts').doc(existingId);
+        const snap = await ref.get();
+        if (!snap.exists || snap.data()?.authorId !== ctx.uid) {
+          return res.status(404).json({ error: 'Drafti nuk u gjet.' });
+        }
+        await ref.set(draftData, { merge: true });
+        return res.json({ ok: true, id: existingId, draft: { id: existingId, ...draftData } });
+      }
+      const currentSnap = await deps.db().collection('debati_drafts').where('authorId', '==', ctx.uid).limit(20).get();
+      if (currentSnap.docs.length >= 20) {
+        return res.status(409).json({ error: 'Keni arritur kufirin prej 20 draftesh. Fshini një draft ekzistues.' });
+      }
+      const added = await deps.db().collection('debati_drafts').add({ ...draftData, createdAtMs: Date.now() });
+      return res.status(201).json({ ok: true, id: added.id, draft: { id: added.id, ...draftData } });
+    } catch (err) {
+      console.error('[DEBATI] save draft failed:', (err as Error)?.message);
+      return res.status(500).json({ error: 'Drafti nuk u ruajt.' });
+    }
+  });
+
+  app.delete('/api/v1/debati/drafts/:draftId', deps.requireAuth, async (req: Request, res: Response) => {
+    const uid = req.user?.uid;
+    const draftId = req.params.draftId;
+    if (!uid || !isSafeDocId(draftId)) return res.status(400).json({ error: 'Kërkesë e pavlefshme.' });
+    const ref = deps.db().collection('debati_drafts').doc(draftId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.authorId !== uid) return res.status(404).json({ error: 'Drafti nuk u gjet.' });
+    await ref.delete();
+    return res.json({ ok: true });
   });
 
   /* ── 3B. RANKED SOCIAL FEED & LIKE / REPOST TRANSACTIONS ── */
@@ -802,6 +896,15 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
           reactions: (data.reactions && typeof data.reactions === 'object') ? data.reactions : {},
           viewCount: typeof data.viewCount === 'number' ? data.viewCount : 0,
           editedAt: data.editedAt ? true : false,
+          version: Number.isInteger(data.version) && Number(data.version) >= 1 ? Number(data.version) : 1,
+          revisionCount: Array.isArray(data.revisionHistory) ? data.revisionHistory.length : 0,
+          pollLocked: Boolean(
+            data.poll &&
+            typeof data.poll === 'object' &&
+            (Number((data.poll as { totalVotes?: unknown }).totalVotes) > 0 ||
+              (Array.isArray((data.poll as { options?: Array<{ votes?: unknown[] }> }).options) &&
+                (data.poll as { options: Array<{ votes?: unknown[] }> }).options.some((o) => Array.isArray(o?.votes) && o.votes.length > 0))),
+          ),
         };
       });
 

@@ -9,10 +9,10 @@ export class PostApiError extends Error {
   }
 }
 
-async function call<T>(path: string, method: string, body?: unknown): Promise<T> {
+async function call<T>(path: string, method: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
   const response = await fetch(path, {
     method,
-    headers: await authHeaders({ 'Content-Type': 'application/json' }),
+    headers: await authHeaders({ 'Content-Type': 'application/json', ...(extraHeaders ?? {}) }),
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json().catch(() => ({}));
@@ -46,7 +46,27 @@ export const votePollApi = (postId: string, optionId: string) =>
 export const setReactionApi = (postId: string, type: string | null) =>
   call<{ reactions: Record<string, string[]> }>(`${post(postId)}/reaction`, 'PUT', { type });
 
-export const editPostApi = (postId: string, content: string) => call<{ content: string }>(post(postId), 'PATCH', { content });
+export interface PostRevisionItem {
+  version: number;
+  content: string;
+  editedAtIso: string;
+  editedBy: string;
+}
+
+export const editPostApi = (
+  postId: string,
+  content: string,
+  opts: { expectedVersion?: number; poll?: { question?: string; options?: string[] } } = {},
+) =>
+  call<{ content: string; version: number; revisionCount: number }>(
+    post(postId),
+    'PATCH',
+    { content, ...(opts.expectedVersion ? { expectedVersion: opts.expectedVersion } : {}), ...(opts.poll ? { poll: opts.poll } : {}) },
+    opts.expectedVersion ? { 'If-Match': `"${opts.expectedVersion}"` } : undefined,
+  );
+
+export const getPostRevisionsApi = (postId: string) =>
+  call<{ version: number; editedAtIso: string | null; revisions: PostRevisionItem[] }>(`${post(postId)}/revisions`, 'GET');
 
 /** Soft delete: restorable for 30 days. */
 export const deletePostApi = (postId: string) => call<{ ok: true }>(post(postId), 'DELETE');

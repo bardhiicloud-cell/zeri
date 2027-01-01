@@ -6,12 +6,15 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Edit3,
   Eye,
+  FileText,
   Flag,
   Globe,
   Heart,
   HelpCircle,
+  History,
   Image as ImageIcon,
   Link2,
   Lock,
@@ -40,25 +43,36 @@ import {
   deleteCommentApi,
   deletePostApi,
   editPostApi,
+  getPostRevisionsApi,
+  PostApiError,
   setReactionApi,
   votePollApi,
+  type PostRevisionItem,
 } from '../../lib/forumPostsApi';
 import { REPORT_TARGET_REASONS, reportTargetApi } from '../../lib/forumReportsApi';
 import { ForumStories } from '../../components/forum/ForumStories';
 import {
+  cancelScheduledDebatiPost,
   createDebatiPost,
   DEBATI_CATEGORIES,
   DEBATI_REACTIONS,
+  deleteDebatiDraft,
   fetchDebatiFeed,
+  listDebatiDrafts,
+  listScheduledDebatiPosts,
   recordPostView,
+  saveDebatiDraft,
+  scheduleDebatiPost,
   togglePostBookmark,
   togglePostLike,
   togglePostRepost,
   trackDebatiAdEvent,
   type DebatiCampaign,
+  type DebatiDraft,
   type DebatiGroup,
   type DebatiIdentity,
   type DebatiPost,
+  type DebatiScheduledPost,
 } from '../../lib/debati/debatiClient';
 import { DebatiAvatar, DebatiVerifiedTick, formatRelativeSq, SponsoredTag } from './DebatiBadge';
 import { UniversalShareSheet, type UniversalSharePayload } from '../../components/UniversalShareSheet';
@@ -197,6 +211,21 @@ export function DebatiFeedAndStories({
   const [reportReason, setReportReason] = useState<string>('spam');
   const [reportDetails, setReportDetails] = useState('');
 
+  // P1: Server-persisted Drafts, Scheduled Posts, and Revision History
+  const [drafts, setDrafts] = useState<DebatiDraft[]>([]);
+  const [scheduledPosts, setScheduledPosts] = useState<DebatiScheduledPost[]>([]);
+  const [showDraftsPanel, setShowDraftsPanel] = useState(false);
+  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [showSchedulePicker, setShowSchedulePicker] = useState(false);
+  const [scheduleDateTime, setScheduleDateTime] = useState('');
+  const [revisionModal, setRevisionModal] = useState<{
+    postId: string;
+    version: number;
+    revisions: PostRevisionItem[];
+    loading: boolean;
+  } | null>(null);
+
   const imgInputRef = useRef<HTMLInputElement>(null);
   const vidInputRef = useRef<HTMLInputElement>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
@@ -289,6 +318,17 @@ export function DebatiFeedAndStories({
     void loadFeed();
   }, [loadFeed]);
 
+  const loadDraftsAndScheduled = useCallback(async () => {
+    if (!identity || savedOnlyMode) return;
+    const [dList, sList] = await Promise.all([listDebatiDrafts(), listScheduledDebatiPosts()]);
+    setDrafts(dList);
+    setScheduledPosts(sList);
+  }, [identity, savedOnlyMode]);
+
+  useEffect(() => {
+    void loadDraftsAndScheduled();
+  }, [loadDraftsAndScheduled]);
+
   // Deduplicated view impressions
   useEffect(() => {
     if (!identity) return;
@@ -360,6 +400,11 @@ export function DebatiFeedAndStories({
         quotePostId: quotePost?.id ?? null,
         currentUser,
       });
+      if (activeDraftId) {
+        await deleteDebatiDraft(activeDraftId).catch(() => undefined);
+        setActiveDraftId(null);
+        void loadDraftsAndScheduled();
+      }
       setContent('');
       try {
         localStorage.removeItem('debati_post_draft_v1');
@@ -479,14 +524,101 @@ export function DebatiFeedAndStories({
     }
   };
 
+  const handleSaveDraft = async () => {
+    if (!identity) return onRequireAuth();
+    if (!content.trim() && !showPollBuilder) {
+      toast.error('Shkruani përmbajtjen për ta ruajtur si draft.');
+      return;
+    }
+    setSavingDraft(true);
+    try {
+      const saved = await saveDebatiDraft({
+        id: activeDraftId,
+        content: content.trim(),
+        postType: showPollBuilder ? 'poll' : postType,
+        category,
+        municipality,
+        visibility: selectedGroupId ? 'group' : visibility,
+        groupId: selectedGroupId || null,
+        poll: showPollBuilder ? { question: pollQuestion.trim(), options: pollOptions.map((o) => o.trim()).filter(Boolean) } : null,
+      });
+      setActiveDraftId(saved.id);
+      await loadDraftsAndScheduled();
+      toast.success('Drafti u ruajt në llogarinë tuaj.');
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Drafti nuk u ruajt.');
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
+  const handleSchedulePublish = async () => {
+    if (!identity) return onRequireAuth();
+    if (!content.trim()) {
+      toast.error('Shkruani tekstin e postimit për ta planifikuar.');
+      return;
+    }
+    const publishAtMs = Date.parse(scheduleDateTime);
+    if (!Number.isFinite(publishAtMs) || publishAtMs < Date.now() + 5 * 60_000) {
+      toast.error('Zgjidhni një kohë të paktën 5 minuta përpara.');
+      return;
+    }
+    setPublishing(true);
+    try {
+      await scheduleDebatiPost({
+        content: content.trim(),
+        category,
+        neighborhood: municipality !== 'Gjithë Kosova' ? municipality : '',
+        followersOnly: visibility === 'followers',
+        publishAtMs,
+      });
+      setContent('');
+      setScheduleDateTime('');
+      setShowSchedulePicker(false);
+      await loadDraftsAndScheduled();
+      toast.success('Postimi u planifikua me sukses.');
+    } catch (err) {
+      toast.error((err as Error)?.message || 'Planifikimi dështoi.');
+    } finally {
+      setPublishing(false);
+    }
+  };
+
+  const handleOpenRevisions = async (post: DebatiPost) => {
+    if (!identity) return onRequireAuth();
+    setRevisionModal({ postId: post.id, version: post.version ?? 1, revisions: [], loading: true });
+    try {
+      const res = await getPostRevisionsApi(post.id);
+      setRevisionModal({ postId: post.id, version: res.version, revisions: res.revisions, loading: false });
+    } catch (err) {
+      setRevisionModal(null);
+      toast.error((err as Error)?.message || 'Historiku i ndryshimeve nuk u ngarkua.');
+    }
+  };
+
   const handleSaveEdit = async (postId: string) => {
     if (!editingText.trim()) return;
+    const currentPost = posts.find((p) => p.id === postId);
     try {
-      const out = await editPostApi(postId, editingText.trim());
-      setPosts((prev) => prev.map((p) => (p.id === postId ? { ...p, content: out.content, editedAt: true } : p)));
+      const out = await editPostApi(postId, editingText.trim(), {
+        expectedVersion: currentPost?.version,
+      });
+      setPosts((prev) =>
+        prev.map((p) =>
+          p.id === postId
+            ? { ...p, content: out.content, editedAt: true, version: out.version, revisionCount: out.revisionCount }
+            : p,
+        ),
+      );
       setEditingPostId(null);
-      toast.success('Postimi u përditësua.');
+      toast.success(`Postimi u përditësua (v${out.version}).`);
     } catch (err) {
+      if (err instanceof PostApiError && err.status === 412) {
+        toast.error(err.message);
+        setEditingPostId(null);
+        void loadFeed();
+        return;
+      }
       toast.error((err as Error)?.message || 'Ndryshimi dështoi.');
     }
   };
@@ -973,10 +1105,36 @@ export function DebatiFeedAndStories({
                   >
                     <HelpCircle className="h-4 w-4 text-amber-600" /> Pyetje
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSchedulePicker((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium ${
+                      showSchedulePicker
+                        ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300'
+                        : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <Clock className="h-4 w-4 text-indigo-600" /> Planifiko
+                  </button>
+
+                  {(drafts.length > 0 || scheduledPosts.length > 0) && (
+                    <button
+                      type="button"
+                      onClick={() => setShowDraftsPanel((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
+                        showDraftsPanel
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200'
+                      }`}
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Drafte ({drafts.length + scheduledPosts.length})
+                    </button>
+                  )}
                 </div>
 
-                {/* X-style Live Character Progress Ring + Publish */}
-                <div className="flex items-center gap-2.5">
+                {/* X-style Live Character Progress Ring + Draft + Publish */}
+                <div className="flex items-center gap-2">
                   {content.length > 0 && (
                     <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                       <svg className="h-5 w-5 -rotate-90" viewBox="0 0 24 24" aria-hidden="true">
@@ -997,6 +1155,15 @@ export function DebatiFeedAndStories({
                     </div>
                   )}
                   <button
+                    type="button"
+                    onClick={() => void handleSaveDraft()}
+                    disabled={savingDraft || publishing}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    {savingDraft ? 'Duke ruajtur...' : 'Ruaj Draft'}
+                  </button>
+                  <button
                     type="submit"
                     disabled={publishing}
                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
@@ -1006,6 +1173,105 @@ export function DebatiFeedAndStories({
                   </button>
                 </div>
               </div>
+
+              {/* P1: Schedule Picker Panel */}
+              {showSchedulePicker && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 py-2.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Clock className="h-4 w-4 text-indigo-600 dark:text-indigo-300" />
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">Data & ora e publikimit:</span>
+                    <input
+                      type="datetime-local"
+                      value={scheduleDateTime}
+                      onChange={(e) => setScheduleDateTime(e.target.value)}
+                      className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleSchedulePublish()}
+                    disabled={publishing || !scheduleDateTime}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    <Clock className="h-3.5 w-3.5" /> Planifiko Postimin
+                  </button>
+                </div>
+              )}
+
+              {/* P1: Server-Persisted Drafts & Scheduled Queue Drawer */}
+              {showDraftsPanel && (
+                <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/80 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                  {drafts.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        Draftet e Ruajtura ({drafts.length})
+                      </div>
+                      {drafts.map((d) => (
+                        <div key={d.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-800 dark:bg-slate-900">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setContent(d.content);
+                              setCategory(d.category || 'Komunitete Lokale');
+                              setMunicipality(d.municipality || 'Gjithë Kosova');
+                              setVisibility(d.visibility || 'public');
+                              setSelectedGroupId(d.groupId || '');
+                              setActiveDraftId(d.id);
+                              setShowDraftsPanel(false);
+                              toast.success('Drafti u ngarkua në editor.');
+                            }}
+                            className="min-w-0 flex-1 truncate text-left font-medium text-slate-800 hover:text-blue-600 dark:text-slate-200"
+                          >
+                            {d.content || '(Draft me sondazh/media)'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteDebatiDraft(d.id);
+                              if (activeDraftId === d.id) setActiveDraftId(null);
+                              await loadDraftsAndScheduled();
+                              toast.success('Drafti u fshi.');
+                            }}
+                            className="text-slate-400 hover:text-rose-600"
+                            title="Fshi draftin"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {scheduledPosts.length > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+                        Të Planifikuara ({scheduledPosts.length})
+                      </div>
+                      {scheduledPosts.map((sp) => (
+                        <div key={sp.id} className="flex items-center justify-between gap-2 rounded-lg border border-indigo-200/70 bg-white px-2.5 py-2 dark:border-indigo-500/20 dark:bg-slate-900">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-medium text-slate-800 dark:text-slate-200">{sp.content}</div>
+                            <div className="text-[10.5px] text-indigo-600 dark:text-indigo-300">
+                              Publikohet: {new Date(sp.publishAtMs).toLocaleString('sq-AL')}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await cancelScheduledDebatiPost(sp.id);
+                              await loadDraftsAndScheduled();
+                              toast.success('Postimi i planifikuar u anulua.');
+                            }}
+                            className="text-slate-400 hover:text-rose-600"
+                            title="Anulo planifikimin"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </form>
@@ -1173,7 +1439,17 @@ export function DebatiFeedAndStories({
                           <span className="text-xs text-slate-400">@{post.authorUsername}</span>
                           <span className="text-xs text-slate-300 dark:text-slate-600">·</span>
                           <span className="text-xs text-slate-500">{formatRelativeSq(post.createdAtMs)}</span>
-                          {post.editedAt && <span className="text-[11px] text-slate-400">(i redaktuar)</span>}
+                          {(post.editedAt || (post.revisionCount ?? 0) > 0) && (
+                            <button
+                              type="button"
+                              onClick={() => void handleOpenRevisions(post)}
+                              title="Shiko historikun e ndryshimeve"
+                              className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              <History className="h-3 w-3" />
+                              <span>i redaktuar{post.version && post.version > 1 ? ` · v${post.version}` : ''}</span>
+                            </button>
+                          )}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                           <span className="rounded-md bg-slate-100 px-1.5 py-0.5 font-medium dark:bg-slate-800">
@@ -1499,9 +1775,16 @@ export function DebatiFeedAndStories({
                   {/* Interactive Poll */}
                   {post.poll && (
                     <div className="mt-3 space-y-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
-                      {post.poll.question && (
-                        <div className="text-xs font-bold text-slate-900 dark:text-white">{post.poll.question}</div>
-                      )}
+                      <div className="flex items-center justify-between gap-2">
+                        {post.poll.question && (
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{post.poll.question}</div>
+                        )}
+                        {(post.pollLocked || (post.poll.totalVotes ?? 0) > 0) && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            <Lock className="h-2.5 w-2.5" /> Opsionet e kyçura
+                          </span>
+                        )}
+                      </div>
                       {post.poll.options.map((opt) => {
                         const total = post.poll?.totalVotes || 0;
                         const pct = total > 0 ? Math.round((opt.votes.length / total) * 100) : 0;
@@ -1904,6 +2187,55 @@ export function DebatiFeedAndStories({
             onClick={(e) => e.stopPropagation()}
             className="max-h-[90dvh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
           />
+        </div>
+      )}
+
+      {/* P1: Transparent Revision History Modal */}
+      {revisionModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={() => setRevisionModal(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div className="flex items-center gap-2">
+                <History className="h-4 w-4 text-blue-600" />
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  Historiku i Ndryshimeve (v{revisionModal.version})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRevisionModal(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-3 max-h-80 space-y-2.5 overflow-y-auto text-xs">
+              {revisionModal.loading ? (
+                <p className="py-6 text-center text-slate-500">Duke ngarkuar historikun...</p>
+              ) : revisionModal.revisions.length === 0 ? (
+                <p className="py-6 text-center text-slate-500">Nuk ka versione të mëparshme të regjistruara.</p>
+              ) : (
+                revisionModal.revisions.map((rev) => (
+                  <div
+                    key={`${rev.version}-${rev.editedAtIso}`}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-950/60"
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                      <span>Versioni v{rev.version}</span>
+                      <span>{new Date(rev.editedAtIso).toLocaleString('sq-AL')}</span>
+                    </div>
+                    <p className="mt-1.5 whitespace-pre-wrap text-slate-800 dark:text-slate-200">{rev.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
         </div>
       )}
 

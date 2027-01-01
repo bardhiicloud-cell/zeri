@@ -1452,6 +1452,14 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /debati_drafts/{draftId} {
+      allow read, write: if false;
+    }
+
+    match /debati_idempotency/{keyId} {
+      allow read, write: if false;
+    }
+
     // ──────────────────────────────────────────────
     // Deny all other access by default
     // ──────────────────────────────────────────────

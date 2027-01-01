@@ -138,6 +138,31 @@ export interface DebatiPost {
   reactions: Record<string, string[]>;
   viewCount: number;
   editedAt?: boolean;
+  version?: number;
+  revisionCount?: number;
+  pollLocked?: boolean;
+}
+
+export interface DebatiDraft {
+  id: string;
+  content: string;
+  postType: string;
+  category: string;
+  municipality: string;
+  visibility: 'public' | 'followers' | 'group';
+  groupId: string | null;
+  mediaUrls: string[];
+  poll: { question?: string; options?: string[] } | null;
+  updatedAtIso: string;
+  updatedAtMs: number;
+}
+
+export interface DebatiScheduledPost {
+  id: string;
+  content: string;
+  imageUrls: string[];
+  visibility: string;
+  publishAtMs: number;
 }
 
 export interface DebatiGroup {
@@ -325,11 +350,19 @@ interface ApiResult<T> {
   status: number;
 }
 
-async function apiJson<T>(path: string, method = 'GET', body?: unknown): Promise<ApiResult<T>> {
+async function apiJson<T>(
+  path: string,
+  method = 'GET',
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
       method,
-      headers: await authHeaders(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      headers: await authHeaders({
+        ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(extraHeaders ?? {}),
+      }),
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
     const ct = res.headers.get('content-type') || '';
@@ -494,6 +527,7 @@ export async function createDebatiPost(input: {
   pollOptions?: string[];
   pollQuestion?: string;
   quotePostId?: string | null;
+  idempotencyKey?: string;
   currentUser: User | null;
 }): Promise<{ id: string }> {
   const mediaUrls: string[] = [];
@@ -516,25 +550,36 @@ export async function createDebatiPost(input: {
         }
       : undefined;
 
-  const res = await apiJson<{ ok: boolean; id: string }>('/api/v1/debati/posts', 'POST', {
-    content: input.content,
-    postType: input.postType,
-    category: input.category,
-    municipality: input.municipality,
-    visibility: input.visibility,
-    groupId: input.groupId ?? null,
-    mediaUrls,
-    videoUrl,
-    linkUrl: input.linkUrl || null,
-    youtubeUrl: input.youtubeUrl || null,
-    audioCredit: input.audioCredit || null,
-    audioUrl: input.audioUrl || null,
-    audioArtwork: input.audioArtwork || null,
-    audioStartSec: input.audioStartSec ?? 0,
-    copyrightDeclared: input.copyrightDeclared === true,
-    poll,
-    quotePostId: input.quotePostId ?? null,
-  });
+  const idemKey =
+    input.idempotencyKey ||
+    (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? `post_${crypto.randomUUID().replace(/-/g, '')}`
+      : `post_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
+
+  const res = await apiJson<{ ok: boolean; id: string }>(
+    '/api/v1/debati/posts',
+    'POST',
+    {
+      content: input.content,
+      postType: input.postType,
+      category: input.category,
+      municipality: input.municipality,
+      visibility: input.visibility,
+      groupId: input.groupId ?? null,
+      mediaUrls,
+      videoUrl,
+      linkUrl: input.linkUrl || null,
+      youtubeUrl: input.youtubeUrl || null,
+      audioCredit: input.audioCredit || null,
+      audioUrl: input.audioUrl || null,
+      audioArtwork: input.audioArtwork || null,
+      audioStartSec: input.audioStartSec ?? 0,
+      copyrightDeclared: input.copyrightDeclared === true,
+      poll,
+      quotePostId: input.quotePostId ?? null,
+    },
+    { 'Idempotency-Key': idemKey },
+  );
 
   if (res.ok && res.data) return { id: res.data.id };
   if (!res.unavailable) throw new Error(res.error || 'Veprimi dështoi.');
@@ -1023,4 +1068,55 @@ export async function adminSendBroadcast(title: string, message: string, municip
 export async function adminFetchAuditLogs(): Promise<Array<{ id: string; actorUid: string; actorName: string; action: string; targetId: string; createdAt: string }>> {
   const res = await apiJson<{ logs: Array<{ id: string; actorUid: string; actorName: string; action: string; targetId: string; createdAt: string }> }>('/api/v1/debati/admin/audit-logs');
   return res.ok && res.data ? res.data.logs : [];
+}
+
+/* ───────────────────────── P1: Drafts & Scheduled Posts ───────────────────────── */
+
+export async function listDebatiDrafts(): Promise<DebatiDraft[]> {
+  const res = await apiJson<{ drafts: DebatiDraft[] }>('/api/v1/debati/drafts');
+  return res.ok && res.data ? res.data.drafts : [];
+}
+
+export async function saveDebatiDraft(input: {
+  id?: string | null;
+  content: string;
+  postType: string;
+  category: string;
+  municipality: string;
+  visibility: 'public' | 'followers' | 'group';
+  groupId?: string | null;
+  mediaUrls?: string[];
+  poll?: { question?: string; options?: string[] } | null;
+}): Promise<DebatiDraft> {
+  const res = await apiJson<{ ok: boolean; draft: DebatiDraft }>('/api/v1/debati/drafts', 'POST', input);
+  if (!res.ok || !res.data?.draft) throw new Error(res.error || 'Drafti nuk u ruajt.');
+  return res.data.draft;
+}
+
+export async function deleteDebatiDraft(draftId: string): Promise<void> {
+  const res = await apiJson(`/api/v1/debati/drafts/${encodeURIComponent(draftId)}`, 'DELETE');
+  if (!res.ok) throw new Error(res.error || 'Drafti nuk u fshi.');
+}
+
+export async function listScheduledDebatiPosts(): Promise<DebatiScheduledPost[]> {
+  const res = await apiJson<{ items: DebatiScheduledPost[] }>('/api/v1/forum/scheduled');
+  return res.ok && res.data ? res.data.items : [];
+}
+
+export async function scheduleDebatiPost(input: {
+  content: string;
+  category?: string;
+  neighborhood?: string;
+  imageUrls?: string[];
+  followersOnly?: boolean;
+  publishAtMs: number;
+}): Promise<{ id: string; publishAtMs: number }> {
+  const res = await apiJson<{ id: string; publishAtMs: number }>('/api/v1/forum/scheduled', 'POST', input);
+  if (!res.ok || !res.data) throw new Error(res.error || 'Planifikimi i postimit dështoi.');
+  return res.data;
+}
+
+export async function cancelScheduledDebatiPost(id: string): Promise<void> {
+  const res = await apiJson(`/api/v1/forum/scheduled/${encodeURIComponent(id)}`, 'DELETE');
+  if (!res.ok) throw new Error(res.error || 'Anulimi i postimit të planifikuar dështoi.');
 }

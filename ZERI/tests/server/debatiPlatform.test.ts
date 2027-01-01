@@ -14,7 +14,7 @@ import {
 } from '../../server/debatiPlatform';
 import { registerDirectMessageRoutes } from '../../server/directMessages';
 import { registerForumPeopleRoutes } from '../../server/forumPeople';
-import { registerForumPostRoutes } from '../../server/forumPosts';
+import { isPollLocked, parseIfMatchVersion, registerForumPostRoutes } from '../../server/forumPosts';
 import { registerForumReportRoutes } from '../../server/forumReports';
 import { registerStoryRoutes } from '../../server/storyViews';
 
@@ -301,8 +301,8 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     admin_zeri: { role: 'superadmin', name: 'Kryeadministratori', municipality: 'Prishtinë', isVerified: true, claims: { superadmin: true } },
   };
 
-  async function api(path: string, opts: { method?: string; uid?: string; body?: unknown } = {}) {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  async function api(path: string, opts: { method?: string; uid?: string; body?: unknown; headers?: Record<string, string> } = {}) {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(opts.headers ?? {}) };
     if (opts.uid) headers.Authorization = `Bearer ${opts.uid}`;
     const res = await fetch(`${baseUrl}${path}`, {
       method: opts.method ?? 'GET',
@@ -1499,5 +1499,138 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     expect((await api('/api/v1/debati/admin/overview', { uid: 'admin_zeri' })).status).toBe(200);
     expect((await api('/api/v1/debati/admin/users?q=Arta', { uid: 'admin_zeri' })).status).toBe(200);
     expect((await api('/api/v1/debati/admin/audit-logs', { uid: 'admin_zeri' })).status).toBe(200);
+  });
+
+  it('Phase P1: Idempotency-Key, versioned edits (If-Match 412 & revisionHistory), poll lock after 1st vote, and server drafts', async () => {
+    // 1. Pure helpers
+    expect(parseIfMatchVersion('"3"')).toBe(3);
+    expect(parseIfMatchVersion('W/"2"')).toBe(2);
+    expect(parseIfMatchVersion('', 4)).toBe(4);
+    expect(parseIfMatchVersion('bad')).toBeNull();
+    expect(isPollLocked(null)).toBe(false);
+    expect(isPollLocked({ totalVotes: 0, options: [{ votes: [] }] })).toBe(false);
+    expect(isPollLocked({ totalVotes: 1, options: [{ votes: ['u1'] }] })).toBe(true);
+    expect(isPollLocked({ totalVotes: 0, options: [{ votes: ['u1'] }] })).toBe(true);
+
+    // 2. Idempotency-Key on POST /api/v1/debati/posts prevents duplicate creation
+    const idemHeader = { 'Idempotency-Key': 'p1_idem_unique_001' };
+    const p1 = await api('/api/v1/debati/posts', {
+      method: 'POST',
+      uid: 'mod_besa',
+      headers: idemHeader,
+      body: {
+        content: 'Postim P1 me sondazh fillestar',
+        postType: 'poll',
+        poll: { question: 'Pyetja fillestare?', options: ['Opsioni A', 'Opsioni B'] },
+      },
+    });
+    expect(p1.status).toBe(201);
+    expect(p1.json.version).toBe(1);
+    const p1Id = p1.json.id;
+
+    const p1Replay = await api('/api/v1/debati/posts', {
+      method: 'POST',
+      uid: 'mod_besa',
+      headers: idemHeader,
+      body: { content: 'Postim P1 me sondazh fillestar' },
+    });
+    expect(p1Replay.status).toBe(200);
+    expect(p1Replay.json.id).toBe(p1Id);
+    expect(p1Replay.json.idempotentReplay).toBe(true);
+
+    // 3. Edit poll BEFORE 1st vote succeeds with If-Match: "1" -> bumps version to 2
+    const editBeforeVote = await api(`/api/v1/forum/posts/${p1Id}`, {
+      method: 'PATCH',
+      uid: 'mod_besa',
+      headers: { 'If-Match': '"1"' },
+      body: {
+        content: 'Postim P1 i përditësuar para votimit',
+        poll: { question: 'Pyetja e përditësuar?', options: ['Opsioni A', 'Opsioni B', 'Opsioni C'] },
+      },
+    });
+    expect(editBeforeVote.status).toBe(200);
+    expect(editBeforeVote.json.version).toBe(2);
+    expect(editBeforeVote.json.revisionCount).toBe(1);
+
+    // 4. Stale If-Match: "1" now fails with 412 Precondition Failed
+    const staleEdit = await api(`/api/v1/forum/posts/${p1Id}`, {
+      method: 'PATCH',
+      uid: 'mod_besa',
+      headers: { 'If-Match': '"1"' },
+      body: { content: 'Ndryshim i vjetëruar' },
+    });
+    expect(staleEdit.status).toBe(412);
+    expect(staleEdit.json.code).toBe('version_conflict');
+
+    // 5. Cast 1st vote -> Poll is now LOCKED (409 poll_locked on poll edit, text-only edit still allowed)
+    const vote1 = await api(`/api/v1/forum/posts/${p1Id}/poll-vote`, {
+      method: 'POST',
+      uid: 'cit_driton',
+      body: { optionId: 'opt_1' },
+    });
+    expect(vote1.status).toBe(200);
+
+    const lockedPollEdit = await api(`/api/v1/forum/posts/${p1Id}`, {
+      method: 'PATCH',
+      uid: 'mod_besa',
+      headers: { 'If-Match': '"2"' },
+      body: {
+        content: 'Sprovë për ndryshim sondazhi',
+        poll: { question: 'Tjetër?', options: ['X', 'Y'] },
+      },
+    });
+    expect(lockedPollEdit.status).toBe(409);
+    expect(lockedPollEdit.json.code).toBe('poll_locked');
+
+    const textOnlyEditAfterVote = await api(`/api/v1/forum/posts/${p1Id}`, {
+      method: 'PATCH',
+      uid: 'mod_besa',
+      headers: { 'If-Match': '"2"' },
+      body: { content: 'Postim P1 teksti i përditësuar pas votës' },
+    });
+    expect(textOnlyEditAfterVote.status).toBe(200);
+    expect(textOnlyEditAfterVote.json.version).toBe(3);
+
+    // 6. GET /revisions returns structured revisionHistory
+    const revRes = await api(`/api/v1/forum/posts/${p1Id}/revisions`, { uid: 'cit_driton' });
+    expect(revRes.status).toBe(200);
+    expect(revRes.json.version).toBe(3);
+    expect(revRes.json.revisions).toHaveLength(2);
+    expect(revRes.json.revisions[0].version).toBe(2);
+    expect(revRes.json.revisions[1].version).toBe(1);
+    expect((await api('/api/v1/forum/posts/missing_post/revisions', { uid: 'cit_driton' })).status).toBe(404);
+
+    // Feed exposes version, revisionCount, and pollLocked: true
+    const feedRes = await api('/api/v1/debati/feed?filter=latest', { uid: 'mod_besa' });
+    const foundPost = (feedRes.json.posts as Array<Record<string, unknown>>).find((p) => p.id === p1Id);
+    expect(foundPost).toMatchObject({ version: 3, revisionCount: 2, pollLocked: true });
+
+    // 7. Server-persisted Drafts lifecycle (400 empty, 201 create, 200 update, 200 list, 404 foreign, 200 delete)
+    expect((await api('/api/v1/debati/drafts', { method: 'POST', uid: 'mod_besa', body: {} })).status).toBe(400);
+    const dCreate = await api('/api/v1/debati/drafts', {
+      method: 'POST',
+      uid: 'mod_besa',
+      body: { content: 'Draft fillestar P1', category: 'Arsim', municipality: 'Prizren' },
+    });
+    expect(dCreate.status).toBe(201);
+    const draftId = dCreate.json.id;
+
+    const dUpdate = await api('/api/v1/debati/drafts', {
+      method: 'POST',
+      uid: 'mod_besa',
+      body: { id: draftId, content: 'Draft i përditësuar P1' },
+    });
+    expect(dUpdate.status).toBe(200);
+    expect(dUpdate.json.draft.content).toBe('Draft i përditësuar P1');
+
+    // Foreign user cannot overwrite or delete another user's draft
+    expect((await api('/api/v1/debati/drafts', { method: 'POST', uid: 'cit_driton', body: { id: draftId, content: 'Hack' } })).status).toBe(404);
+    expect((await api(`/api/v1/debati/drafts/${draftId}`, { method: 'DELETE', uid: 'cit_driton' })).status).toBe(404);
+
+    const dList = await api('/api/v1/debati/drafts', { uid: 'mod_besa' });
+    expect(dList.status).toBe(200);
+    expect(dList.json.drafts.some((d: { id: string }) => d.id === draftId)).toBe(true);
+
+    expect((await api(`/api/v1/debati/drafts/${draftId}`, { method: 'DELETE', uid: 'mod_besa' })).status).toBe(200);
   });
 });

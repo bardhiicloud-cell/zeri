@@ -32,11 +32,42 @@ export const MAX_EDIT_HISTORY = 20;
 export const REACTION_TYPES = ['love', 'laugh', 'wow', 'sad', 'angry', 'support'] as const;
 export type ReactionType = (typeof REACTION_TYPES)[number];
 
+export interface PostRevision {
+  version: number;
+  content: string;
+  editedAtIso: string;
+  editedBy: string;
+}
+
 export class PostError extends Error {
-  constructor(message: string, public readonly statusCode: 400 | 403 | 404 | 409 | 410 | 429, public readonly code: string) {
+  constructor(message: string, public readonly statusCode: 400 | 403 | 404 | 409 | 410 | 412 | 429, public readonly code: string) {
     super(message);
     this.name = 'PostError';
   }
+}
+
+/** Parses `If-Match` header (e.g. `"2"`, `W/"2"`, `2`) or numeric `expectedVersion` body field. */
+export function parseIfMatchVersion(headerVal: unknown, bodyVal?: unknown): number | null {
+  const raw = headerVal !== undefined && headerVal !== null && String(headerVal).trim() !== ''
+    ? String(headerVal).trim()
+    : bodyVal !== undefined && bodyVal !== null && String(bodyVal).trim() !== ''
+      ? String(bodyVal).trim()
+      : '';
+  if (!raw) return null;
+  const cleaned = raw.replace(/^W\//i, '').replace(/^"+|"+$/g, '').trim();
+  const num = Number(cleaned);
+  return Number.isInteger(num) && num >= 1 ? num : null;
+}
+
+/** True once at least one citizen has voted on any option of the poll. */
+export function isPollLocked(poll: unknown): boolean {
+  if (!poll || typeof poll !== 'object') return false;
+  const p = poll as { totalVotes?: unknown; options?: Array<{ votes?: unknown[] }> };
+  if (Number(p.totalVotes) > 0) return true;
+  if (Array.isArray(p.options)) {
+    return p.options.some((o) => Array.isArray(o?.votes) && o.votes.length > 0);
+  }
+  return false;
 }
 
 const STAFF_CLAIMS = ['admin', 'superadmin', 'agent', 'approver', 'newsadmin', 'adsadmin'];
@@ -327,26 +358,111 @@ export async function votePostPoll(
   });
 }
 
-export async function editPost(fs: Firestore, input: { postId: string; uid: string; content: string }): Promise<{ content: string }> {
+export interface EditPostInput {
+  postId: string;
+  uid: string;
+  content: string;
+  expectedVersion?: number | null;
+  poll?: { question?: string; options?: string[] } | null;
+}
+
+export async function editPost(
+  fs: Firestore,
+  input: EditPostInput,
+): Promise<{ content: string; version: number; revisionCount: number; poll?: Poll | null }> {
   if (!isSafeId(input.postId) || !isSafeId(input.uid)) throw new PostError('Kërkesa nuk është e vlefshme.', 400, 'bad_request');
   const { text, error } = cleanText(input.content, POST_MAX);
   if (error) throw new PostError(error, 400, 'bad_text');
   const spamCheck = evaluateTextSpamHeuristics(text, { allowShort: true });
   if (spamCheck.blocked) throw new PostError(spamCheck.reasonSq, 400, 'spam_or_abuse');
-  await fs.runTransaction(async (tx) => {
+  return fs.runTransaction(async (tx) => {
     const { ref, data } = await loadPost(tx, fs, input.postId);
     if (data.authorId !== input.uid) throw new PostError('Vetëm autori mund ta redaktojë postimin.', 403, 'forbidden');
     if (data.isHidden === true) throw new PostError('Postimi është fshehur nga moderatorët.', 403, 'hidden');
     await loadActor(tx, fs, input.uid);
-    if (text === data.content) return;
+
+    const currentVersion = Number.isInteger(data.version) && Number(data.version) >= 1 ? Number(data.version) : 1;
+    if (input.expectedVersion !== undefined && input.expectedVersion !== null && input.expectedVersion !== currentVersion) {
+      throw new PostError(
+        `Postimi u ndryshua ndërkohë (versioni aktual: v${currentVersion}). Rifreskoni para se ta ruani.`,
+        412,
+        'version_conflict',
+      );
+    }
+
+    // Poll lock enforcement: once the 1st vote is cast, poll question/options are immutable.
+    let nextPoll: Poll | undefined;
+    if (input.poll !== undefined && input.poll !== null) {
+      if (isPollLocked(data.poll)) {
+        throw new PostError('Sondazhi nuk mund të ndryshohet pasi të jetë hedhur vota e parë.', 409, 'poll_locked');
+      }
+      const q = clip(input.poll.question, 240) || clip(text, 240);
+      const opts = Array.isArray(input.poll.options)
+        ? input.poll.options.map((o) => clip(o, 120)).filter(Boolean).slice(0, 6)
+        : [];
+      if (opts.length < 2) throw new PostError('Sondazhi duhet të ketë të paktën 2 opsione.', 400, 'bad_poll');
+      nextPoll = {
+        question: q,
+        options: opts.map((optText, idx) => ({ id: `opt_${idx + 1}`, text: optText, votes: [] })),
+        totalVotes: 0,
+      };
+    }
+
+    const existingHistory: PostRevision[] = Array.isArray(data.revisionHistory) ? data.revisionHistory : [];
+    if (text === data.content && nextPoll === undefined) {
+      return { content: text, version: currentVersion, revisionCount: existingHistory.length, poll: (data.poll as Poll | null) ?? null };
+    }
+
     const editsRef = ref.collection('edits');
     const previous = await tx.get(editsRef.orderBy('at', 'desc').limit(MAX_EDIT_HISTORY));
-    // Moderators can read the history; it is trimmed so it cannot grow without bound.
-    tx.create(editsRef.doc(), { content: String(data.content ?? ''), at: FieldValue.serverTimestamp(), by: input.uid });
+    const editedAtIso = new Date().toISOString();
+    tx.create(editsRef.doc(), { content: String(data.content ?? ''), version: currentVersion, at: FieldValue.serverTimestamp(), editedAtIso, by: input.uid });
     previous.docs.slice(MAX_EDIT_HISTORY - 1).forEach((d) => tx.delete(d.ref));
-    tx.update(ref, { content: text, hashtags: extractHashtags(text).slice(0, 10), editedAt: FieldValue.serverTimestamp() });
+
+    const nextRevision: PostRevision = {
+      version: currentVersion,
+      content: String(data.content ?? ''),
+      editedAtIso,
+      editedBy: input.uid,
+    };
+    const nextHistory = [nextRevision, ...existingHistory].slice(0, MAX_EDIT_HISTORY);
+    const nextVersion = currentVersion + 1;
+
+    tx.update(ref, {
+      content: text,
+      hashtags: extractHashtags(text).slice(0, 10),
+      editedAt: FieldValue.serverTimestamp(),
+      editedAtIso,
+      version: nextVersion,
+      revisionHistory: nextHistory,
+      ...(nextPoll !== undefined ? { poll: nextPoll } : {}),
+    });
+    return {
+      content: text,
+      version: nextVersion,
+      revisionCount: nextHistory.length,
+      poll: nextPoll ?? ((data.poll as Poll | null) ?? null),
+    };
   });
-  return { content: text };
+}
+
+export async function getPostRevisions(
+  fs: Firestore,
+  input: { postId: string; uid: string; staff: boolean },
+): Promise<{ version: number; editedAtIso: string | null; revisions: PostRevision[] }> {
+  if (!isSafeId(input.postId) || !isSafeId(input.uid)) throw new PostError('Kërkesa nuk është e vlefshme.', 400, 'bad_request');
+  const snap = await fs.collection('forumPosts').doc(input.postId).get();
+  if (!snap.exists) throw new PostError('Postimi nuk u gjet.', 404, 'not_found');
+  const data = snap.data() as Record<string, any>;
+  if (data.deletedAt && data.authorId !== input.uid && !input.staff) throw new PostError('Postimi nuk u gjet.', 404, 'not_found');
+  if (data.isHidden === true && data.authorId !== input.uid && !input.staff) throw new PostError('Postimi nuk u gjet.', 404, 'not_found');
+  const version = Number.isInteger(data.version) && Number(data.version) >= 1 ? Number(data.version) : 1;
+  const revisions: PostRevision[] = Array.isArray(data.revisionHistory) ? data.revisionHistory : [];
+  return {
+    version,
+    editedAtIso: typeof data.editedAtIso === 'string' ? data.editedAtIso : null,
+    revisions,
+  };
 }
 
 export async function softDeletePost(fs: Firestore, uid: string, postId: string): Promise<void> {
@@ -533,8 +649,17 @@ export function registerForumPostRoutes(app: Express, deps: ForumPostDeps): void
       if (!ai.approved) {
         return res.status(400).json({ error: ai.reasonSq, code: 'AI_CONTENT_REJECTED', flags: ai.flags });
       }
-      return res.json(await editPost(deps.db(), { postId: req.params.postId, uid, content: rawContent }));
+      const expectedVersion = parseIfMatchVersion(req.headers['if-match'], req.body?.expectedVersion);
+      const poll = req.body?.poll && typeof req.body.poll === 'object' ? req.body.poll : undefined;
+      return res.json(await editPost(deps.db(), { postId: req.params.postId, uid, content: rawContent, expectedVersion, poll }));
     } catch (e) { return fail(res, e, 'edit'); }
+  });
+
+  app.get('/api/v1/forum/posts/:postId/revisions', deps.requireAuth, async (req, res) => {
+    const uid = uidOf(req, res); if (!uid) return;
+    try {
+      return res.json(await getPostRevisions(deps.db(), { postId: req.params.postId, uid, staff: isStaffClaims(req.user?.claims) }));
+    } catch (e) { return fail(res, e, 'revisions'); }
   });
 
   // Default: soft delete (restorable for 30 days). ?permanent=1 erases it for good.
