@@ -61,6 +61,7 @@ import {
   type DebatiPost,
 } from '../../lib/debati/debatiClient';
 import { DebatiAvatar, DebatiVerifiedTick, formatRelativeSq, SponsoredTag } from './DebatiBadge';
+import { UniversalShareSheet, type UniversalSharePayload } from '../../components/UniversalShareSheet';
 import {
   AudioAndMusicPicker,
   PHOTO_FILTERS,
@@ -148,6 +149,19 @@ export function DebatiFeedAndStories({
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
   const [carouselIndexMap, setCarouselIndexMap] = useState<Record<string, number>>({});
   const [doubleTapPostId, setDoubleTapPostId] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<{ urls: string[]; index: number } | null>(null);
+  const [sharePayload, setSharePayload] = useState<UniversalSharePayload | null>(null);
+
+  useEffect(() => {
+    if (!lightbox) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null);
+      else if (e.key === 'ArrowRight') setLightbox((lb) => (lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : null));
+      else if (e.key === 'ArrowLeft') setLightbox((lb) => (lb ? { ...lb, index: (lb.index - 1 + lb.urls.length) % lb.urls.length } : null));
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightbox]);
 
   useEffect(() => {
     const urls = mediaFiles.map((f) => URL.createObjectURL(f));
@@ -1244,7 +1258,8 @@ export function DebatiFeedAndStories({
                           src={post.mediaUrls[idx]}
                           alt="Media e postimit"
                           loading="lazy"
-                          className="max-h-[460px] w-full object-cover"
+                          onClick={() => setLightbox({ urls: post.mediaUrls, index: idx })}
+                          className="max-h-[460px] w-full cursor-zoom-in object-cover"
                         />
 
                         {doubleTapPostId === post.id && (
@@ -1543,11 +1558,13 @@ export function DebatiFeedAndStories({
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          const url = `${window.location.origin}/debati?post=${post.id}`;
-                          void navigator.clipboard?.writeText(url);
-                          toast.success('Lidhja e postimit u kopjua.');
-                        }}
+                        onClick={() =>
+                          setSharePayload({
+                            title: post.content?.slice(0, 80) || `Postim nga ${post.authorName}`,
+                            text: post.content?.slice(0, 200),
+                            url: `${window.location.origin}/debati?post=${post.id}`,
+                          })
+                        }
                         title="Shpërndaj"
                         className="rounded-lg p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
@@ -1749,6 +1766,66 @@ export function DebatiFeedAndStories({
           </div>
         </div>
       )}
+      {/* Fullscreen Photo Gallery Lightbox */}
+      {lightbox && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Galeria e fotografive"
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-[160] flex items-center justify-center bg-black/95 p-4 backdrop-blur-md"
+        >
+          <button
+            type="button"
+            onClick={() => setLightbox(null)}
+            aria-label="Mbyll galerinë"
+            className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {lightbox.urls.length > 1 && (
+            <>
+              <span className="absolute left-4 top-4 rounded-full bg-white/15 px-3 py-1 text-xs font-black text-white">
+                {lightbox.index + 1} / {lightbox.urls.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Fotoja e mëparshme"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightbox((lb) => (lb ? { ...lb, index: (lb.index - 1 + lb.urls.length) % lb.urls.length } : null));
+                }}
+                className="absolute left-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <ChevronLeft className="h-6 w-6" />
+              </button>
+              <button
+                type="button"
+                aria-label="Fotoja tjetër"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightbox((lb) => (lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : null));
+                }}
+                className="absolute right-4 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <ChevronRight className="h-6 w-6" />
+              </button>
+            </>
+          )}
+          <img
+            src={lightbox.urls[lightbox.index]}
+            alt="Pamje e plotë"
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90dvh] max-w-[92vw] rounded-2xl object-contain shadow-2xl"
+          />
+        </div>
+      )}
+
+      <UniversalShareSheet
+        open={Boolean(sharePayload)}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
     </div>
   );
 }

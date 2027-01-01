@@ -37,6 +37,7 @@ import {
   type DebatiPost,
 } from '../../lib/debati/debatiClient';
 import { DebatiAvatar, DebatiVerifiedTick, formatRelativeSq } from './DebatiBadge';
+import { UniversalShareSheet, type UniversalSharePayload } from '../../components/UniversalShareSheet';
 
 interface Props {
   identity: DebatiIdentity | null;
@@ -65,6 +66,9 @@ export function DebatiGroupsModule({
 
   // Active group detail state
   const [groupPosts, setGroupPosts] = useState<DebatiPost[]>([]);
+  const [groupPostQuery, setGroupPostQuery] = useState('');
+  const [groupPostSort, setGroupPostSort] = useState<'latest' | 'popular'>('latest');
+  const [sharePayload, setSharePayload] = useState<UniversalSharePayload | null>(null);
   const [chatMessages, setChatMessages] = useState<DebatiGroupChatMsg[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [chatFile, setChatFile] = useState<File | null>(null);
@@ -553,18 +557,69 @@ export function DebatiGroupsModule({
                 </form>
               )}
 
+              {groupPosts.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <input
+                    type="search"
+                    value={groupPostQuery}
+                    onChange={(e) => setGroupPostQuery(e.target.value)}
+                    placeholder="Kërko postime brenda grupit..."
+                    className="min-w-[180px] flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950"
+                  />
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setGroupPostSort('latest')}
+                      className={`rounded-xl px-2.5 py-1 text-[11px] font-bold ${groupPostSort === 'latest' ? 'bg-slate-900 text-white dark:bg-blue-600' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}
+                    >
+                      Më të rejat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGroupPostSort('popular')}
+                      className={`rounded-xl px-2.5 py-1 text-[11px] font-bold ${groupPostSort === 'popular' ? 'bg-slate-900 text-white dark:bg-blue-600' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}
+                    >
+                      Më të rëndësishmet
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {groupPosts.length === 0 ? (
                 <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-900">
                   Ende nuk ka postime brenda këtij grupi. Bëhuni anëtari i parë që ndan një diskutim!
                 </div>
               ) : (
-                groupPosts.map((p) => (
+                [...groupPosts]
+                  .filter((p) => !groupPostQuery.trim() || `${p.content} ${p.authorName}`.toLowerCase().includes(groupPostQuery.toLowerCase()))
+                  .sort((a, b) =>
+                    groupPostSort === 'popular'
+                      ? (b.likes.length + (b.comments?.length ?? 0) * 2) - (a.likes.length + (a.comments?.length ?? 0) * 2)
+                      : (b.createdAtMs ?? 0) - (a.createdAtMs ?? 0),
+                  )
+                  .map((p) => (
                   <div key={p.id} className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                    <div className="flex items-center gap-2">
-                      <DebatiAvatar name={p.authorName} src={p.authorAvatar} size="sm" />
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">{p.authorName}</span>
-                      {p.authorVerified && <DebatiVerifiedTick size={14} />}
-                      <span className="text-[11px] text-slate-400">· {formatRelativeSq(p.createdAtMs)}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <DebatiAvatar name={p.authorName} src={p.authorAvatar} size="sm" />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">{p.authorName}</span>
+                        {p.authorVerified && <DebatiVerifiedTick size={14} />}
+                        <span className="text-[11px] text-slate-400">· {formatRelativeSq(p.createdAtMs)}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setSharePayload({
+                            title: p.content?.slice(0, 80) || `${selectedGroup.name} — Postim`,
+                            text: p.content?.slice(0, 200),
+                            url: `${window.location.origin}/debati/groups?join=${encodeURIComponent(selectedGroup.id)}`,
+                          })
+                        }
+                        title="Shpërnda postimin"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-white"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                     {p.content && (
                       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{p.content}</p>
@@ -582,6 +637,11 @@ export function DebatiGroupsModule({
                   </div>
                 ))
               )}
+              <UniversalShareSheet
+                open={Boolean(sharePayload)}
+                payload={sharePayload}
+                onClose={() => setSharePayload(null)}
+              />
             </div>
           )}
 

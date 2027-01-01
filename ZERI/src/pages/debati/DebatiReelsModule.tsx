@@ -71,6 +71,7 @@ import {
 interface Props {
   identity: DebatiIdentity | null;
   videosEnabled: boolean;
+  onOpenProfile?: (uid: string) => void;
   onRequireAuth: () => void;
 }
 
@@ -115,7 +116,7 @@ function formatMediaTime(sec: number): string {
 
 const QUICK_COMMENT_EMOJIS = ['❤️', '🔥', '👏', '😂', '😮', '🙌'] as const;
 
-export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Props) {
+export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRequireAuth }: Props) {
   const [reels, setReels] = useState<Reel[]>([]);
   const [feedTab, setFeedTab] = useState<ReelFeedTab>('for_you');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -398,6 +399,23 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
       scrollToReelIndex(activeIndex - 1);
     }
   }, [activeIndex, scrollToReelIndex]);
+
+  // Deep link support (?r=<reelId>) on initial load
+  const deepLinkedRef = useRef(false);
+  useEffect(() => {
+    if (deepLinkedRef.current || orderedReels.length === 0) return;
+    try {
+      const targetId = new URLSearchParams(window.location.search).get('r');
+      if (!targetId) return;
+      const idx = orderedReels.findIndex((r) => r.id === targetId);
+      if (idx >= 0) {
+        deepLinkedRef.current = true;
+        scrollToReelIndex(idx);
+      }
+    } catch {
+      // ignore
+    }
+  }, [orderedReels, scrollToReelIndex]);
 
   // 60fps native CSS snap-scroll observer (Instagram / TikTok smooth vertical paging)
   useEffect(() => {
@@ -947,7 +965,14 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               <div className="absolute bottom-16 right-3 flex flex-col items-center gap-4 text-white">
                 {/* Author Avatar + Quick Follow (+) */}
                 <div className="relative mb-1">
-                  <DebatiAvatar name={activeReel.authorName} src={activeReel.authorAvatar} size="md" />
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile?.(activeReel.authorId)}
+                    aria-label={`Shiko profilin e ${activeReel.authorName}`}
+                    className="rounded-full transition hover:scale-105"
+                  >
+                    <DebatiAvatar name={activeReel.authorName} src={activeReel.authorAvatar} size="md" />
+                  </button>
                   {identity?.uid !== activeReel.authorId && (
                     <button
                       type="button"
@@ -1097,7 +1122,13 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
               {/* Bottom Overlay: Author, Expandable Caption with #Hashtags & TikTok Equalizer Music Pill */}
               <div className="absolute inset-x-0 bottom-3 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-4 pr-16 text-white">
                 <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-black tracking-tight">@{activeReel.authorName.toLowerCase().replace(/\s+/g, '')}</span>
+                  <button
+                    type="button"
+                    onClick={() => onOpenProfile?.(activeReel.authorId)}
+                    className="text-[13px] font-black tracking-tight hover:underline"
+                  >
+                    @{activeReel.authorName.toLowerCase().replace(/\s+/g, '')}
+                  </button>
                   <span className="text-[10.5px] text-white/65">· {formatRelativeSq(activeReel.createdAtMs ?? undefined)}</span>
                   {identity?.uid !== activeReel.authorId && (
                     <button

@@ -131,6 +131,14 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const [isPublishing, setIsPublishing] = useState(false);
   const [activeStoryGroup, setActiveStoryGroup] = useState<ForumStory[] | null>(null);
   const [activeStoryIndex, setActiveStoryIndex] = useState(0);
+  const [seenStoryIds, setSeenStoryIds] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('debati_seen_stories_v1') || '[]');
+      return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [storyPaused, setStoryPaused] = useState(false);
   const [storyMuted, setStoryMuted] = useState(false);
   const [storyProgress, setStoryProgress] = useState(0);
@@ -454,22 +462,38 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const renderStoryBubble = (group: ForumStory[], own = false) => {
     const story = group[0];
     if (!story) return null;
+    const hasUnseen = group.some((s) => !seenStoryIds.includes(s.id));
     return (
       <button
         key={story.authorId}
         type="button"
-        onClick={() => openStory(group)}
+        onClick={() => {
+          const nextSeen = Array.from(new Set([...seenStoryIds, ...group.map((s) => s.id)])).slice(-200);
+          setSeenStoryIds(nextSeen);
+          try {
+            localStorage.setItem('debati_seen_stories_v1', JSON.stringify(nextSeen));
+          } catch {
+            // ignore
+          }
+          openStory(group);
+        }}
         aria-label={`Shiko Debat Story të ${story.authorName}`}
         className="group flex w-[4.5rem] shrink-0 flex-col items-center gap-1.5 text-center"
       >
-        <span className="rounded-full bg-gradient-to-tr from-blue-600 to-sky-400 p-[2px] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none">
+        <span
+          className={`rounded-full p-[2px] transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none ${
+            hasUnseen
+              ? 'bg-gradient-to-tr from-blue-600 via-indigo-500 to-sky-400'
+              : 'bg-slate-300 dark:bg-zinc-700'
+          }`}
+        >
           <img loading="lazy" decoding="async"
             src={story.authorAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(story.authorName)}`}
             alt=""
             className="h-12 w-12 rounded-full border-2 border-white object-cover dark:border-zinc-900"
           />
         </span>
-        <span className="w-full truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+        <span className={`w-full truncate text-[11px] ${hasUnseen ? 'font-bold text-slate-800 dark:text-slate-100' : 'font-medium text-slate-500 dark:text-slate-400'}`}>
           {own ? 'Story im' : story.authorName}
         </span>
       </button>
@@ -992,6 +1016,12 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             aria-label={`Debat Story nga ${activeStory.authorName}`}
             className="relative flex h-full w-full max-w-md items-center justify-center overflow-hidden bg-black sm:h-[min(90dvh,52rem)] sm:rounded-3xl"
             onClick={(event) => event.stopPropagation()}
+            onPointerDown={(e) => {
+              if ((e.target as HTMLElement).closest('button, input, textarea')) return;
+              setStoryPaused(true);
+            }}
+            onPointerUp={() => setStoryPaused(false)}
+            onPointerCancel={() => setStoryPaused(false)}
             onTouchStart={(e) => {
               touchStartXRef.current = e.touches[0]?.clientX ?? null;
             }}

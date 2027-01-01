@@ -717,6 +717,10 @@ export default function DebatiShell() {
             <DebatiReelsModule
               identity={bootstrap.identity}
               videosEnabled={bootstrap.flags.videoUploads}
+              onOpenProfile={(uid) => {
+                setFocusedProfileUid(uid);
+                goSection('profile');
+              }}
               onRequireAuth={requireAuth}
             />
           ) : activeSection === 'settings' ? (
