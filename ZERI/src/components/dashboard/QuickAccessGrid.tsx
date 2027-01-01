@@ -24,7 +24,7 @@ const QUICK_ACCESS_CARDS: QuickAccessCard[] = [
   {
     to: '/raporto',
     title: 'Raporto një problem',
-    description: 'Trego çfarë ndodhi dhe ku. Fotografia, videoja ose diktimi me zë janë sipas dëshirës.',
+    description: 'Ngarko foto/video nga terreni, zgjidh komunën & drejtorinë me 1 klik dhe merr Track ID.',
     action: 'Fillo raportimin',
     tag: '15 sek · Pa llogari',
     featured: true,

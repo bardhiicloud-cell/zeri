@@ -488,6 +488,18 @@ export async function scanImageForTrackId(file: File): Promise<TrackIdScanRespon
     return { ok: false, error: heuristics.reasonSq, code: heuristics.rejectionCode };
   }
 
+  // Instant local filename Track ID extraction (works even offline or without Gemini API key)
+  const fileNameMatch = file.name.toUpperCase().match(/\b(?:ZQ|LJ|DN|HC|SH|ID|PP|FB)-[A-Z0-9]{4,14}(?:-[A-Z0-9]{2,12})?\b/);
+  if (fileNameMatch) {
+    return {
+      ok: true,
+      trackingId: fileNameMatch[0],
+      allFound: [fileNameMatch[0]],
+      documentType: 'Dokument / Foto',
+      reasonSq: `Track ID (${fileNameMatch[0]}) u lexua menjëherë nga skedari.`,
+    };
+  }
+
   try {
     const frame = await imageFileToFrame(file);
     const headers = await authHeaders({ 'Content-Type': 'application/json' });

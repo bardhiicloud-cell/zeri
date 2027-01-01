@@ -10,6 +10,8 @@ import { isSpecificScope, scopeKey } from '../lib/municipalityScope';
 import { useLanguage } from '../lib/LanguageContext';
 import { cn } from '../lib/utils';
 import { getReportTopic, getReportTopicLabel, REPORT_TOPICS } from '../lib/reportTopics';
+import { getAccountabilityProfile } from '../lib/accountability';
+import { ALL_RESPONSIBLE_OFFICES } from '../lib/sectorCatalog';
 import { statusLabel } from '../lib/reportStatus';
 import ReportDetailModal from '../components/ReportDetailModal.tsx';
 import { StatePanel } from '../components/ui/StatePanel.tsx';
@@ -81,6 +83,7 @@ export default function DetailedRegistryPage() {
   const legacy = legacyTab(searchParams.get('status'));
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [selectedTopic, setSelectedTopic] = useState(searchParams.get('topic') || '');
+  const [selectedOffice, setSelectedOffice] = useState(searchParams.get('office') || '');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => legacy?.status ?? oneOf(searchParams.get('st'), ['all', 'open', 'resolved', 'critical'] as const, 'all'));
   const [sort, setSort] = useState<SortKey>(() => legacy?.sort ?? oneOf(searchParams.get('sort'), ['recent', 'oldest', 'voted'] as const, 'recent'));
   const [view, setView] = useState<View>(() => oneOf(searchParams.get('view'), ['cards', 'list', 'table'] as const, 'cards'));
@@ -125,6 +128,7 @@ export default function DetailedRegistryPage() {
     if (searchQuery.trim()) next.set('q', searchQuery.trim());
     if (selectedMunicipality) next.set('municipality', selectedMunicipality);
     if (selectedTopic) next.set('topic', selectedTopic);
+    if (selectedOffice) next.set('office', selectedOffice);
     if (statusFilter !== 'all') next.set('st', statusFilter);
     if (sort !== 'recent') next.set('sort', sort);
     if (view !== 'cards') next.set('view', view);
@@ -135,7 +139,7 @@ export default function DetailedRegistryPage() {
     if (selectedReportId) next.set('report', selectedReportId);
     if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, selectedMunicipality, selectedTopic, statusFilter, sort, view, perPage, currentPage, dateFrom, dateTo, selectedReportId]);
+  }, [searchQuery, selectedMunicipality, selectedTopic, selectedOffice, statusFilter, sort, view, perPage, currentPage, dateFrom, dateTo, selectedReportId]);
 
   // Reports in review or rejected are not public record.
   const visibleReports = useMemo(() => reports.filter(report => report.status !== 'Pending Review' && report.status !== 'Rejected' && report.status !== 'Draft'), [reports]);
@@ -159,6 +163,12 @@ export default function DetailedRegistryPage() {
       });
     }
     if (selectedTopic) result = result.filter(report => getReportTopic(report)?.id === selectedTopic);
+    if (selectedOffice) {
+      result = result.filter(report => {
+        const office = report.responsibleOffice || getAccountabilityProfile(report.category).office;
+        return office === selectedOffice;
+      });
+    }
     if (selectedMunicipality) result = result.filter(report => report.location?.municipality && scopeKey(report.location.municipality) === scopeKey(selectedMunicipality));
     if (dateFrom) {
       const [y, m, d] = dateFrom.split('-').map(Number);
@@ -171,7 +181,7 @@ export default function DetailedRegistryPage() {
       result = result.filter(report => new Date(report.createdAt) <= to);
     }
     return result;
-  }, [visibleReports, searchQuery, selectedTopic, selectedMunicipality, dateFrom, dateTo]);
+  }, [visibleReports, searchQuery, selectedTopic, selectedOffice, selectedMunicipality, dateFrom, dateTo]);
 
   const counts = useMemo(() => ({
     all: baseFiltered.length,
@@ -213,7 +223,7 @@ export default function DetailedRegistryPage() {
   }, []);
 
   const resetFilters = () => {
-    setSearchQuery(''); setSelectedTopic(''); setSelectedMunicipality(''); setDateFrom(''); setDateTo('');
+    setSearchQuery(''); setSelectedTopic(''); setSelectedOffice(''); setSelectedMunicipality(''); setDateFrom(''); setDateTo('');
     setDatePreset('all'); setStatusFilter('all'); setSort('recent'); setCurrentPage(1); setIsFilterDrawerOpen(false);
   };
 
@@ -221,6 +231,7 @@ export default function DetailedRegistryPage() {
     const list: Array<{ id: string; label: string; onRemove: () => void }> = [];
     if (searchQuery.trim()) list.push({ id: 'search', label: `${dt('Kërko')}: ${searchQuery.trim()}`, onRemove: () => { setSearchQuery(''); setCurrentPage(1); } });
     if (selectedMunicipality) list.push({ id: 'municipality', label: selectedMunicipality, onRemove: () => { setSelectedMunicipality(''); setCurrentPage(1); } });
+    if (selectedOffice) list.push({ id: 'office', label: `${dt('Drejtoria')}: ${dt(selectedOffice)}`, onRemove: () => { setSelectedOffice(''); setCurrentPage(1); } });
     if (selectedTopic) {
       const topic = REPORT_TOPICS.find(item => item.id === selectedTopic);
       if (topic) list.push({ id: 'topic', label: `${topic.icon} ${topic.label}`, onRemove: () => { setSelectedTopic(''); setCurrentPage(1); } });
@@ -231,7 +242,7 @@ export default function DetailedRegistryPage() {
     }
     if (statusFilter !== 'all') list.push({ id: 'status', label: dt(STATUS_FILTERS.find(item => item.id === statusFilter)!.label), onRemove: () => { setStatusFilter('all'); setCurrentPage(1); } });
     return list;
-  }, [applyDatePreset, datePreset, dateFrom, dateTo, dt, searchQuery, selectedMunicipality, selectedTopic, statusFilter]);
+  }, [applyDatePreset, datePreset, dateFrom, dateTo, dt, searchQuery, selectedMunicipality, selectedOffice, selectedTopic, statusFilter]);
 
   const drawerSort: DrawerSort = statusFilter === 'resolved' ? 'dash_resolved' : statusFilter === 'critical' ? 'dash_critical' : sort === 'voted' ? 'dash_most_voted' : 'dash_all';
   const onDrawerSort = (value: DrawerSort) => {
@@ -345,6 +356,18 @@ export default function DetailedRegistryPage() {
             })}
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor="registry-office">{dt('Drejtoria Komunale')}</label>
+            <select
+              id="registry-office"
+              value={selectedOffice}
+              onChange={event => { setSelectedOffice(event.target.value); setCurrentPage(1); }}
+              className="min-h-10 max-w-[220px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200"
+            >
+              <option value="">{dt('Të gjitha drejtoritë')}</option>
+              {ALL_RESPONSIBLE_OFFICES.map(office => (
+                <option key={office} value={office}>{dt(office)}</option>
+              ))}
+            </select>
             <label className="sr-only" htmlFor="registry-sort">{dt('Rendit sipas')}</label>
             <select id="registry-sort" value={sort} onChange={event => { setSort(event.target.value as SortKey); setCurrentPage(1); }} className="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-950 dark:text-slate-200">
               {SORTS.map(item => <option key={item.id} value={item.id}>{dt(item.label)}</option>)}

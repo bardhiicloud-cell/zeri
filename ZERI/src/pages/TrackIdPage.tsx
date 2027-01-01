@@ -61,7 +61,7 @@ function SectorCard({ status }: { status: SectorStatus }) {
     <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-slate-900" aria-live="polite">
       <p className="text-xs font-black uppercase tracking-[0.16em] text-slate-600 dark:text-slate-400">{dt(SECTOR_LABEL[status.kind])}</p>
       <p className="mt-1 font-mono text-lg font-black text-slate-900 dark:text-white">{status.reference}</p>
-      <p className={cn('mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-black', status.rejected ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800')}>{dt(status.stage)}</p>
+      <p className={cn('mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-black', status.rejected ? 'bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200')}>{dt(status.stage)}</p>
       <p className="mt-3 text-xs text-slate-600 dark:text-slate-400">
         {status.createdAt ? `${dt('Dërguar')}: ${formatDate(status.createdAt, true)}` : ''}{status.updatedAt ? ` · ${dt('Përditësuar')}: ${formatDate(status.updatedAt, true)}` : ''}
       </p>
@@ -83,6 +83,7 @@ export default function TrackIdPage() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [scanningPhoto, setScanningPhoto] = useState(false);
+  const [draggingReceipt, setDraggingReceipt] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const resultRef = useRef<HTMLDivElement | null>(null);
   const photoScanInputRef = useRef<HTMLInputElement | null>(null);
@@ -182,29 +183,48 @@ export default function TrackIdPage() {
 
   const loading = phase.kind === 'loading';
 
-  const handlePhotoTrackIdScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const scanReceiptFile = async (file: File) => {
     setScanningPhoto(true);
     setFieldError(null);
     try {
       const res = await scanImageForTrackId(file);
       if (!res.ok || !res.trackingId) {
-        const msg = res.reasonSq || dt('Nuk u gjet asnjë kod Track ID në këtë foto ose dokument.');
+        const msg = res.error || res.reasonSq || dt('Nuk u gjet asnjë kod Track ID në këtë foto ose dokument.');
         setFieldError(msg);
         toast.error(msg);
         return;
       }
-      toast.success(res.reasonSq || `${dt('Track ID u lexua me Gemini AI')}: ${res.trackingId}`);
+      toast.success(res.reasonSq || `${dt('Track ID u lexua')}: ${res.trackingId}`);
       setInput(res.trackingId);
       void search(res.trackingId);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : dt('Skanimi me AI nuk u krye. Provoni përsëri.');
+      const msg = err instanceof Error ? err.message : dt('Skanimi nuk u krye. Provoni përsëri.');
       setFieldError(msg);
       toast.error(msg);
     } finally {
       setScanningPhoto(false);
+    }
+  };
+
+  const handlePhotoTrackIdScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await scanReceiptFile(file);
+  };
+
+  const handlePasteFromClipboard = async () => {
+    try {
+      const text = (await navigator.clipboard.readText()).trim().toUpperCase();
+      if (!text) {
+        toast.error(dt('Clipboard është bosh.'));
+        return;
+      }
+      setInput(text);
+      setFieldError(null);
+      void search(text);
+    } catch {
+      toast.error(dt('Shfletuesi nuk lejoi leximin nga clipboard. Ngjiteni kodin me Ctrl+V.'));
     }
   };
 
@@ -220,12 +240,37 @@ export default function TrackIdPage() {
 
         <form
           onSubmit={event => { event.preventDefault(); void search(input); }}
+          onDragOver={event => { event.preventDefault(); setDraggingReceipt(true); }}
+          onDragLeave={() => setDraggingReceipt(false)}
+          onDrop={event => {
+            event.preventDefault();
+            setDraggingReceipt(false);
+            const dropped = event.dataTransfer.files?.[0];
+            if (dropped && dropped.type.startsWith('image/')) {
+              void scanReceiptFile(dropped);
+            }
+          }}
           noValidate
-          className="-mt-2 rounded-3xl border border-slate-200 bg-white p-4 shadow-xl shadow-slate-900/5 dark:border-white/10 dark:bg-slate-900 sm:p-6"
+          className={cn(
+            '-mt-2 rounded-3xl border bg-white p-4 shadow-xl shadow-slate-900/5 transition-all dark:bg-slate-900 sm:p-6',
+            draggingReceipt
+              ? 'border-blue-500 ring-4 ring-blue-500/15 dark:border-blue-400'
+              : 'border-slate-200 dark:border-white/10',
+          )}
         >
-          <label htmlFor="track-id-input" className="mb-2 block text-xs font-black uppercase tracking-[0.16em] text-slate-600 dark:text-slate-400">
-            {dt('Track ID i raportimit')}
-          </label>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label htmlFor="track-id-input" className="block text-xs font-black uppercase tracking-[0.16em] text-slate-600 dark:text-slate-400">
+              {dt('Track ID i raportimit')}
+            </label>
+            <button
+              type="button"
+              onClick={() => void handlePasteFromClipboard()}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/15"
+            >
+              <Copy className="h-3 w-3" aria-hidden="true" />
+              {dt('Ngjit kodin')}
+            </button>
+          </div>
           <div className="flex flex-col gap-3 sm:flex-row">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-600 dark:text-slate-400" aria-hidden="true" />
