@@ -182,7 +182,21 @@ export default function DebatiShell() {
   const [groups, setGroups] = useState<DebatiGroup[]>([]);
   const [activeAds, setActiveAds] = useState<DebatiCampaign[]>([]);
   const [globalSearch, setGlobalSearch] = useState('');
+  const searchInputRef = React.useRef<HTMLInputElement | null>(null);
   const [focusedGroupId, setFocusedGroupId] = useState<string | null>(null);
+
+  // Keyboard shortcut: "/" focuses Debati global search like X / Linear
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement as HTMLElement)?.isContentEditable) return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [focusedProfileUid, setFocusedProfileUid] = useState<string | null>(null);
   const [createSheetOpen, setCreateSheetOpen] = useState(false);
   const [privacySetupOpen, setPrivacySetupOpen] = useState(false);
@@ -345,88 +359,111 @@ export default function DebatiShell() {
 
   return (
     <div className="min-h-screen bg-slate-50/90 pb-20 text-slate-900 md:pb-8 dark:bg-slate-950 dark:text-slate-100">
-      {/* TOP BAR */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90">
-        <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-3 sm:px-6">
-          {/* Brand + Back to Zëri */}
-          <div className="flex items-center gap-2.5">
+      {/* TOP BAR — Clean Apple / X / Linear Glass Header */}
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/85 backdrop-blur-xl dark:border-slate-800/80 dark:bg-slate-950/85">
+        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-3 px-3 sm:px-5 lg:px-6">
+          {/* Left: Collapse + Brand + Subtle Back */}
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setCollapsed((v) => !v)}
               title={collapsed ? 'Zgjero menynë' : 'Mblidh menynë'}
-              className="hidden rounded-xl p-2 text-slate-500 hover:bg-slate-100 md:inline-flex dark:hover:bg-slate-800"
+              aria-label={collapsed ? 'Zgjero menynë' : 'Mblidh menynë'}
+              className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 md:inline-flex dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-white"
             >
-              {collapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+              {collapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" strokeWidth={1.85} /> : <PanelLeftClose className="h-[18px] w-[18px]" strokeWidth={1.85} />}
             </button>
 
             <button
               type="button"
               onClick={() => goSection('home')}
-              className="flex items-center gap-2.5 text-left"
+              className="flex min-w-0 items-center gap-2.5 text-left"
             >
               <BrandMark className="h-8 w-8 shrink-0" />
-              <div className="leading-tight">
-                <div className="text-[15px] font-black tracking-tight text-slate-900 dark:text-white">
-                  DEBATI <span className="text-blue-600 dark:text-sky-400">QYTETAR</span>
+              <div className="leading-none">
+                <div className="text-[15px] font-black tracking-tight text-slate-950 dark:text-white">
+                  Debati <span className="text-blue-600 dark:text-sky-400">Qytetar</span>
                 </div>
-                <div className="hidden text-[10px] font-semibold tracking-wide text-slate-500 sm:block">
-                  Ekosistemi Social · Zëri i Qytetarëve
+                <div className="mt-0.5 hidden text-[10.5px] font-medium text-slate-500 sm:block dark:text-slate-400">
+                  Zëri i Qytetarëve
                 </div>
               </div>
             </button>
 
+            <span className="hidden h-5 w-px bg-slate-200 lg:block dark:bg-slate-800" aria-hidden="true" />
+
             <Link
               to="/"
               title="Kthehu në Zëri i Qytetarëve"
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="hidden items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 sm:inline-flex dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-              <ArrowLeft className="h-3 w-3" />
-              <span className="hidden xs:inline sm:inline">Kthehu në Platformë</span>
-              <span className="sm:hidden">Zëri</span>
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>Zëri</span>
             </Link>
           </div>
 
-          {/* Global Search */}
+          {/* Center: Elevated Command Search Bar with "/" Shortcut & Clear Button */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               goSection('explore');
             }}
-            className="hidden max-w-md flex-1 md:block"
+            className="hidden max-w-lg flex-1 md:block"
           >
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <div className="group relative flex items-center">
+              <Search
+                className="pointer-events-none absolute left-3.5 h-4 w-4 text-slate-400 transition group-focus-within:text-blue-600 dark:group-focus-within:text-sky-400"
+                strokeWidth={2}
+              />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 onFocus={() => {
                   if (globalSearch.trim().length >= 2) goSection('explore');
                 }}
-                placeholder="Kërko qytetarë, diskutime, grupe, debate, #etiketa..."
-                className="w-full rounded-full border border-slate-200/90 bg-slate-100/80 py-1.5 pl-9 pr-4 text-xs focus:border-blue-500 focus:bg-white focus:outline-none dark:border-slate-800 dark:bg-slate-950"
+                placeholder="Kërko njerëz, postime, grupe, debate, #etiketa..."
+                className="h-10 w-full rounded-full border border-slate-200/80 bg-slate-100/80 pl-10 pr-16 text-[13px] text-slate-900 placeholder:text-slate-400 transition focus:border-blue-500 focus:bg-white focus:ring-4 focus:ring-blue-500/10 focus:outline-none dark:border-slate-800 dark:bg-slate-900/80 dark:text-white dark:focus:border-sky-500 dark:focus:bg-slate-900"
               />
+              {globalSearch ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGlobalSearch('');
+                    searchInputRef.current?.focus();
+                  }}
+                  aria-label="Pastro kërkimin"
+                  className="absolute right-2.5 flex h-6 w-6 items-center justify-center rounded-full bg-slate-200/80 text-slate-600 hover:bg-slate-300 dark:bg-slate-800 dark:text-slate-300"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : (
+                <kbd className="pointer-events-none absolute right-3 hidden rounded-md border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400 lg:inline-block dark:border-slate-700 dark:bg-slate-800">
+                  /
+                </kbd>
+              )}
             </div>
           </form>
 
-          {/* Right Quick Actions, Language Switcher & Unified Profile */}
-          <div className="flex items-center gap-1">
+          {/* Right: Consistent Icon Controls + Unified Profile Pill */}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
             <button
               type="button"
               onClick={() => setMobileSearchOpen(true)}
-              title="Kërko"
-              className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Kërko"
+              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 md:hidden dark:text-slate-300 dark:hover:bg-slate-800"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-[18px] w-[18px]" strokeWidth={2} />
             </button>
 
             <div className="relative hidden items-center sm:inline-flex">
-              <Globe className="pointer-events-none absolute left-2 h-3.5 w-3.5 text-slate-400" />
+              <Globe className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-slate-400" strokeWidth={2} />
               <select
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as Parameters<typeof setLanguage>[0])}
                 aria-label="Zgjidh gjuhën"
-                className="cursor-pointer appearance-none rounded-xl border border-slate-200/80 bg-slate-50 py-1.5 pl-7 pr-2.5 text-[11px] font-bold uppercase text-slate-700 hover:bg-slate-100 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="h-9 cursor-pointer appearance-none rounded-full border border-slate-200/80 bg-white pl-7 pr-3 text-[11px] font-bold uppercase text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
               >
                 <option value="sq">SQ</option>
                 <option value="en">EN</option>
@@ -440,21 +477,23 @@ export default function DebatiShell() {
             <button
               type="button"
               onClick={toggleTheme}
-              title="Ndrysho temën Ditë / Natë"
-              className="hidden rounded-xl p-2 text-slate-500 hover:bg-slate-100 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
+              title={darkMode ? 'Modaliteti Ditë' : 'Modaliteti Natë'}
+              aria-label={darkMode ? 'Modaliteti Ditë' : 'Modaliteti Natë'}
+              className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {darkMode ? <Sun className="h-[18px] w-[18px]" strokeWidth={1.85} /> : <Moon className="h-[18px] w-[18px]" strokeWidth={1.85} />}
             </button>
 
             <button
               type="button"
               onClick={() => goSection('notifications')}
               title="Njoftimet"
-              className="relative rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              aria-label="Njoftimet"
+              className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-[18px] w-[18px]" strokeWidth={1.85} />
               {unreadNotifications > 0 && (
-                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold text-white">
+                <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-950">
                   {unreadNotifications > 9 ? '9+' : unreadNotifications}
                 </span>
               )}
@@ -465,9 +504,10 @@ export default function DebatiShell() {
                 type="button"
                 onClick={() => goSection('messages')}
                 title="Mesazhet"
-                className="hidden rounded-xl p-2 text-slate-500 hover:bg-slate-100 md:inline-flex dark:text-slate-300 dark:hover:bg-slate-800"
+                aria-label="Mesazhet"
+                className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-950 md:inline-flex dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               >
-                <MessageCircle className="h-4 w-4" />
+                <MessageCircle className="h-[18px] w-[18px]" strokeWidth={1.85} />
               </button>
             )}
 
@@ -476,18 +516,18 @@ export default function DebatiShell() {
                 type="button"
                 onClick={() => setAccountDrawerOpen(true)}
                 aria-label="Menyja e llogarisë dhe cilësimet"
-                className="flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 py-1 pl-1 pr-2.5 text-xs font-semibold hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+                className="ml-0.5 flex h-9 items-center gap-2 rounded-full border border-slate-200/80 bg-white pl-1 pr-2.5 text-xs font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
               >
                 <DebatiAvatar name={bootstrap.identity.name} src={bootstrap.identity.avatar} size="sm" />
                 <span className="hidden max-w-28 truncate sm:inline">{bootstrap.identity.name}</span>
                 {bootstrap.identity.isVerified && <DebatiVerifiedTick size={14} />}
-                <Menu className="h-3.5 w-3.5 text-slate-400" />
+                <Menu className="h-3.5 w-3.5 text-slate-400" strokeWidth={2} />
               </button>
             ) : (
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-1.5">
                 <Link
                   to="/login?redirect=/debati"
-                  className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
+                  className="inline-flex h-9 items-center rounded-full bg-blue-600 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
                 >
                   Kyçu
                 </Link>
@@ -495,7 +535,7 @@ export default function DebatiShell() {
                   type="button"
                   onClick={() => setAccountDrawerOpen(true)}
                   aria-label="Menyja e Debatit"
-                  className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 md:hidden dark:border-slate-700 dark:text-slate-300"
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 md:hidden dark:border-slate-800 dark:text-slate-300"
                 >
                   <Menu className="h-4 w-4" />
                 </button>
@@ -513,8 +553,8 @@ export default function DebatiShell() {
             collapsed ? 'md:col-span-1' : 'md:col-span-3 lg:col-span-2'
           }`}
         >
-          <div className="sticky top-18 space-y-3">
-            <nav className="space-y-0.5 rounded-2xl border border-slate-200/80 bg-white p-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="sticky top-20 space-y-3">
+            <nav aria-label="Navigimi kryesor i Debatit" className="space-y-1">
               {primaryNav.map((item) => {
                 const Icon = item.icon;
                 const active = activeSection === item.id;
@@ -527,30 +567,26 @@ export default function DebatiShell() {
                       goSection(item.id);
                     }}
                     title={collapsed ? item.label : undefined}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[14px] transition ${
+                    className={`group flex w-full items-center justify-between rounded-2xl px-3.5 py-2.5 text-[14px] transition ${
                       active
-                        ? 'bg-slate-900 font-bold text-white dark:bg-blue-600'
-                        : 'font-medium text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+                        ? 'bg-blue-50 font-bold text-blue-700 dark:bg-blue-500/15 dark:text-sky-300'
+                        : 'font-medium text-slate-700 hover:bg-white hover:text-slate-950 hover:shadow-2xs dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
                     }`}
                   >
                     <span className="flex items-center gap-3 truncate">
-                      <Icon className="h-[18px] w-[18px] shrink-0" />
+                      <Icon className={`h-5 w-5 shrink-0 transition ${active ? 'text-blue-600 dark:text-sky-400' : 'text-slate-500 group-hover:text-slate-900 dark:text-slate-400 dark:group-hover:text-white'}`} />
                       {!collapsed && <span className="truncate">{item.label}</span>}
                     </span>
                     {!collapsed && item.badge ? (
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                          active ? 'bg-white text-slate-900' : 'bg-blue-600 text-white'
-                        }`}
-                      >
-                        {item.badge}
+                      <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {item.badge > 9 ? '9+' : item.badge}
                       </span>
                     ) : null}
                   </button>
                 );
               })}
 
-              <div className="my-2 border-t border-slate-100 dark:border-slate-800" />
+              <div className="my-2.5 border-t border-slate-200/70 dark:border-slate-800/80" />
 
               {secondaryNav.map((item) => {
                 const Icon = item.icon;
@@ -561,26 +597,26 @@ export default function DebatiShell() {
                     type="button"
                     onClick={() => goSection(item.id)}
                     title={collapsed ? item.label : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-xs transition ${
+                    className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2 text-[13px] transition ${
                       active
                         ? 'bg-blue-50 font-bold text-blue-700 dark:bg-blue-500/15 dark:text-sky-300'
-                        : 'font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800'
+                        : 'font-medium text-slate-500 hover:bg-white hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-900 dark:hover:text-white'
                     }`}
                   >
-                    <Icon className="h-4 w-4 shrink-0" />
+                    <Icon className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-blue-600 dark:text-sky-400' : 'text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-200'}`} />
                     {!collapsed && <span className="truncate">{item.label}</span>}
                   </button>
                 );
               })}
             </nav>
 
-            {/* Primary Flagship Create CTA (Like X / Instagram) */}
+            {/* Primary Flagship Create CTA */}
             <button
               type="button"
               onClick={() => setCreateSheetOpen(true)}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-blue-700"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm shadow-blue-600/25 transition hover:bg-blue-700 active:scale-[0.98]"
             >
-              <Plus className="h-4.5 w-4.5" />
+              <Plus className="h-5 w-5" strokeWidth={2.4} />
               {!collapsed && <span>Krijo</span>}
             </button>
 
@@ -599,7 +635,7 @@ export default function DebatiShell() {
                   onClick={() => goSection('admin')}
                   className="w-full rounded-xl bg-white px-3 py-2 text-center text-xs font-bold text-[#0b1f3a] transition hover:bg-sky-50"
                 >
-                  {collapsed ? 'AD' : 'Open Admin Dashboard'}
+                  {collapsed ? 'AD' : 'Hap Panelin Admin'}
                 </button>
               </div>
             )}
