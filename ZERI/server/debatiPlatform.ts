@@ -6,6 +6,7 @@
  * events, native advertising, feature flags, and separate Admin Debati RBAC
  * cleanly isolated and server-enforced.
  */
+import crypto from 'node:crypto';
 import type { Express, Request, RequestHandler, Response } from 'express';
 import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { evaluateTextSpamHeuristics } from './antiSpam';
@@ -334,6 +335,49 @@ export interface DebatiPlatformDeps {
 
 /* ───────────────────────── Route Registration ───────────────────────── */
 
+export interface AuditChainEntry {
+  seq?: number;
+  prevHash?: string;
+  entryHash?: string;
+  actorUid: string;
+  action: string;
+  targetId: string;
+  createdAt: string;
+  detail?: Record<string, unknown>;
+}
+
+export function computeAuditEntryHash(entry: AuditChainEntry): string {
+  const payload = [
+    String(entry.seq ?? 0),
+    String(entry.prevHash ?? 'GENESIS'),
+    String(entry.actorUid ?? ''),
+    String(entry.action ?? ''),
+    String(entry.targetId ?? ''),
+    String(entry.createdAt ?? ''),
+    JSON.stringify(entry.detail ?? {}),
+  ].join('|');
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+export function verifyAuditHashChain(entries: AuditChainEntry[]): {
+  valid: boolean;
+  total: number;
+  brokenAtSeq: number | null;
+  latestHash: string;
+} {
+  const sorted = [...entries].sort((a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0));
+  let expectedPrev = 'GENESIS';
+  for (const e of sorted) {
+    if (!e.entryHash) continue;
+    const expectedHash = computeAuditEntryHash({ ...e, prevHash: e.prevHash ?? expectedPrev });
+    if (e.prevHash !== expectedPrev || e.entryHash !== expectedHash) {
+      return { valid: false, total: sorted.length, brokenAtSeq: Number(e.seq ?? 0), latestHash: expectedPrev };
+    }
+    expectedPrev = e.entryHash;
+  }
+  return { valid: true, total: sorted.length, brokenAtSeq: null, latestHash: expectedPrev };
+}
+
 export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformDeps): void {
   const allowWrite = createRateLimiter(25, 60_000);
   const writeLimiter: RequestHandler = (req, res, next) => {
@@ -395,16 +439,52 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
     return { uid, isGuest, isBanned, identity, debatiRole, customPermissions };
   }
 
+  let auditSeqMemory = 0;
+  let auditPrevHashMemory = 'GENESIS';
+
   async function logDebatiAudit(actorUid: string, actorName: string, action: string, targetId: string, detail?: Record<string, unknown>) {
+    const metaRef = deps.db().collection('debati_audit_meta').doc('head');
+    try {
+      const metaSnap = await metaRef.get();
+      if (metaSnap.exists) {
+        const d = metaSnap.data() ?? {};
+        auditSeqMemory = Math.max(auditSeqMemory, Number(d.seq) || 0);
+        if (typeof d.latestHash === 'string' && d.latestHash.length > 0) {
+          auditPrevHashMemory = d.latestHash;
+        }
+      }
+    } catch {
+      // Fall back to process-local chain head if meta read fails transiently
+    }
+    const seq = auditSeqMemory + 1;
+    const prevHash = auditPrevHashMemory;
+    const createdAt = new Date().toISOString();
+    const safeDetail = detail ?? {};
+    const entryHash = computeAuditEntryHash({
+      seq,
+      prevHash,
+      actorUid,
+      action,
+      targetId,
+      createdAt,
+      detail: safeDetail,
+    });
+    auditSeqMemory = seq;
+    auditPrevHashMemory = entryHash;
+
     await deps.db().collection('debati_audit_logs').add({
+      seq,
+      prevHash,
+      entryHash,
       actorUid,
       actorName,
       action,
       targetId,
-      detail: detail ?? {},
-      createdAt: new Date().toISOString(),
+      detail: safeDetail,
+      createdAt,
       at: FieldValue.serverTimestamp(),
     });
+    await metaRef.set({ seq, latestHash: entryHash, updatedAt: createdAt }, { merge: true }).catch(() => {});
   }
 
   function requireDebatiPermission(permission: DebatiPermission) {
@@ -1611,7 +1691,7 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
       const nowIso = new Date().toISOString().slice(0, 10);
       const snap = await deps.db().collection('debati_campaigns').where('status', '==', 'active').limit(30).get();
       const campaigns = snap.docs
-        .map((d): Record<string, any> => ({ id: d.id, ...(d.data() as Record<string, any>) }))
+        .map((d): Record<string, unknown> => ({ id: d.id, ...(d.data() as Record<string, unknown>) }))
         .filter((c) => {
           if (c.endDate && String(c.endDate) < nowIso) return false;
           if (muni && c.municipality && c.municipality !== 'Gjithë Kosova' && c.municipality !== muni) return false;
@@ -1623,8 +1703,8 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
             rankDebatiAd(
               {
                 id: String(b.id),
-                municipality: b.municipality,
-                objective: b.objective,
+                municipality: typeof b.municipality === 'string' ? b.municipality : undefined,
+                objective: typeof b.objective === 'string' ? b.objective : undefined,
                 impressions: Number(b.impressions) || 0,
                 clicks: Number(b.clicks) || 0,
                 budgetEur: Number(b.budgetEur) || 50,
@@ -1635,8 +1715,8 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
             rankDebatiAd(
               {
                 id: String(a.id),
-                municipality: a.municipality,
-                objective: a.objective,
+                municipality: typeof a.municipality === 'string' ? a.municipality : undefined,
+                objective: typeof a.objective === 'string' ? a.objective : undefined,
                 impressions: Number(a.impressions) || 0,
                 clicks: Number(a.clicks) || 0,
                 budgetEur: Number(a.budgetEur) || 50,
@@ -2032,8 +2112,183 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
   });
 
   app.get('/api/v1/debati/admin/audit-logs', deps.requireAuth, requireDebatiPermission('audit'), async (_req: Request, res: Response) => {
-    const snap = await deps.db().collection('debati_audit_logs').orderBy('createdAt', 'desc').limit(120).get();
+    const snap = await deps.db().collection('debati_audit_logs').orderBy('createdAt', 'desc').limit(150).get();
     return res.json({ logs: snap.docs.map((d) => ({ id: d.id, ...d.data() })) });
+  });
+
+  app.get('/api/v1/debati/admin/audit-logs/verify', deps.requireAuth, requireDebatiPermission('audit'), async (_req: Request, res: Response) => {
+    const snap = await deps.db().collection('debati_audit_logs').limit(500).get();
+    const entries = snap.docs
+      .map((d) => d.data() as AuditChainEntry)
+      .filter((e) => typeof e.entryHash === 'string' && e.entryHash.length > 0);
+    const result = verifyAuditHashChain(entries);
+    return res.json(result);
+  });
+
+  app.get('/api/v1/debati/admin/sla', deps.requireAuth, requireDebatiPermission('overview'), async (_req: Request, res: Response) => {
+    const [reportsSnap, appealsSnap, campaignsSnap] = await Promise.all([
+      deps.db().collection('forumReports').limit(300).get(),
+      deps.db().collection('debati_appeals').limit(200).get(),
+      deps.db().collection('debati_campaigns').limit(200).get(),
+    ]);
+    const now = Date.now();
+    const SLA_MS = 24 * 60 * 60 * 1000;
+    const parseMs = (v: unknown): number => {
+      if (typeof v === 'string') {
+        const ms = Date.parse(v);
+        return Number.isFinite(ms) ? ms : now;
+      }
+      if (v && typeof (v as { toMillis?: () => number }).toMillis === 'function') {
+        return (v as { toMillis: () => number }).toMillis();
+      }
+      return now;
+    };
+
+    const reports = reportsSnap.docs.map((d) => d.data() as Record<string, unknown>);
+    const openReports = reports.filter((r) => r.status !== 'resolved');
+    const overdueReports = openReports.filter((r) => now - parseMs(r.createdAt) > SLA_MS);
+    const resolvedReports = reports.filter((r) => r.status === 'resolved');
+    const appeals = appealsSnap.docs.map((d) => d.data() as Record<string, unknown>);
+    const openAppeals = appeals.filter((a) => a.status === 'pending');
+    const overdueAppeals = openAppeals.filter((a) => now - parseMs(a.createdAt) > SLA_MS);
+    const pendingAds = campaignsSnap.docs.filter((d) => d.data().status === 'pending_approval').length;
+
+    const totalTracked = Math.max(1, reports.length + appeals.length);
+    const overdueTotal = overdueReports.length + overdueAppeals.length;
+    const compliancePct = Number((((totalTracked - overdueTotal) / totalTracked) * 100).toFixed(1));
+
+    return res.json({
+      slaHoursTarget: 24,
+      compliancePct,
+      openReports: openReports.length,
+      resolvedReports: resolvedReports.length,
+      overdueReports: overdueReports.length,
+      openAppeals: openAppeals.length,
+      overdueAppeals: overdueAppeals.length,
+      pendingAds,
+      computedAt: new Date().toISOString(),
+    });
+  });
+
+  app.post('/api/v1/debati/admin/moderation/bulk', deps.requireAuth, requireDebatiPermission('moderation'), async (req: Request, res: Response) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const action = String(body.action ?? '');
+    const ids = Array.isArray(body.ids)
+      ? Array.from(new Set(body.ids.map((x) => String(x)).filter((id) => isSafeDocId(id)))).slice(0, 50)
+      : [];
+    const allowed = ['resolve_reports', 'hide_posts', 'restore_posts', 'hide_stories', 'quarantine_reels'];
+    if (!allowed.includes(action) || ids.length === 0) {
+      return res.status(400).json({ error: 'Zgjidhni veprimin masiv dhe të paktën një element të vlefshëm.' });
+    }
+    const ctx = (req as Request & { debatiCtx?: { uid: string; identity: PublicZeriIdentity } }).debatiCtx!;
+    const nowIso = new Date().toISOString();
+    let processed = 0;
+    const failed: string[] = [];
+
+    for (const id of ids) {
+      try {
+        const colName =
+          action === 'resolve_reports'
+            ? 'forumReports'
+            : action === 'hide_posts' || action === 'restore_posts'
+              ? 'forumPosts'
+              : action === 'hide_stories'
+                ? 'forumStories'
+                : 'forumReels';
+        const ref = deps.db().collection(colName).doc(id);
+        const snap = await ref.get();
+        if (!snap.exists) {
+          failed.push(id);
+          continue;
+        }
+        if (action === 'resolve_reports') {
+          await ref.update({ status: 'resolved', resolvedBy: ctx.uid, resolvedAt: nowIso });
+        } else if (action === 'hide_posts' || action === 'restore_posts') {
+          await ref.update({ isHidden: action === 'hide_posts', moderatedBy: ctx.uid, moderatedAt: nowIso });
+        } else if (action === 'hide_stories') {
+          await ref.update({ isHidden: true, hiddenBy: ctx.uid, hiddenAt: nowIso });
+        } else {
+          await ref.update({ isHidden: true, quarantinedBy: ctx.uid, quarantinedAt: nowIso });
+        }
+        processed += 1;
+      } catch {
+        failed.push(id);
+      }
+    }
+    await logDebatiAudit(ctx.uid, ctx.identity.name, `BULK_${action.toUpperCase()}`, `batch_${ids.length}`, { processed, failedCount: failed.length });
+    return res.json({ ok: true, action, processed, failed });
+  });
+
+  app.post('/api/v1/debati/admin/users/:targetUid/verify', deps.requireAuth, requireDebatiPermission('users'), async (req: Request, res: Response) => {
+    const targetUid = req.params.targetUid;
+    if (!isSafeDocId(targetUid)) return res.status(400).json({ error: 'UID i pavlefshëm.' });
+    const ctx = (req as Request & { debatiCtx?: { uid: string; identity: PublicZeriIdentity } }).debatiCtx!;
+    const verified = Boolean((req.body ?? {}).verified);
+    const reason = clip((req.body ?? {}).reason, 300) || (verified ? 'Verifikim zyrtar nga Admin Debati' : 'Revokim verifikimi');
+    const ref = deps.db().collection('users').doc(targetUid);
+    const snap = await ref.get();
+    if (!snap.exists) return res.status(404).json({ error: 'Përdoruesi nuk u gjet.' });
+    await ref.update({ isVerified: verified, verifiedUpdatedBy: ctx.uid, verifiedUpdatedAt: new Date().toISOString() });
+    await logDebatiAudit(ctx.uid, ctx.identity.name, verified ? 'IDENTITY_VERIFIED' : 'IDENTITY_REVOKED', targetUid, { reason });
+    return res.json({ ok: true, isVerified: verified });
+  });
+
+  app.get('/api/v1/debati/admin/policies', deps.requireAuth, requireDebatiPermission('settings'), async (_req: Request, res: Response) => {
+    const snap = await deps.db().collection('debati_policies').orderBy('version', 'desc').limit(30).get().catch(() => null);
+    const policies = snap ? snap.docs.map((d) => ({ id: d.id, ...d.data() })) : [];
+    return res.json({ policies });
+  });
+
+  app.post('/api/v1/debati/admin/policies', deps.requireAuth, requireDebatiPermission('settings'), async (req: Request, res: Response) => {
+    const ctx = (req as Request & { debatiCtx?: { uid: string; identity: PublicZeriIdentity } }).debatiCtx!;
+    const title = clip((req.body ?? {}).title, 140);
+    const bodyText = clip((req.body ?? {}).body, 6000);
+    if (title.length < 4 || bodyText.length < 15) {
+      return res.status(400).json({ error: 'Titulli dhe përmbajtja e politikës janë të detyrueshme.' });
+    }
+    const existing = await deps.db().collection('debati_policies').limit(50).get();
+    const nextVersion = existing.docs.reduce((mx, d) => Math.max(mx, Number(d.data().version) || 0), 0) + 1;
+    const docData = {
+      version: nextVersion,
+      title,
+      body: bodyText,
+      publishedBy: ctx.uid,
+      publishedByName: ctx.identity.name,
+      publishedAt: new Date().toISOString(),
+    };
+    const created = await deps.db().collection('debati_policies').add(docData);
+    await logDebatiAudit(ctx.uid, ctx.identity.name, 'POLICY_VERSIONED', created.id, { version: nextVersion, title });
+    return res.status(201).json({ ok: true, policy: { id: created.id, ...docData } });
+  });
+
+  app.post('/api/v1/debati/admin/privacy/export/:targetUid', deps.requireAuth, requireDebatiPermission('users'), async (req: Request, res: Response) => {
+    const targetUid = req.params.targetUid;
+    if (!isSafeDocId(targetUid)) return res.status(400).json({ error: 'UID i pavlefshëm.' });
+    const ctx = (req as Request & { debatiCtx?: { uid: string; identity: PublicZeriIdentity } }).debatiCtx!;
+    const userSnap = await deps.db().collection('users').doc(targetUid).get();
+    if (!userSnap.exists) return res.status(404).json({ error: 'Përdoruesi nuk u gjet.' });
+    const [postsSnap, memSnap, bmSnap, appealsSnap] = await Promise.all([
+      deps.db().collection('forumPosts').where('authorId', '==', targetUid).limit(100).get(),
+      deps.db().collection('debati_group_members').where('userId', '==', targetUid).limit(100).get(),
+      deps.db().collection('debati_bookmarks').where('userId', '==', targetUid).limit(100).get(),
+      deps.db().collection('debati_appeals').where('userId', '==', targetUid).limit(50).get(),
+    ]);
+    await logDebatiAudit(ctx.uid, ctx.identity.name, 'PRIVACY_EXPORT', targetUid, {
+      posts: postsSnap.size,
+      groups: memSnap.size,
+    });
+    return res.json({
+      exportedAt: new Date().toISOString(),
+      identity: projectAuthoritativeIdentity(targetUid, userSnap.data() as Record<string, unknown>),
+      counts: {
+        posts: postsSnap.size,
+        groupMemberships: memSnap.size,
+        bookmarks: bmSnap.size,
+        appeals: appealsSnap.size,
+      },
+      posts: postsSnap.docs.map((d) => ({ id: d.id, content: d.data().content, createdAt: d.data().createdAt })),
+      groupMemberships: memSnap.docs.map((d) => ({ groupId: d.data().groupId, role: d.data().role, status: d.data().status })),
+    });
   });
 
   app.get('/api/v1/debati/admin/users', deps.requireAuth, requireDebatiPermission('users'), async (req: Request, res: Response) => {

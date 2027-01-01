@@ -1182,3 +1182,81 @@ export async function redeemGroupInvite(code: string): Promise<{ groupId: string
   if (!res.ok || !res.data) throw new Error(res.error || 'Ftesa nuk u pranua.');
   return { groupId: res.data.groupId, status: res.data.status };
 }
+
+/* ───────────────────────── P5: Admin Control Center (24 Modules, Bulk, SLA, Hash-Chain Audit) ───────────────────────── */
+
+export interface DebatiAdminSla {
+  slaHoursTarget: number;
+  compliancePct: number;
+  openReports: number;
+  resolvedReports: number;
+  overdueReports: number;
+  openAppeals: number;
+  overdueAppeals: number;
+  pendingAds: number;
+  computedAt: string;
+}
+
+export interface DebatiAuditChainVerification {
+  valid: boolean;
+  total: number;
+  brokenAtSeq: number | null;
+  latestHash: string;
+}
+
+export interface DebatiContentPolicy {
+  id: string;
+  version: number;
+  title: string;
+  body: string;
+  publishedBy: string;
+  publishedByName: string;
+  publishedAt: string;
+}
+
+export async function adminFetchSla(): Promise<DebatiAdminSla> {
+  const res = await apiJson<DebatiAdminSla>('/api/v1/debati/admin/sla');
+  if (!res.ok || !res.data) throw new Error(res.error || 'Metrikat SLA nuk u ngarkuan.');
+  return res.data;
+}
+
+export async function adminVerifyAuditChain(): Promise<DebatiAuditChainVerification> {
+  const res = await apiJson<DebatiAuditChainVerification>('/api/v1/debati/admin/audit-logs/verify');
+  if (!res.ok || !res.data) throw new Error(res.error || 'Verifikimi i zinxhirit audit dështoi.');
+  return res.data;
+}
+
+export async function adminBulkModeration(
+  action: 'resolve_reports' | 'hide_posts' | 'restore_posts' | 'hide_stories' | 'quarantine_reels',
+  ids: string[],
+): Promise<{ processed: number; failed: string[] }> {
+  const res = await apiJson<{ ok: boolean; processed: number; failed: string[] }>(
+    '/api/v1/debati/admin/moderation/bulk',
+    'POST',
+    { action, ids },
+  );
+  if (!res.ok || !res.data) throw new Error(res.error || 'Veprimi masiv dështoi.');
+  return { processed: res.data.processed, failed: res.data.failed };
+}
+
+export async function adminVerifyIdentity(targetUid: string, verified: boolean, reason = ''): Promise<void> {
+  const res = await apiJson(`/api/v1/debati/admin/users/${encodeURIComponent(targetUid)}/verify`, 'POST', { verified, reason });
+  if (!res.ok) throw new Error(res.error || 'Statusi i verifikimit nuk u përditësua.');
+}
+
+export async function adminFetchPolicies(): Promise<DebatiContentPolicy[]> {
+  const res = await apiJson<{ policies: DebatiContentPolicy[] }>('/api/v1/debati/admin/policies');
+  return res.ok && res.data ? res.data.policies : [];
+}
+
+export async function adminPublishPolicy(title: string, body: string): Promise<DebatiContentPolicy> {
+  const res = await apiJson<{ ok: boolean; policy: DebatiContentPolicy }>('/api/v1/debati/admin/policies', 'POST', { title, body });
+  if (!res.ok || !res.data?.policy) throw new Error(res.error || 'Politika nuk u publikua.');
+  return res.data.policy;
+}
+
+export async function adminExportCitizenData(targetUid: string): Promise<Record<string, unknown>> {
+  const res = await apiJson<Record<string, unknown>>(`/api/v1/debati/admin/privacy/export/${encodeURIComponent(targetUid)}`, 'POST', {});
+  if (!res.ok || !res.data) throw new Error(res.error || 'Eksporti i të dhënave dështoi.');
+  return res.data;
+}

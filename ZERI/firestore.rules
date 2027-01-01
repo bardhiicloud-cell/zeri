@@ -1452,6 +1452,16 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /debati_audit_meta/{docId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    match /debati_policies/{policyId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
     match /debati_drafts/{draftId} {
       allow read, write: if false;
     }

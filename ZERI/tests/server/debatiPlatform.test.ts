@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Firestore } from 'firebase-admin/firestore';
 import {
+  computeAuditEntryHash,
   hasDebatiPermission,
   projectAuthoritativeIdentity,
   rankDebatiAd,
@@ -11,6 +12,7 @@ import {
   scoreFeedPost,
   toUsername,
   validateGroupHierarchy,
+  verifyAuditHashChain,
 } from '../../server/debatiPlatform';
 import { registerDirectMessageRoutes } from '../../server/directMessages';
 import { registerForumPeopleRoutes } from '../../server/forumPeople';
@@ -1826,5 +1828,115 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     expect((await api('/api/v1/debati/ads/campaigns', { method: 'POST', uid: 'biz_dukagjini', body: { headline: 'ab' } })).status).toBe(400);
     expect((await api(`/api/v1/debati/ads/campaigns/${longId}`, { method: 'PATCH', uid: 'biz_dukagjini', body: { action: 'pause' } })).status).toBe(400);
     expect((await api('/api/v1/debati/ads/campaigns/no_camp', { method: 'PATCH', uid: 'biz_dukagjini', body: { action: 'pause' } })).status).toBe(403);
+  });
+
+  it('Phase P5: Admin Control Center (bulk moderation, SLA metrics, identity verify, versioned policies, GDPR export & SHA-256 hash-chain audit)', async () => {
+    const longId = 'a'.repeat(130);
+
+    // 1. Pure SHA-256 hash-chain verification + tamper detection + legacy/fallback branches
+    const e1 = { seq: 1, prevHash: 'GENESIS', actorUid: 'admin_zeri', action: 'TEST_1', targetId: 't1', createdAt: '2027-01-01T00:00:00Z', detail: {} };
+    const h1 = computeAuditEntryHash(e1);
+    const e2 = { seq: 2, prevHash: h1, actorUid: 'admin_zeri', action: 'TEST_2', targetId: 't2', createdAt: '2027-01-01T00:01:00Z', detail: { ok: true } };
+    const h2 = computeAuditEntryHash(e2);
+    expect(computeAuditEntryHash({ actorUid: '', action: '', targetId: '', createdAt: '' })).toHaveLength(64);
+    expect(verifyAuditHashChain([{ actorUid: 'u', action: 'LEGACY', targetId: 'x', createdAt: '' }, { ...e1, entryHash: h1 }, { ...e2, entryHash: h2 }]).valid).toBe(true);
+    expect(verifyAuditHashChain([{ ...e1, entryHash: h1 }, { ...e2, action: 'TAMPERED', entryHash: h2 }])).toMatchObject({ valid: false, brokenAtSeq: 2 });
+    expect(verifyAuditHashChain([{ ...e1, prevHash: 'WRONG', entryHash: h1 }])).toMatchObject({ valid: false, brokenAtSeq: 1 });
+
+    // 2. Server-side Bulk Moderation (reports, posts, stories, reels, failed missing ID, 400 invalid, 403 non-staff)
+    await fs.collection('forumReports').doc('rep_p5_1').set({ status: 'open', createdAt: new Date(Date.now() - 48 * 3600_000).toISOString() });
+    await fs.collection('forumReports').doc('rep_p5_ts').set({ status: 'open', createdAt: { toMillis: () => Date.now() - 36 * 3600_000 } });
+    await fs.collection('forumReports').doc('rep_p5_bad').set({ status: 'open', createdAt: 'not-a-date' });
+    await fs.collection('forumReports').doc('rep_p5_num').set({ status: 'open', createdAt: 12345 });
+    await fs.collection('debati_appeals').doc('app_p5_old').set({ status: 'pending', createdAt: new Date(Date.now() - 48 * 3600_000).toISOString() });
+    await fs.collection('forumStories').doc('story_p5_1').set({ isHidden: false });
+    await fs.collection('forumReels').doc('reel_p5_1').set({ isHidden: false });
+
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'cit_driton', body: { action: 'resolve_reports', ids: ['rep_p5_1'] } })).status).toBe(403);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'invalid', ids: ['rep_p5_1'] } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'resolve_reports', ids: [] } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'resolve_reports' } })).status).toBe(400);
+
+    const bulkRep = await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'resolve_reports', ids: ['rep_p5_1', 'missing_rep'] } });
+    expect(bulkRep.status).toBe(200);
+    expect(bulkRep.json.processed).toBe(1);
+    expect(bulkRep.json.failed).toEqual(['missing_rep']);
+
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'hide_posts', ids: [createdPostId] } })).json.processed).toBe(1);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'restore_posts', ids: [createdPostId] } })).json.processed).toBe(1);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'hide_stories', ids: ['story_p5_1'] } })).json.processed).toBe(1);
+    expect((await api('/api/v1/debati/admin/moderation/bulk', { method: 'POST', uid: 'admin_zeri', body: { action: 'quarantine_reels', ids: ['reel_p5_1'] } })).json.processed).toBe(1);
+
+    // 3. Live SLA Compliance Metrics
+    expect((await api('/api/v1/debati/admin/sla', { uid: 'cit_driton' })).status).toBe(403);
+    const slaRes = await api('/api/v1/debati/admin/sla', { uid: 'admin_zeri' });
+    expect(slaRes.status).toBe(200);
+    expect(slaRes.json.slaHoursTarget).toBe(24);
+    expect(slaRes.json.overdueReports).toBeGreaterThanOrEqual(1);
+    expect(slaRes.json.overdueAppeals).toBeGreaterThanOrEqual(1);
+
+    // 4. Identity & Verification toggle
+    expect((await api(`/api/v1/debati/admin/users/${longId}/verify`, { method: 'POST', uid: 'admin_zeri', body: { verified: true } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/users/no_user/verify', { method: 'POST', uid: 'admin_zeri', body: { verified: true } })).status).toBe(404);
+    const verOn = await api('/api/v1/debati/admin/users/cit_driton/verify', { method: 'POST', uid: 'admin_zeri', body: { verified: true } });
+    expect(verOn.status).toBe(200);
+    expect(verOn.json.isVerified).toBe(true);
+    const verOff = await api('/api/v1/debati/admin/users/cit_driton/verify', { method: 'POST', uid: 'admin_zeri', body: { verified: false } });
+    expect(verOff.status).toBe(200);
+    expect(verOff.json.isVerified).toBe(false);
+
+    // 5. Versioned Content Policies
+    expect((await api('/api/v1/debati/admin/policies', { method: 'POST', uid: 'mod_besa', body: { title: 'Test', body: 'Test policy body 123456' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/admin/policies', { method: 'POST', uid: 'admin_zeri', body: { title: 'a', body: 'short' } })).status).toBe(400);
+    const pol1 = await api('/api/v1/debati/admin/policies', {
+      method: 'POST',
+      uid: 'admin_zeri',
+      body: { title: 'Rregullorja e Komunitetit 2027', body: 'Respekti reciprok dhe transparenca publike janë të detyrueshme.' },
+    });
+    expect(pol1.status).toBe(201);
+    expect(pol1.json.policy.version).toBe(1);
+    const pol2 = await api('/api/v1/debati/admin/policies', {
+      method: 'POST',
+      uid: 'admin_zeri',
+      body: { title: 'Rregullorja e Komunitetit 2027 v2', body: 'Përditësim i rregullave për Reels dhe Stories 24h.' },
+    });
+    expect(pol2.status).toBe(201);
+    expect(pol2.json.policy.version).toBe(2);
+    const polList = await api('/api/v1/debati/admin/policies', { uid: 'admin_zeri' });
+    expect(polList.status).toBe(200);
+    expect(polList.json.policies.length).toBeGreaterThanOrEqual(2);
+
+    // 6. GDPR / Statutory Data Export
+    expect((await api('/api/v1/debati/admin/privacy/export/cit_arta', { method: 'POST', uid: 'cit_driton', body: {} })).status).toBe(403);
+    expect((await api(`/api/v1/debati/admin/privacy/export/${longId}`, { method: 'POST', uid: 'admin_zeri', body: {} })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/privacy/export/no_user', { method: 'POST', uid: 'admin_zeri', body: {} })).status).toBe(404);
+    const expRes = await api('/api/v1/debati/admin/privacy/export/cit_arta', { method: 'POST', uid: 'admin_zeri', body: {} });
+    expect(expRes.status).toBe(200);
+    expect(expRes.json.identity.uid).toBe('cit_arta');
+    expect(expRes.json.counts.posts).toBeGreaterThanOrEqual(1);
+
+    // 7. Live SHA-256 Hash-Chain Verification over real Firestore audit log
+    expect((await api('/api/v1/debati/admin/audit-logs/verify', { uid: 'cit_driton' })).status).toBe(403);
+    const verifyRes = await api('/api/v1/debati/admin/audit-logs/verify', { uid: 'admin_zeri' });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.json.valid).toBe(true);
+    expect(verifyRes.json.total).toBeGreaterThanOrEqual(8);
+    expect(verifyRes.json.brokenAtSeq).toBeNull();
+
+    // 8. Admin negative validation & protection branches
+    expect((await api('/api/v1/debati/admin/campaigns/c1/decision', { method: 'POST', uid: 'admin_zeri', body: { decision: 'bad' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/roles', { method: 'POST', uid: 'admin_zeri', body: { uid: 'cit_driton', role: 'invalid_role' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/roles', { method: 'POST', uid: 'admin_zeri', body: { uid: 'a/b', role: 'moderator' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/appeals/a1/resolve', { method: 'POST', uid: 'admin_zeri', body: { status: 'bad' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/admin/groups/${longId}/restrict`, { method: 'POST', uid: 'admin_zeri', body: { restricted: true } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/broadcast', { method: 'POST', uid: 'admin_zeri', body: { title: 'a', message: 'b' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/users/admin_zeri/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'ban' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/admin/users/no_user/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'ban' } })).status).toBe(404);
+    expect((await api('/api/v1/debati/admin/users/cit_driton/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'bad' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/admin/moderation/unknown/${createdPostId}`, { method: 'POST', uid: 'admin_zeri', body: { action: 'hide' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/admin/moderation/post/${longId}`, { method: 'POST', uid: 'admin_zeri', body: { action: 'hide' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/moderation/story/story_p5_1', { method: 'POST', uid: 'admin_zeri', body: { action: 'restore' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/broadcast', { method: 'POST', uid: 'admin_zeri', body: { title: 'Njoftim Komunal', message: 'Njoftim zyrtar për qytetarët e Prishtinës.', municipality: 'Prishtinë' } })).status).toBe(201);
+    expect((await api(`/api/v1/debati/admin/groups/${rootGroupId}/restrict`, { method: 'POST', uid: 'admin_zeri', body: { restricted: false } })).status).toBe(200);
   });
 });

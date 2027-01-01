@@ -3,39 +3,59 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  BadgeCheck,
   BarChart3,
   Bell,
+  BookOpen,
   CheckCircle2,
+  Database,
   FileText,
   Film,
   FolderTree,
+  Globe,
+  KeyRound,
+  Lock,
   Megaphone,
+  MessageSquare,
   RefreshCw,
   Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  Sliders,
+  Sparkles,
   Users,
+  Video,
   XCircle,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
 import {
   adminAssignRole,
+  adminBulkModeration,
   adminDecideCampaign,
+  adminExportCitizenData,
   adminFetchAuditLogs,
+  adminFetchPolicies,
   adminFetchRoles,
+  adminFetchSla,
   adminModerationAction,
+  adminPublishPolicy,
   adminResolveAppeal,
   adminRestrictGroup,
   adminSendBroadcast,
   adminUpdateFlags,
   adminUserAction,
+  adminVerifyAuditChain,
+  adminVerifyIdentity,
   fetchDebatiAdminOverview,
   fetchDebatiAdminUsers,
   fetchDebatiGroups,
   type DebatiAdminOverview,
   type DebatiAdminRole,
+  type DebatiAdminSla,
+  type DebatiAuditChainVerification,
+  type DebatiContentPolicy,
   type DebatiFeatureFlags,
   type DebatiGroup,
   type DebatiIdentity,
@@ -52,26 +72,54 @@ interface Props {
 type AdminModuleId =
   | 'overview'
   | 'users'
-  | 'moderation'
+  | 'identity'
+  | 'posts'
+  | 'stories'
+  | 'reels'
   | 'groups'
-  | 'ads'
+  | 'moderation'
+  | 'reports'
   | 'media'
-  | 'notifications'
+  | 'comments'
+  | 'messaging_safety'
+  | 'ads'
   | 'analytics'
+  | 'municipalities'
+  | 'roles'
+  | 'security'
   | 'audit'
-  | 'settings';
+  | 'config'
+  | 'flags'
+  | 'notifications'
+  | 'support'
+  | 'policies'
+  | 'privacy';
 
-const MODULES: Array<{ id: AdminModuleId; label: string; perm: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'overview', label: 'A. Pasqyra Ekzekutive', perm: 'overview', icon: Activity },
-  { id: 'users', label: 'B. Përdoruesit & Rolet', perm: 'users', icon: Users },
-  { id: 'moderation', label: 'C. Moderimi & Ankesat', perm: 'moderation', icon: ShieldAlert },
-  { id: 'groups', label: 'D. Grupet & Hierarkia', perm: 'groups', icon: FolderTree },
-  { id: 'ads', label: 'E. Reklamat & Buxhetet', perm: 'ads', icon: Megaphone },
-  { id: 'media', label: 'F. Stories & Media', perm: 'media', icon: Film },
-  { id: 'notifications', label: 'G. Njoftimet Publike', perm: 'notifications', icon: Bell },
-  { id: 'analytics', label: 'H. Analitika e Rrjetit', perm: 'analytics', icon: BarChart3 },
-  { id: 'audit', label: 'I. Regjistri i Auditimit', perm: 'audit', icon: FileText },
-  { id: 'settings', label: 'J. Cilësimet & Modulet', perm: 'settings', icon: Settings },
+const MODULES: Array<{ id: AdminModuleId; num: number; label: string; perm: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'overview', num: 1, label: 'Executive Overview', perm: 'overview', icon: Activity },
+  { id: 'users', num: 2, label: 'User Management', perm: 'users', icon: Users },
+  { id: 'identity', num: 3, label: 'Identity & Verification', perm: 'users', icon: BadgeCheck },
+  { id: 'posts', num: 4, label: 'Posts Management', perm: 'moderation', icon: FileText },
+  { id: 'stories', num: 5, label: 'Stories Management', perm: 'media', icon: Sparkles },
+  { id: 'reels', num: 6, label: 'Reels Management', perm: 'media', icon: Video },
+  { id: 'groups', num: 7, label: 'Groups Management', perm: 'groups', icon: FolderTree },
+  { id: 'moderation', num: 8, label: 'Community Moderation', perm: 'moderation', icon: ShieldAlert },
+  { id: 'reports', num: 9, label: 'Reports & Appeals', perm: 'moderation', icon: AlertTriangle },
+  { id: 'media', num: 10, label: 'Media Management', perm: 'media', icon: Film },
+  { id: 'comments', num: 11, label: 'Comments & Discussions', perm: 'moderation', icon: MessageSquare },
+  { id: 'messaging_safety', num: 12, label: 'Messaging Safety', perm: 'moderation', icon: Lock },
+  { id: 'ads', num: 13, label: 'Advertising Management', perm: 'ads', icon: Megaphone },
+  { id: 'analytics', num: 14, label: 'Analytics & Insights', perm: 'analytics', icon: BarChart3 },
+  { id: 'municipalities', num: 15, label: 'Municipality Management', perm: 'notifications', icon: Globe },
+  { id: 'roles', num: 16, label: 'Roles & Permissions', perm: 'roles', icon: KeyRound },
+  { id: 'security', num: 17, label: 'Security Center', perm: 'audit', icon: ShieldCheck },
+  { id: 'audit', num: 18, label: 'Audit Logs (SHA-256)', perm: 'audit', icon: FileText },
+  { id: 'config', num: 19, label: 'System Configuration', perm: 'settings', icon: Sliders },
+  { id: 'flags', num: 20, label: 'Feature Flags', perm: 'settings', icon: Settings },
+  { id: 'notifications', num: 21, label: 'Notifications', perm: 'notifications', icon: Bell },
+  { id: 'support', num: 22, label: 'Support Center & SLA', perm: 'moderation', icon: Activity },
+  { id: 'policies', num: 23, label: 'Content Policies', perm: 'settings', icon: BookOpen },
+  { id: 'privacy', num: 24, label: 'Data & Privacy Mgmt', perm: 'users', icon: Database },
 ];
 
 const ROLE_OPTIONS: Array<{ id: string; label: string }> = [
@@ -118,9 +166,17 @@ export function DebatiAdminCenter({
   const [bcMsg, setBcMsg] = useState('');
   const [bcMuni, setBcMuni] = useState('all');
 
-  // Module I: Audit Logs
-  const [auditLogs, setAuditLogs] = useState<Array<{ id: string; actorUid: string; actorName: string; action: string; targetId: string; createdAt: string }>>([]);
+  // Module I: Audit Logs + P5 Hash-Chain, SLA, Policies, Privacy Export & Bulk Quarantine
+  const [auditLogs, setAuditLogs] = useState<Array<{ id: string; seq?: number; entryHash?: string; actorUid: string; actorName: string; action: string; targetId: string; createdAt: string }>>([]);
   const [auditFilter, setAuditFilter] = useState('');
+  const [auditChainStatus, setAuditChainStatus] = useState<DebatiAuditChainVerification | null>(null);
+  const [sla, setSla] = useState<DebatiAdminSla | null>(null);
+  const [policies, setPolicies] = useState<DebatiContentPolicy[]>([]);
+  const [policyTitle, setPolicyTitle] = useState('');
+  const [policyBody, setPolicyBody] = useState('');
+  const [privacyUid, setPrivacyUid] = useState('');
+  const [privacyExportPreview, setPrivacyExportPreview] = useState<string | null>(null);
+  const [bulkIdsInput, setBulkIdsInput] = useState('');
   const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
   const [bulkProcessing, setBulkProcessing] = useState(false);
 
@@ -133,8 +189,12 @@ export function DebatiAdminCenter({
     setLoading(true);
     setAccessDenied(null);
     try {
-      const data = await fetchDebatiAdminOverview();
+      const [data, slaData] = await Promise.all([
+        fetchDebatiAdminOverview(),
+        adminFetchSla().catch(() => null),
+      ]);
       setOverview(data);
+      if (slaData) setSla(slaData);
     } catch (err) {
       setAccessDenied((err as Error)?.message || 'Qasja në Admin Debati është e kufizuar vetëm për stafin e autorizuar.');
     } finally {
@@ -153,15 +213,19 @@ export function DebatiAdminCenter({
 
   useEffect(() => {
     if (!adminRole) return;
-    if (activeModule === 'users' && canAccess('users')) {
+    if ((activeModule === 'users' || activeModule === 'identity' || activeModule === 'roles' || activeModule === 'privacy') && canAccess('users')) {
       void fetchDebatiAdminUsers(userQuery).then(setUsers).catch(() => {});
       if (canAccess('roles')) void adminFetchRoles().then(setRolesList).catch(() => {});
     }
     if (activeModule === 'groups' && canAccess('groups')) {
       void fetchDebatiGroups().then((r) => setAllGroups(r.groups)).catch(() => {});
     }
-    if (activeModule === 'audit' && canAccess('audit')) {
+    if ((activeModule === 'audit' || activeModule === 'security') && canAccess('audit')) {
       void adminFetchAuditLogs().then(setAuditLogs).catch(() => {});
+      void adminVerifyAuditChain().then(setAuditChainStatus).catch(() => {});
+    }
+    if (activeModule === 'policies' && canAccess('settings')) {
+      void adminFetchPolicies().then(setPolicies).catch(() => {});
     }
   }, [activeModule, adminRole, canAccess, userQuery]);
 
@@ -205,7 +269,7 @@ export function DebatiAdminCenter({
           </p>
         </div>
 
-        <nav className="space-y-1">
+        <nav className="max-h-[62vh] space-y-0.5 overflow-y-auto pr-1">
           {MODULES.filter((m) => canAccess(m.perm)).map((m) => {
             const Icon = m.icon;
             return (
@@ -213,13 +277,14 @@ export function DebatiAdminCenter({
                 key={m.id}
                 type="button"
                 onClick={() => setActiveModule(m.id)}
-                className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold transition ${
+                className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-1.5 text-left text-[11.5px] font-semibold transition ${
                   activeModule === m.id
                     ? 'bg-blue-600 text-white shadow-2xs'
                     : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <span className="w-4 shrink-0 text-[10px] opacity-65">{m.num}.</span>
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{m.label}</span>
               </button>
             );
@@ -286,18 +351,113 @@ export function DebatiAdminCenter({
             </div>
 
             <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs dark:border-emerald-500/20 dark:bg-emerald-500/10">
-              <div className="flex items-center gap-2 font-bold text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4" /> Shëndeti i Sistemit & Privatësia e Mesazheve
+              <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-emerald-800 dark:text-emerald-300">
+                <span className="inline-flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4" /> Shëndeti i Sistemit, SLA (24h) & Privatësia e Mesazheve
+                </span>
+                {sla && (
+                  <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                    SLA Compliance: {sla.compliancePct}% · Overdue: {sla.overdueReports + sla.overdueAppeals}
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-slate-600 dark:text-slate-300">
-                API e Debatit: Aktive · Identiteti Qendror Zëri: I sinkronizuar · Mesazhet private 1:1 janë të izoluara dhe nuk ekspozohen në asnjë panel administrativ.
+                24 Module Enterprise Aktive · Identiteti Qendror Zëri: I sinkronizuar · Audit Log: Append-only me SHA-256 Hash-Chain · Mesazhet private 1:1 nuk ekspozohen.
               </p>
             </div>
           </div>
         )}
 
-        {/* MODULE B: USER MANAGEMENT & DEBATI RBAC ROLES */}
-        {activeModule === 'users' && (
+        {/* MODULE 3: IDENTITY & VERIFICATION */}
+        {activeModule === 'identity' && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="font-bold text-slate-900 dark:text-white">Verifikimi i Identitetit Qytetar (Blue Tick)</h3>
+            <p className="mt-1 text-slate-500">Miratoni ose revokoni shenjën e verifikimit me regjistrim të detyrueshëm në Audit Log (SHA-256).</p>
+            <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+              {users.map((u) => (
+                <div key={u.uid} className="flex items-center justify-between py-2.5">
+                  <div className="flex items-center gap-2">
+                    <DebatiAvatar name={u.name} src={u.avatar} size="sm" />
+                    <div>
+                      <div className="flex items-center gap-1 font-bold text-slate-900 dark:text-white">
+                        {u.name} {u.isVerified && <DebatiVerifiedTick size={13} />}
+                      </div>
+                      <div className="text-[11px] text-slate-500">@{u.username} · {u.municipality}</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await adminVerifyIdentity(u.uid, !u.isVerified);
+                      setUsers(await fetchDebatiAdminUsers(userQuery));
+                      toast.success(u.isVerified ? 'Verifikimi u revokua.' : 'Qytetari u verifikua zyrtarisht.');
+                    }}
+                    className={`rounded-lg px-3 py-1 text-[11px] font-semibold ${
+                      u.isVerified ? 'border border-rose-300 text-rose-700 dark:border-rose-500/40 dark:text-rose-300' : 'bg-blue-600 text-white'
+                    }`}
+                  >
+                    {u.isVerified ? 'Revoko Verifikimin' : 'Verifiko Identitetin'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MODULES 4, 5, 6, 11, 12: POSTS / STORIES / REELS / COMMENTS / MESSAGING SAFETY */}
+        {(activeModule === 'posts' || activeModule === 'stories' || activeModule === 'reels' || activeModule === 'comments' || activeModule === 'messaging_safety') && (
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="font-bold text-slate-900 dark:text-white">
+              Veprime Masive Server-Side ({MODULES.find((m) => m.id === activeModule)?.label})
+            </h3>
+            <p className="text-slate-500">
+              Vendosni ID-të të ndara me presje (maks. 50) për moderim masiv atomik me gjurmim SHA-256 në Audit Log.
+            </p>
+            <textarea
+              rows={3}
+              value={bulkIdsInput}
+              onChange={(e) => setBulkIdsInput(e.target.value)}
+              placeholder="p.sh. id_1, id_2, id_3..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-950"
+            />
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ['hide_posts', 'Fshih Postimet (Bulk)'],
+                  ['restore_posts', 'Rikthe Postimet (Bulk)'],
+                  ['hide_stories', 'Hiq Stories 24h (Bulk)'],
+                  ['quarantine_reels', 'Karantino Reels (Bulk)'],
+                ] as const
+              ).map(([act, lbl]) => (
+                <button
+                  key={act}
+                  type="button"
+                  disabled={bulkProcessing}
+                  onClick={async () => {
+                    const ids = bulkIdsInput.split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+                    if (ids.length === 0) return toast.error('Shkruani të paktën një ID.');
+                    setBulkProcessing(true);
+                    try {
+                      const res = await adminBulkModeration(act, ids);
+                      setBulkIdsInput('');
+                      toast.success(`U përpunuan ${res.processed} elemente (${res.failed.length} të dështuara).`);
+                    } catch (e) {
+                      toast.error((e as Error).message);
+                    } finally {
+                      setBulkProcessing(false);
+                    }
+                  }}
+                  className="rounded-xl bg-slate-900 px-3 py-1.5 font-semibold text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-blue-600"
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MODULE B / 16: USER MANAGEMENT & DEBATI RBAC ROLES */}
+        {(activeModule === 'users' || activeModule === 'roles') && (
           <div className="space-y-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
               <div className="relative">
@@ -429,9 +589,29 @@ export function DebatiAdminCenter({
           </div>
         )}
 
-        {/* MODULE C: CONTENT MODERATION & APPEALS */}
-        {activeModule === 'moderation' && overview && (
+        {/* MODULE C / 9 / 22: CONTENT MODERATION, REPORTS, APPEALS & SLA */}
+        {(activeModule === 'moderation' || activeModule === 'reports' || activeModule === 'support') && overview && (
           <div className="space-y-4">
+            {sla && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-slate-500">SLA Compliance (24h)</div>
+                  <div className="mt-1 text-lg font-black text-emerald-600">{sla.compliancePct}%</div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-slate-500">Raportime të Hapura</div>
+                  <div className="mt-1 text-lg font-black text-slate-900 dark:text-white">{sla.openReports}</div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-slate-500">Tejkalim SLA (&gt;24h)</div>
+                  <div className="mt-1 text-lg font-black text-rose-600">{sla.overdueReports + sla.overdueAppeals}</div>
+                </div>
+                <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900">
+                  <div className="text-slate-500">Ankesa në Pritje</div>
+                  <div className="mt-1 text-lg font-black text-amber-600">{sla.openAppeals}</div>
+                </div>
+              </div>
+            )}
             <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-slate-900 dark:text-white">Raportimet e Përmbajtjes ({overview.reports.length})</h3>
@@ -442,12 +622,10 @@ export function DebatiAdminCenter({
                     onClick={async () => {
                       setBulkProcessing(true);
                       try {
-                        await Promise.all(
-                          selectedReportIds.map((rid) => adminModerationAction('report', rid, 'resolve')),
-                        );
+                        const res = await adminBulkModeration('resolve_reports', selectedReportIds);
                         setSelectedReportIds([]);
                         await refreshOverview();
-                        toast.success('Raportimet e zgjedhura u shënuan të shqyrtuara.');
+                        toast.success(`${res.processed} raportime u zgjidhën masivisht në server.`);
                       } finally {
                         setBulkProcessing(false);
                       }
@@ -716,8 +894,8 @@ export function DebatiAdminCenter({
           </div>
         )}
 
-        {/* MODULE G: NOTIFICATION BROADCASTS */}
-        {activeModule === 'notifications' && (
+        {/* MODULE G / 15 / 21: NOTIFICATION BROADCASTS & MUNICIPALITIES */}
+        {(activeModule === 'notifications' || activeModule === 'municipalities') && (
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
             <h3 className="font-bold text-slate-900 dark:text-white">Dërgo Njoftim Zyrtar në Debatin Qytetar</h3>
             <input
@@ -793,8 +971,8 @@ export function DebatiAdminCenter({
           </div>
         )}
 
-        {/* MODULE I: AUDIT LOGS */}
-        {activeModule === 'audit' && (() => {
+        {/* MODULE 17 & 18: SECURITY CENTER & AUDIT LOGS (SHA-256 HASH-CHAIN) */}
+        {(activeModule === 'audit' || activeModule === 'security') && (() => {
           const filteredLogs = auditFilter.trim()
             ? auditLogs.filter((l) =>
                 `${l.action} ${l.actorName} ${l.targetId}`.toLowerCase().includes(auditFilter.trim().toLowerCase()),
@@ -803,10 +981,30 @@ export function DebatiAdminCenter({
           return (
             <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-slate-900 dark:text-white">
-                  Regjistri i Pandryshueshëm i Auditimit ({filteredLogs.length})
-                </h3>
-                <div className="flex items-center gap-2">
+                <div>
+                  <h3 className="font-bold text-slate-900 dark:text-white">
+                    Regjistri i Pandryshueshëm i Auditimit — SHA-256 Hash-Chain ({filteredLogs.length})
+                  </h3>
+                  {auditChainStatus && (
+                    <p className={`mt-0.5 text-[11px] font-semibold ${auditChainStatus.valid ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      {auditChainStatus.valid
+                        ? `✓ Integriteti i Zinxhirit: 100% i verifikuar (${auditChainStatus.total} hyrje · hash: ${auditChainStatus.latestHash.slice(0, 14)}...)`
+                        : `⚠ Thyerje e zinxhirit në seq #${auditChainStatus.brokenAtSeq}`}
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const v = await adminVerifyAuditChain();
+                      setAuditChainStatus(v);
+                      toast.success(v.valid ? 'Zinxhiri SHA-256 u verifikua 100% i paprekur.' : 'U zbulua anomali në zinxhirin audit!');
+                    }}
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 font-semibold text-white"
+                  >
+                    Verifiko Hash-Chain
+                  </button>
                   <input
                     type="search"
                     value={auditFilter}
@@ -819,9 +1017,9 @@ export function DebatiAdminCenter({
                       type="button"
                       onClick={() => {
                         const csv = [
-                          'action,targetId,actorName,createdAt',
+                          'seq,action,targetId,actorName,createdAt,entryHash',
                           ...filteredLogs.map((l) =>
-                            [l.action, l.targetId, l.actorName, l.createdAt]
+                            [l.seq ?? '', l.action, l.targetId, l.actorName, l.createdAt, l.entryHash ?? '']
                               .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
                               .join(','),
                           ),
@@ -848,8 +1046,10 @@ export function DebatiAdminCenter({
                   filteredLogs.map((log) => (
                     <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                       <div>
+                        {typeof log.seq === 'number' && <span className="mr-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] dark:bg-slate-800">#{log.seq}</span>}
                         <span className="font-bold text-slate-900 dark:text-white">{log.action}</span>
                         <span className="ml-2 text-slate-500">Objekti: {log.targetId}</span>
+                        {log.entryHash && <span className="ml-2 font-mono text-[10px] text-emerald-600">{log.entryHash.slice(0, 10)}</span>}
                       </div>
                       <div className="text-[11px] text-slate-400">
                         Nga {log.actorName} · {formatRelativeSq(log.createdAt)}
@@ -862,8 +1062,8 @@ export function DebatiAdminCenter({
           );
         })()}
 
-        {/* MODULE J: SYSTEM SETTINGS & FEATURE FLAGS */}
-        {activeModule === 'settings' && flags && (
+        {/* MODULE 19 & 20: SYSTEM CONFIGURATION & FEATURE FLAGS */}
+        {(activeModule === 'config' || activeModule === 'flags') && flags && (
           <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
             <div>
               <h3 className="font-bold text-slate-900 dark:text-white">Kontrolli i Moduleve & Çelësat e Veçorive (Feature Flags)</h3>
@@ -903,6 +1103,95 @@ export function DebatiAdminCenter({
                 </label>
               ))}
             </div>
+          </div>
+        )}
+
+        {/* MODULE 23: CONTENT POLICIES (VERSIONED) */}
+        {activeModule === 'policies' && (
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="font-bold text-slate-900 dark:text-white">Politikat e Përmbajtjes & Versionimi Zyrtar</h3>
+            <div className="space-y-2">
+              <input
+                type="text"
+                value={policyTitle}
+                onChange={(e) => setPolicyTitle(e.target.value)}
+                placeholder="Titulli i politikës (p.sh. Rregullorja e Komunitetit 2027)..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+              />
+              <textarea
+                rows={4}
+                value={policyBody}
+                onChange={(e) => setPolicyBody(e.target.value)}
+                placeholder="Përmbajtja e plotë e politikës..."
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const created = await adminPublishPolicy(policyTitle.trim(), policyBody.trim());
+                    setPolicies((prev) => [created, ...prev]);
+                    setPolicyTitle('');
+                    setPolicyBody('');
+                    toast.success(`Politika v${created.version} u publikua dhe u auditua.`);
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  }
+                }}
+                className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white"
+              >
+                Publiko Version të Ri
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {policies.map((p) => (
+                <div key={p.id} className="py-2.5">
+                  <div className="flex items-center justify-between font-bold text-slate-900 dark:text-white">
+                    <span>v{p.version} — {p.title}</span>
+                    <span className="text-[11px] font-normal text-slate-400">{p.publishedByName} · {formatRelativeSq(p.publishedAt)}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{p.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* MODULE 24: DATA & PRIVACY MANAGEMENT (GDPR EXPORT) */}
+        {activeModule === 'privacy' && (
+          <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-xs dark:border-slate-800 dark:bg-slate-900">
+            <h3 className="font-bold text-slate-900 dark:text-white">Menaxhimi i të Dhënave & Eksporti Ligjor (GDPR)</h3>
+            <p className="text-slate-500">Eksportoni portofolin e të dhënave të një qytetari (identiteti, postimet, anëtarësimet) me gjurmim të plotë në Audit Log.</p>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={privacyUid}
+                onChange={(e) => setPrivacyUid(e.target.value)}
+                placeholder="UID i qytetarit..."
+                className="flex-1 rounded-xl border border-slate-200 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+              />
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!privacyUid.trim()) return;
+                  try {
+                    const data = await adminExportCitizenData(privacyUid.trim());
+                    setPrivacyExportPreview(JSON.stringify(data, null, 2));
+                    toast.success('Eksporti i të dhënave u gjenerua dhe u auditua.');
+                  } catch (e) {
+                    toast.error((e as Error).message);
+                  }
+                }}
+                className="rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white"
+              >
+                Eksporto JSON
+              </button>
+            </div>
+            {privacyExportPreview && (
+              <pre className="max-h-64 overflow-auto rounded-xl bg-slate-950 p-3 text-[11px] text-emerald-300">
+                {privacyExportPreview}
+              </pre>
+            )}
           </div>
         )}
       </section>
