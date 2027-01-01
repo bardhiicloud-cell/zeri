@@ -79,7 +79,7 @@ type Phase =
 
 export default function TrackIdPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [input, setInput] = useState(searchParams.get('id') || '');
+  const [input, setInput] = useState(searchParams.get('id') || searchParams.get('code') || '');
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const [scanningPhoto, setScanningPhoto] = useState(false);

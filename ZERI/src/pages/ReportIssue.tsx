@@ -389,10 +389,16 @@ export default function ReportIssue() {
   const [honeypotWebsite, setHoneypotWebsite] = useState('');
   const [mediaError, setMediaError] = useState(false);
   
-  // Form State
-  const [title, setTitle] = useState('');
+  // Form State (supports Zëri 1-Klik URL prefill: ?title=&category=&urgency=)
+  const [title, setTitle] = useState(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    return (params.get('title') || '').trim().slice(0, 140);
+  });
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('');
+  const [category, setCategory] = useState(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    return (params.get('category') || '').trim();
+  });
   const [topicCategory, setTopicCategory] = useState('');
   const [categorySearchTerm, setCategorySearchTerm] = useState('');
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
@@ -422,7 +428,12 @@ export default function ReportIssue() {
 
   const allCategories = combinedCategories;
   const groups = Array.from(new Set(allCategories.map(c => c.group || 'Të tjera')));
-  const [urgency, setUrgency] = useState<UrgentLevel>('Mesatare');
+  const [urgency, setUrgency] = useState<UrgentLevel>(() => {
+    const params = new URLSearchParams(routeLocation.search);
+    const raw = (params.get('urgency') || '').trim();
+    if (raw === 'Kritike' || raw === 'E lartë' || raw === 'Mesatare' || raw === 'E ulët') return raw;
+    return 'Mesatare';
+  });
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isAd, setIsAd] = useState(false);
   const [adLink, setAdLink] = useState('');

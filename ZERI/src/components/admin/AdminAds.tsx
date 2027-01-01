@@ -535,6 +535,45 @@ export default function AdminAds() {
         ))}
       </div>
 
+      {/* 8-Position Ad Performance Breakdown (AD_POSITIONS_*) */}
+      {activeTab === 'active' && (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {Object.keys(AD_POSITION_SPECS).map((posKey) => {
+            const slotAds = ads.filter((a) => a.position === posKey || (posKey === 'banner' && a.position === 'bottom'));
+            const slotViews = slotAds.reduce((s, a) => s + (Number(a.views) || 0), 0);
+            const slotClicks = slotAds.reduce((s, a) => s + (Number(a.clicks) || 0), 0);
+            const slotCtr = slotViews > 0 ? ((slotClicks / slotViews) * 100).toFixed(1) : '0.0';
+            const slotActive = slotAds.filter((a) => a.status === 'active').length;
+            return (
+              <button
+                key={posKey}
+                type="button"
+                onClick={() => {
+                  setSearchQuery(posKey);
+                  setCurrentPage(1);
+                }}
+                className="rounded-xl border border-slate-200/80 bg-white p-3 text-left transition hover:border-rose-300 dark:border-white/10 dark:bg-slate-900 dark:hover:border-rose-500/40"
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-[11px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    {posKey}
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    {slotActive} {dt('aktive')}
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                  {getAdPositionLabel(posKey)}
+                </p>
+                <p className="mt-1.5 font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                  {slotViews} · {slotClicks} · {slotCtr}%
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* TAB 1: ACTIVE ADS & MUNICIPALITY-SPECIFIC VIEW */}
       {activeTab === 'active' && (
         <div className="space-y-6">

@@ -29,6 +29,8 @@ import {
   getMunicipalityPhotoPosition,
 } from '../lib/municipalityPhotos';
 import { ALL_SCOPE, isSpecificScope, recordMatchesScope, scopeKey } from '../lib/municipalityScope';
+import { normalizeSearch } from '../lib/adminNav';
+import { resolveCivicIntent } from '../lib/civicIntentRouter';
 import AdBanner from '../components/AdBanner.tsx';
 import { CitizenRightsStrip } from '../components/CitizenRightsStrip';
 import { QuickAccessGrid } from '../components/dashboard/QuickAccessGrid';
@@ -207,13 +209,15 @@ export default function Dashboard() {
   ];
   const keyMunicipalities = muniSearchQuery.trim()
     ? KOSOVO_MUNICIPALITIES
-        .filter(name => name.toLocaleLowerCase('sq-AL').includes(muniSearchQuery.trim().toLocaleLowerCase('sq-AL')))
+        .filter(name => normalizeSearch(name).includes(normalizeSearch(muniSearchQuery)))
         .slice(0, 12)
         .map(name => ({
           name,
           code: DEFAULT_KEY_MUNICIPALITIES.find(m => m.name === name)?.code || name.slice(0, 2).toUpperCase(),
         }))
     : DEFAULT_KEY_MUNICIPALITIES;
+
+  const liveIntent = useMemo(() => resolveCivicIntent(topSearchQuery), [topSearchQuery]);
 
   // One lookup through dt() for every supported language, instead of a table
   // that only knew six of them and showed Albanian to the other fourteen.
@@ -236,29 +240,71 @@ export default function Dashboard() {
         form, hero and metrics now start immediately below the navigation.
       */}
       <div className="max-w-[1600px] mx-auto w-full px-3 sm:px-5 lg:px-8 2xl:px-10 py-3 sm:py-4 space-y-4 sm:space-y-5">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (topSearchQuery.trim()) navigate(`/detailed-registry?q=${encodeURIComponent(topSearchQuery.trim())}`);
-          }}
-          className="luxury-search mx-auto flex w-full max-w-3xl items-center gap-2 rounded-[24px] p-1.5 dark:border-white/10"
-        >
-          <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-600" />
-            <input
-              type="search"
-              placeholder={headerLabels.search}
-              value={topSearchQuery}
-              onChange={(event) => setTopSearchQuery(event.target.value)}
-              className="w-full pl-10 pr-3 py-2.5 bg-transparent text-base text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none"
-              aria-label={headerLabels.search}
-            />
-          </div>
-          <button type="submit" disabled={!topSearchQuery.trim()} aria-label={headerLabels.action} className="luxury-cta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-900 px-4 py-2.5 text-xs font-black text-white transition duration-200 hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100">
-            <Search className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">{headerLabels.action}</span>
-          </button>
-        </form>
+        <div className="mx-auto w-full max-w-3xl space-y-2">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (liveIntent) {
+                navigate(liveIntent.to);
+              } else if (topSearchQuery.trim()) {
+                navigate(`/detailed-registry?q=${encodeURIComponent(topSearchQuery.trim())}`);
+              }
+            }}
+            className="luxury-search flex w-full items-center gap-2 rounded-[24px] p-1.5 dark:border-white/10"
+          >
+            <div className="relative flex-1 min-w-0">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-blue-600" />
+              <input
+                type="search"
+                placeholder={headerLabels.search}
+                value={topSearchQuery}
+                onChange={(event) => setTopSearchQuery(event.target.value)}
+                className="w-full pl-10 pr-3 py-2.5 bg-transparent text-base text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none"
+                aria-label={headerLabels.search}
+              />
+            </div>
+            <button type="submit" disabled={!topSearchQuery.trim()} aria-label={headerLabels.action} className="luxury-cta inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-700 to-blue-900 px-4 py-2.5 text-xs font-black text-white transition duration-200 hover:brightness-110 disabled:opacity-40 disabled:hover:brightness-100">
+              <Search className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{headerLabels.action}</span>
+            </button>
+          </form>
+
+          {liveIntent && (
+            <div
+              role="region"
+              aria-label={dt('Veprim i shpejtë Zëri 1-Klik')}
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-blue-200/80 bg-white/95 px-4 py-3 shadow-sm dark:border-blue-500/30 dark:bg-slate-900/95"
+            >
+              <button
+                type="button"
+                onClick={() => navigate(liveIntent.to)}
+                className="flex items-start gap-2.5 text-left min-w-0 flex-1 group"
+              >
+                <span className="mt-0.5 shrink-0 rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-black text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
+                  {dt(liveIntent.badge)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-black text-slate-900 group-hover:text-blue-700 dark:text-white dark:group-hover:text-blue-300">
+                    {dt(liveIntent.title)}
+                  </span>
+                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                    {dt(liveIntent.subtitle)}
+                  </span>
+                </span>
+                <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-blue-600 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </button>
+              {liveIntent.secondary && (
+                <button
+                  type="button"
+                  onClick={() => navigate(liveIntent.secondary!.to)}
+                  className="shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  {dt(liveIntent.secondary.label)}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
 
         {isNationalScope ? (
           <NationalHero
