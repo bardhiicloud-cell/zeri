@@ -397,12 +397,13 @@ async function generateContentWithFallback(options: {
   fallbackModels?: string[];
 }) {
   const defaultModel = options.defaultModel || 'gemini-2.5-flash';
-  const models = options.fallbackModels || [
-    defaultModel,
-    'gemini-2.5-flash',
-    'gemini-2.5-flash',
-    'gemini-2.5-flash'
-  ];
+  const models = Array.from(
+    new Set(
+      options.fallbackModels && options.fallbackModels.length > 0
+        ? options.fallbackModels
+        : [defaultModel, 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
+    ),
+  );
 
   let lastError: any = null;
   for (const model of models) {

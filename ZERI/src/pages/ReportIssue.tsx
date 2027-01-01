@@ -16,6 +16,7 @@ import { UrgentLevel } from '../types';
 import { cn } from '../lib/utils';
 import { getAccountabilityDueDate, getAccountabilityProfile } from '../lib/accountability';
 import { MUNICIPAL_DIRECTORATES, SECTOR_CATALOG, LEVEL_LABEL, checkLocation, nearestMunicipality, sectorByName, sectorLabel, suggestSectors, type MunicipalDirectoratePreset } from '../lib/sectorCatalog';
+import { buildSmartReportAssist, resolveCanonicalSector } from '../lib/smartReportAssist';
 
 
 import { KOSOVO_MUNICIPALITIES, MUNICIPALITY_COORDINATES } from '../lib/constants';
@@ -394,6 +395,7 @@ export default function ReportIssue() {
   const [categorySearchTerm, setCategorySearchTerm] = useState('');
   const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false);
   const [showAllDirectorates, setShowAllDirectorates] = useState(false);
+  const [showAdvancedSector, setShowAdvancedSector] = useState(false);
   const categoryDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -631,55 +633,90 @@ export default function ReportIssue() {
 
   const analyzeWithAI = async () => {
     const targetMedia = mediaItems.find(m => m.type === 'image') ?? mediaItems.find(m => m.type === 'video');
-    if (!targetMedia) {
-      toast.error(dt("Ju lutem ngarkoni të paktën një foto ose video për t'u analizuar nga Gemini AI."));
-      return;
-    }
-
     setIsAnalyzing(true);
     try {
-      const scanResult = await scanMediaWithGemini({
-        file: targetMedia.file,
-        mediaType: targetMedia.type,
-        captureSource: targetMedia.captureSource,
-        flow: 'report',
-        context: {
-          title,
-          description,
-          municipality,
-          lat: coordinates[0],
-          lng: coordinates[1],
-        },
+      let scanResult: MediaVerificationResult | null = targetMedia?.scanInfo ?? null;
+
+      if (targetMedia && (!scanResult || scanResult.degraded)) {
+        scanResult = await scanMediaWithGemini({
+          file: targetMedia.file,
+          mediaType: targetMedia.type,
+          captureSource: targetMedia.captureSource,
+          flow: 'report',
+          context: {
+            title,
+            description,
+            municipality,
+            lat: coordinates[0],
+            lng: coordinates[1],
+          },
+        });
+
+        if (!scanResult.approved || scanResult.shouldDelete) {
+          if (targetMedia.url) URL.revokeObjectURL(targetMedia.url);
+          setMediaItems(prev => prev.filter(item => item.id !== targetMedia.id));
+          setAiRejectionAlerts(prev => [
+            { fileName: targetMedia.file.name, reason: scanResult!.reasonSq, code: scanResult!.rejectionCode },
+            ...prev.slice(0, 4),
+          ]);
+          toast.error(scanResult.reasonSq, { duration: 9000 });
+          return;
+        }
+      }
+
+      const assist = buildSmartReportAssist({
+        geminiResult: scanResult,
+        title,
+        description,
+        category,
+        topicCategory,
+        municipality,
+        address,
+        coordinates,
+        fileName: targetMedia?.file.name,
       });
 
-      if (!scanResult.approved || scanResult.shouldDelete) {
-        if (targetMedia.url) URL.revokeObjectURL(targetMedia.url);
-        setMediaItems(prev => prev.filter(item => item.id !== targetMedia.id));
-        setAiRejectionAlerts(prev => [
-          { fileName: targetMedia.file.name, reason: scanResult.reasonSq, code: scanResult.rejectionCode },
-          ...prev.slice(0, 4),
-        ]);
-        toast.error(scanResult.reasonSq, { duration: 9000 });
-        return;
+      if (assist.municipality && !municipality) setMunicipality(assist.municipality);
+      if (assist.topicId) setTopicCategory(assist.topicId);
+      if (assist.category) {
+        categoryAutoRef.current = false;
+        setCategory(assist.category);
       }
-
-      if (scanResult.degraded) {
-        toast.error(dt('Analiza AI nuk është e disponueshme tani. Plotësoni fushat vetë.'));
-      } else {
-        if (scanResult.suggestedTitle) setTitle(scanResult.suggestedTitle);
-        if (scanResult.suggestedDescription) setDescription(scanResult.suggestedDescription);
-        if (scanResult.suggestedCategory) setCategory(scanResult.suggestedCategory);
-        if (scanResult.suggestedUrgency) setUrgency(scanResult.suggestedUrgency);
-        setAiInsights({
-          authenticityScore: scanResult.authenticityScore,
-          forensicsReport: scanResult.forensicsSummary,
-          routingReason: scanResult.reasonSq,
-        });
-        toast.success(dt('Gemini AI verifikoi dëshminë dhe plotësoi detajet e raportit!'));
-      }
+      if (assist.title && (!title.trim() || assist.source === 'gemini')) setTitle(assist.title);
+      if (assist.description && (!description.trim() || assist.source === 'gemini')) setDescription(assist.description);
+      if (assist.urgency) setUrgency(assist.urgency);
+      setErrors(prev => ({
+        ...prev,
+        ...(assist.title ? { title: '' } : {}),
+        ...(assist.description ? { description: '' } : {}),
+        ...(assist.category ? { category: '' } : {}),
+        ...(assist.topicId ? { topicCategory: '' } : {}),
+        ...(assist.municipality ? { municipality: '' } : {}),
+      }));
+      setAiInsights({
+        authenticityScore: scanResult?.authenticityScore ?? 85,
+        forensicsReport: scanResult?.forensicsSummary ?? assist.summarySq,
+        routingReason: assist.summarySq,
+      });
+      toast.success(dt(assist.summarySq));
     } catch (e) {
       console.error(e);
-      toast.error("Pati një gabim gjatë procesimit me AI. Ju lutem provoni përsëri ose zgjidhni kategorinë manualisht.");
+      const fallback = buildSmartReportAssist({
+        geminiResult: null,
+        title,
+        description,
+        category,
+        topicCategory,
+        municipality,
+        address,
+        coordinates,
+        fileName: targetMedia?.file.name,
+      });
+      if (fallback.topicId) setTopicCategory(fallback.topicId);
+      if (fallback.category) setCategory(fallback.category);
+      if (fallback.title && !title.trim()) setTitle(fallback.title);
+      if (fallback.description && !description.trim()) setDescription(fallback.description);
+      toast.success(dt(fallback.summarySq));
     } finally {
       setIsAnalyzing(false);
     }
@@ -784,7 +821,14 @@ export default function ReportIssue() {
         if (!scanResult.degraded) {
           if (scanResult.suggestedTitle) setTitle(prev => prev || scanResult.suggestedTitle || '');
           if (scanResult.suggestedDescription) setDescription(prev => prev || scanResult.suggestedDescription || '');
-          if (scanResult.suggestedCategory) setCategory(prev => prev || scanResult.suggestedCategory || '');
+          const resolved = resolveCanonicalSector({
+            suggestedCategory: scanResult.suggestedCategory,
+            suggestedTopicId: scanResult.suggestedTopicId,
+            text: `${scanResult.suggestedTitle ?? ''} ${scanResult.suggestedDescription ?? ''}`,
+            municipality,
+          });
+          if (resolved.topicId) setTopicCategory(prev => prev || resolved.topicId || '');
+          if (resolved.entry) setCategory(prev => prev || resolved.entry!.name);
           if (scanResult.suggestedUrgency) setUrgency(scanResult.suggestedUrgency);
           setAiInsights((prev: any) => prev ?? {
             authenticityScore: scanResult.authenticityScore,
@@ -1540,7 +1584,11 @@ export default function ReportIssue() {
       )}
 
       {step === 2 && !isSubmitting && !finishing && (
-        <form noValidate onSubmit={handleSubmit} className="bg-white/95 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 rounded-[28px] p-5 sm:p-8 shadow-[0_12px_36px_-18px_rgba(15,23,42,0.12)] transition-all duration-300 animate-in fade-in slide-in-from-right-8 duration-500 relative">
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="relative mx-auto max-w-4xl rounded-3xl border border-slate-200/80 bg-white/95 p-4 shadow-sm backdrop-blur-xl sm:p-8 dark:border-white/10 dark:bg-slate-900/90"
+        >
           {/* Hidden Anti-Spam Honeypot */}
           <div className="sr-only" aria-hidden="true">
             <label htmlFor="report-website">Website</label>
@@ -1554,54 +1602,162 @@ export default function ReportIssue() {
               onChange={(e) => setHoneypotWebsite(e.target.value)}
             />
           </div>
-          <div className="absolute top-4 right-4 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-400/25 text-blue-700 dark:text-blue-300 px-3 py-1 text-[11px] font-black tracking-wide">{dt(`Nr: 02`)}
-          </div>
 
-          <div className="mb-8 md:mb-10 flex flex-col md:flex-row items-start md:items-end justify-between gap-5 border-b border-slate-200/80 dark:border-white/10 pb-6 md:pb-7">
-            <div className="w-full">
-              <button type="button" onClick={() => setStep(1)} className="text-slate-700 dark:text-slate-200 dark:text-[var(--color-text-muted)] hover:text-indigo-600 flex items-center gap-2 text-xs md:text-xs font-bold tracking-wide mb-4 md:mb-6 transition-colors">
-                 <ArrowLeft className="w-4 h-4" />{dt(`Kthehu prapa`)}
-              </button>
-              <h1 className="text-[26px] sm:text-[34px] font-bold text-[var(--color-text)] dark:text-white tracking-tight mb-2  uppercase leading-none">{dt(`Specifikat e`)}<br className="hidden md:block" />{dt(`Rastit`)}<span className="text-indigo-600">.</span></h1>
+          {/* Clean Top Header */}
+          <div className="mb-6 flex flex-col gap-4 border-b border-slate-200/80 pb-5 sm:flex-row sm:items-center sm:justify-between dark:border-white/10">
+            <div>
+              <div className="mb-2 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setStep(1)}
+                  className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  {dt('Dëshmitë')}
+                </button>
+                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 dark:bg-blue-500/15 dark:text-blue-300">
+                  {dt('Hapi 2 nga 2')}
+                </span>
+                {mediaItems.length > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    {mediaItems.length} {mediaItems.length === 1 ? dt('dëshmi') : dt('dëshmi')}
+                  </span>
+                )}
+              </div>
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl dark:text-white">
+                {dt('Detajet e Raportimit')}
+              </h1>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm dark:text-slate-400">
+                {dt('Zgjidhni komunën, drejtorinë dhe përshkruani shkurt problemin.')}
+              </p>
             </div>
-            <button type="button" data-tour="report-ai" onClick={analyzeWithAI} className="flex items-center justify-center gap-2 text-xs md:text-xs uppercase font-bold tracking-widest bg-[var(--color-surface)] dark:bg-slate-900 hover:bg-neutral-200 dark:hover:bg-slate-800 text-[var(--color-text)] dark:text-white px-4 md:px-5 py-2.5 md:py-3 border border-slate-200/60 dark:border-white/10 rounded-xl transition-colors whitespace-nowrap group w-full md:w-auto">
-               <FileText className="w-3.5 h-3.5 md:w-4 md:h-4 group-hover:text-blue-600" /> {isAnalyzing ? 'Po përpunohet...' : 'Plotësim Automatik'}
+
+            <button
+              type="button"
+              data-tour="report-ai"
+              onClick={analyzeWithAI}
+              disabled={isAnalyzing}
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-xs font-extrabold text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-60 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:bg-blue-500/25"
+            >
+              {isAnalyzing ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              )}
+              <span>{isAnalyzing ? dt('Duke analizuar…') : dt('Plotëso Automatikisht (AI)')}</span>
             </button>
           </div>
 
-          <div className="space-y-6 md:space-y-8">
-            {/* 1-Click Municipality (38 Komunat) + 16 Municipal Directorates Express Picker */}
-            <div className="rounded-2xl border border-blue-200/70 bg-slate-50/90 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/50 space-y-4">
+          {aiInsights?.routingReason && (
+            <div className="mb-6 flex items-start gap-2.5 rounded-2xl border border-emerald-200/80 bg-emerald-50/80 px-4 py-3 text-xs font-semibold text-emerald-900 dark:border-emerald-500/25 dark:bg-emerald-950/30 dark:text-emerald-200">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <span>{dt(aiInsights.routingReason)}</span>
+            </div>
+          )}
+
+          <div className="space-y-6">
+            {/* ── SEKSIONI 1: KU NDODHET PROBLEMI? (Komuna + GPS + Harta + Adresa) ── */}
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/40">
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-600/10 px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:bg-blue-400/15 dark:text-blue-300">
-                    38 Komunat · 16 Drejtori Komunale
-                  </span>
-                  <h2 className="mt-1 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                    {dt('Zgjidh Komunën dhe Drejtorinë me 1 Klik')}
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-xs font-extrabold text-white">1</span>
+                  <h2 className="text-sm font-extrabold text-slate-900 sm:text-base dark:text-white">
+                    {dt('Komuna dhe Lokacioni')}
                   </h2>
                 </div>
-                <select
-                  aria-label={dt('Zgjidhni komunën nga 38 komunat e Kosovës')}
-                  value={municipality}
-                  onChange={e => {
-                    setMunicipality(e.target.value);
-                    if (errors.municipality) setErrors({ ...errors, municipality: '' });
-                    if (MUNICIPALITY_COORDINATES[e.target.value]) {
-                      setCoordinates(MUNICIPALITY_COORDINATES[e.target.value]);
-                    }
-                  }}
-                  className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-xs font-extrabold uppercase tracking-wider text-slate-900 outline-none focus:border-blue-600 dark:border-white/15 dark:bg-slate-900 dark:text-white sm:min-w-[220px]"
-                >
-                  <option value="">{dt('Zgjidh Komunën (38 Komunat)')}</option>
-                  {KOSOVO_MUNICIPALITIES.map(m => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label={dt('Zgjidhni komunën nga 38 komunat e Kosovës')}
+                    value={municipality}
+                    onChange={e => {
+                      setMunicipality(e.target.value);
+                      if (errors.municipality) setErrors({ ...errors, municipality: '' });
+                      if (MUNICIPALITY_COORDINATES[e.target.value]) {
+                        setCoordinates(MUNICIPALITY_COORDINATES[e.target.value]);
+                      }
+                    }}
+                    className={cn(
+                      'h-10 rounded-xl border bg-white px-3 text-xs font-bold text-slate-900 outline-none focus:border-blue-600 dark:bg-slate-900 dark:text-white sm:min-w-[200px]',
+                      errors.municipality ? 'border-rose-500' : 'border-slate-300 dark:border-white/15',
+                    )}
+                  >
+                    <option value="">{dt('Zgjidh Komunën (38 Komunat)')}</option>
+                    {KOSOVO_MUNICIPALITIES.map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+
+                  <button
+                    type="button"
+                    data-tour="report-location"
+                    disabled={isLocating}
+                    onClick={() => {
+                      if (navigator.geolocation) {
+                        setIsLocating(true);
+                        navigator.geolocation.getCurrentPosition(
+                          async (pos) => {
+                            const lat = pos.coords.latitude;
+                            const lng = pos.coords.longitude;
+                            setCoordinates([lat, lng]);
+                            const near = nearestMunicipality(lat, lng);
+                            if (near && near.km < 30) {
+                              setMunicipality(near.name);
+                              setErrors(prev => (prev.municipality ? { ...prev, municipality: '' } : prev));
+                            }
+                            try {
+                              const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+                              const data = await res.json();
+                              if (data && data.address) {
+                                const city = data.address.city || data.address.town || data.address.village || data.address.municipality;
+                                if (city) {
+                                  const exactCommune = mapToKosovoMunicipality(city);
+                                  if (exactCommune) setMunicipality(exactCommune);
+                                }
+                                preventSearch.current = true;
+                                setAddress(data.display_name);
+                              } else {
+                                setAddress('Lokacioni juaj GPS (Live)');
+                              }
+                            } catch (err) {
+                              console.error('Reverse geocode error', err);
+                              setAddress('Lokacioni juaj GPS (Live)');
+                            } finally {
+                              setIsLocating(false);
+                            }
+                          },
+                          (err) => {
+                            console.warn(err);
+                            setIsLocating(false);
+                            toast.error(dt('Nuk u gjet lokacioni GPS. Lejoni qasjen ose klikoni direkt në hartë.'));
+                          },
+                          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
+                        );
+                      } else {
+                        toast.error(dt('Shfletuesi juaj nuk e mbështet GPS-in.'));
+                      }
+                    }}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white transition-colors hover:bg-slate-800 disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  >
+                    {isLocating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{isLocating ? dt('Duke gjetur…') : dt('Zbulo me GPS')}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label={dt('Komunat më të shpeshta')}>
-                {(['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë', 'Podujevë', 'Vushtrri', 'Suharekë'] as const).map(city => {
+              {errors.municipality && (
+                <p data-field-error className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> {errors.municipality}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={dt('Komunat kryesore')}>
+                {(['Prishtinë', 'Prizren', 'Pejë', 'Gjilan', 'Ferizaj', 'Mitrovicë', 'Gjakovë'] as const).map(city => {
                   const active = municipality === city;
                   return (
                     <button
@@ -1613,7 +1769,7 @@ export default function ReportIssue() {
                         if (MUNICIPALITY_COORDINATES[city]) setCoordinates(MUNICIPALITY_COORDINATES[city]);
                       }}
                       className={cn(
-                        'rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors',
+                        'rounded-full border px-3 py-1 text-xs font-bold transition-colors',
                         active
                           ? 'border-blue-600 bg-blue-600 text-white'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
@@ -1625,323 +1781,11 @@ export default function ReportIssue() {
                 })}
               </div>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    {municipality
-                      ? `${dt('Drejtoritë e Komunës')} ${municipality} (${dt('adresim automatik + afat ligjor')})`
-                      : dt('Drejtoritë Komunale & Shërbimet Lokale (prek për adresim automatik)')}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowAllDirectorates(v => !v)}
-                    className="text-xs font-extrabold text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    {showAllDirectorates
-                      ? dt('Mbyll listën')
-                      : `${dt('Të gjitha')} (${MUNICIPAL_DIRECTORATES.length})`}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {(showAllDirectorates ? MUNICIPAL_DIRECTORATES : MUNICIPAL_DIRECTORATES.slice(0, 8)).map(dir => {
-                    const active = category === dir.sectorName;
-                    const entry = sectorByName(dir.sectorName);
-                    return (
-                      <button
-                        key={dir.id}
-                        type="button"
-                        onClick={() => pickDirectoratePreset(dir, true)}
-                        aria-pressed={active}
-                        className={cn(
-                          'flex flex-col items-start rounded-xl border p-2.5 text-left transition-all',
-                          active
-                            ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
-                            : 'border-slate-200/90 bg-white text-slate-800 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100',
-                        )}
-                      >
-                        <span className="line-clamp-1 text-xs font-extrabold">
-                          {dt(dir.shortTitle)}
-                        </span>
-                        <span className={cn('mt-0.5 line-clamp-1 text-[11px]', active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400')}>
-                          {dt(dir.subtitle)}
-                        </span>
-                        {entry && (
-                          <span className={cn('mt-1.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold', active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
-                            {municipality ? `Komuna ${municipality}` : dt('Komunal')} · {entry.responseHours}h
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 md:mb-3 border-l-2 border-indigo-600 pl-3">{dt(`Emërtimi i Çështjes`)}</label>
-              <input 
-                required
-                type="text" 
-                value={title}
-                onChange={(e) => { setTitle(e.target.value); if(errors.title) setErrors({...errors, title: ''}) }}
-                placeholder={dt(`Psh. Shkatërrimi i infrastrukturës urbane...`)} 
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors font-bold text-[var(--color-text)] dark:text-white placeholder:font-medium placeholder:text-neutral-500 text-sm md:text-base rounded-xl", errors.title ? "border-rose-500 focus:border-rose-600" : "border-neutral-300 dark:border-white/15 focus:border-slate-900 dark:focus:border-blue-400")}
-              />
-              {errors.title && <p data-field-error className="text-rose-600 dark:text-rose-400 text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.title}</p>}
-            </div>
-
-            <div>
-              <div className="mb-2 md:mb-3 flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide border-l-2 border-indigo-600 pl-3">{dt(`Raporti i Detajuar`)}</label>
-                <button
-                  type="button"
-                  onClick={toggleVoiceDictation}
-                  className={cn(
-                    'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold transition active:scale-95',
-                    isDictating
-                      ? 'border-rose-500 bg-rose-600 text-white shadow-sm animate-pulse'
-                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/70 dark:border-white/15 dark:bg-slate-800 dark:text-slate-200',
-                  )}
-                >
-                  {isDictating ? <MicOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Mic className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
-                  <span>{isDictating ? 'Duke dëgjuar… (Ndalo)' : 'Dikto me Zë · Shqip'}</span>
-                </button>
-              </div>
-              <textarea 
-                required
-                value={description}
-                onChange={(e) => { setDescription(e.target.value); if(errors.description) setErrors({...errors, description: ''}) }}
-                rows={5} 
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-slate-900 border outline-none transition-colors resize-none font-medium text-[var(--color-text)] dark:text-white placeholder:font-normal placeholder:text-neutral-500 text-sm md:text-base rounded-2xl", errors.description ? "border-rose-500 focus:border-rose-600" : "border-slate-200/90 dark:border-white/15 focus:border-blue-500 dark:focus:border-blue-400")}
-                placeholder={dt(`Paraqisni me detaje natyrën e problemit...`)}
-              />
-              {errors.description && <p data-field-error className="text-rose-600 dark:text-rose-400 text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.description}</p>}
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-8 p-4 md:p-8 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900/50 border border-slate-200/60 dark:border-white/10 rounded-xl">
-              <div data-tour="report-topic">
-                <label htmlFor="report-topic-category" className="mb-2 block border-l-2 border-indigo-600 pl-3 text-xs font-bold tracking-wide text-[var(--color-text)] dark:text-white">
-                  {dt('Kategoria e raportimit')}
-                </label>
-                <select
-                  id="report-topic-category"
-                  required
-                  value={topicCategory}
-                  onChange={event => {
-                    setTopicCategory(event.target.value);
-                    if (errors.topicCategory) setErrors({ ...errors, topicCategory: '' });
-                  }}
-                  className={cn(
-                    'w-full appearance-none rounded-xl border bg-[var(--color-surface)] px-4 py-3 text-sm font-semibold text-[var(--color-text)] outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:bg-slate-900 dark:text-white',
-                    errors.topicCategory ? 'border-indigo-600' : 'border-slate-200 dark:border-white/10'
-                  )}
-                >
-                  <option value="">{dt('Zgjidhni temën kryesore')}</option>
-                  {REPORT_TOPICS.map(topic => (
-                    <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>
-                  ))}
-                </select>
-                {errors.topicCategory && <p data-field-error className="mt-1.5 flex items-center gap-1 text-xs font-bold text-indigo-600"><AlertCircle className="h-3 w-3" />{errors.topicCategory}</p>}
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-                  {dt('Kjo temë ndihmon kërkimin, hartën dhe statistikat; zgjedhja e institucionit poshtë përcakton adresimin e raportit.')}
-                </p>
-              </div>
-              <div className="relative" ref={categoryDropdownRef} data-tour="report-sector">
-                <label className="flex items-center gap-2 text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 border-l-2 border-indigo-600 pl-3">{dt(`Sektori / Ministria (Kërko Problemin)`)}
-                  {isAnalyzing && <span className="flex h-2 w-2 relative ml-2"><span className="animate-ping absolute inline-flex h-full w-full bg-indigo-600 opacity-75"></span><span className="relative inline-flex h-2 w-2 bg-indigo-600"></span></span>}
-                </label>
-                <div 
-                  className={cn(
-                    "w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors font-bold uppercase text-xs md:text-xs tracking-wider cursor-text flex items-center justify-between",
-                    isAnalyzing ? "border-indigo-600 text-indigo-600" : (errors.category ? "border-indigo-600 text-[var(--color-text)] dark:text-white" : "border-neutral-300 text-[var(--color-text)] dark:text-white")
-                  )}
-                  onClick={() => setIsCategoryDropdownOpen(true)}
-                >
-                  <input
-                    type="text"
-                    value={isCategoryDropdownOpen ? categorySearchTerm : (category ? (sectorByName(category) ? dt(sectorLabel(sectorByName(category)!, municipality)) : dt(category)) : '')}
-                    onChange={(e) => {
-                      setCategorySearchTerm(e.target.value);
-                      setIsCategoryDropdownOpen(true);
-                      if(errors.category) setErrors({...errors, category: ''});
-                    }}
-                    placeholder={dt('Zgjidhni sektorin ose kërkoni problemin (psh. rrugë, mbeturina)...')}
-                    className="w-full outline-none bg-transparent placeholder:text-neutral-500 dark:text-[var(--color-text-muted)] placeholder:normal-case placeholder:font-normal"
-                  />
-                  <ChevronRight className={cn("w-4 h-4 text-[var(--color-text-muted)] transition-transform", isCategoryDropdownOpen && "rotate-90")} />
-                </div>
-                
-                {isCategoryDropdownOpen && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/95 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 shadow-xl rounded-2xl overflow-hidden max-h-72 overflow-y-auto">
-                    {groups.map(group => {
-                      const filteredInGroup = allCategories.filter(c => {
-                        if ((c.group || 'Të tjera') !== group) return false;
-                        if (!categorySearchTerm) return true;
-                        const term = categorySearchTerm.toLowerCase();
-                        const nameMatch = dt(c.name).toLowerCase().includes(term);
-                        const keywordMatch = (c as any).keywords && (c as any).keywords.toLowerCase().includes(term);
-                        return nameMatch || keywordMatch;
-                      });
-
-                      if (filteredInGroup.length === 0) return null;
-
-                      return (
-                        <div key={group}>
-                          <div className="bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-800 text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] px-4 py-2 text-xs font-bold uppercase tracking-widest sticky top-0">{dt(group)}</div>
-                          {filteredInGroup.map(c => (
-                            <button
-                              key={'id' in c ? (c as any).id : c.name}
-                              type="button"
-                              onClick={() => pickSector(c.name)}
-                              className="w-full text-left px-4 py-3 hover:bg-indigo-600/10 border-b last:border-0 border-slate-100 dark:border-white/5 font-bold text-xs text-slate-700 dark:text-[var(--color-text-muted)] transition-colors"
-                            >
-                              {sectorByName(c.name) ? dt(sectorLabel(sectorByName(c.name)!, municipality)) : dt(c.name)}
-                              {sectorByName(c.name) && <span className="ml-2 rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">{dt(LEVEL_LABEL[sectorByName(c.name)!.level])}</span>}
-                              {(c as any).keywords && categorySearchTerm && (c as any).keywords.toLowerCase().includes(categorySearchTerm.toLowerCase()) && !dt(c.name).toLowerCase().includes(categorySearchTerm.toLowerCase()) && (
-                                <span className="block text-xs text-neutral-400 font-normal mt-0.5 normal-case">{dt(`Lidhet me kërkimin tuaj`)}</span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-                      );
-                    })}
-                    {allCategories.filter(c => {
-                      if (!categorySearchTerm) return true;
-                      const term = categorySearchTerm.toLowerCase();
-                      return dt(c.name).toLowerCase().includes(term) || ((c as any).keywords && (c as any).keywords.toLowerCase().includes(term));
-                    }).length === 0 && (
-                      <div className="px-4 py-6 text-center text-[var(--color-text-muted)] dark:text-[var(--color-text-muted)] text-sm font-medium">{dt(`Nuk u gjet asnjë sektor për këtë problem.`)}</div>
-                    )}
-                  </div>
-                )}
-                {errors.category && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.category}</p>}
-                {topicCategory && sectorSuggestions.length > 0 && (
-                  <div className="mt-3" data-testid="sector-suggestions">
-                    <p className="text-xs font-bold uppercase tracking-widest text-indigo-600 mb-1.5">
-                      {municipality ? dt(`Sugjerime për ${municipality}`) : dt('Sugjerime (zgjidhni komunën për adresim të saktë)')}
-                    </p>
-                    <div className="flex flex-col gap-1.5">
-                      {sectorSuggestions.map(({ entry, label, reason }) => (
-                        <button
-                          key={entry.name}
-                          type="button"
-                          onClick={() => pickSector(entry.name)}
-                          aria-pressed={category === entry.name}
-                          className={cn('w-full text-left rounded-xl border px-3 py-2 text-xs transition-colors',
-                            category === entry.name ? 'border-indigo-600 bg-indigo-600/10' : 'border-slate-200 dark:border-white/10 hover:border-indigo-400')}
-                        >
-                          <span className="font-bold text-[var(--color-text)] dark:text-white">{dt(label)}</span>
-                          <span className="ml-2 rounded-full bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">{dt(LEVEL_LABEL[entry.level])}</span>
-                          <span className="block text-xs text-slate-600 dark:text-slate-400 mt-0.5">{dt(reason)} · {dt('Afati i përgjigjes')}: {entry.responseHours}h</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-              
-              <div>
-                <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 border-l-2 border-indigo-600 pl-3">{dt(`Niveli i Rrezikshmërisë`)}</label>
-                <select 
-                  value={urgency}
-                  onChange={(e) => setUrgency(e.target.value as UrgentLevel)}
-                  className="w-full px-[var(--spacing-4)] py-[var(--spacing-3)] bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-button)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition text-[var(--color-text)]"
-                >
-                  <option value="E ulët">{dt(`SHKALLA I:`)} {dt('E ulët').toUpperCase()}</option>
-                  <option value="Mesatare">{dt(`SHKALLA II:`)} {dt('Mesatare').toUpperCase()}</option>
-                  <option value="E lartë">{dt(`SHKALLA III:`)} {dt('E lartë').toUpperCase()}</option>
-                  <option value="Kritike">{dt(`SHKALLA IV:`)} {dt('Kritike').toUpperCase()}</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 md:mb-3 border-l-2 border-indigo-600 pl-3">{dt(`Zona e Operimit (Komuna)`)}</label>
-              <select 
-                value={municipality}
-                onChange={e => {
-                  setMunicipality(e.target.value);
-                  if(errors.municipality) setErrors({...errors, municipality: ''});
-                  if (MUNICIPALITY_COORDINATES[e.target.value]) {
-                    setCoordinates(MUNICIPALITY_COORDINATES[e.target.value]);
-                  }
-                }}
-                className={cn("w-full px-4 md:px-5 py-3 md:py-4 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors font-bold mb-1 appearance-none uppercase text-xs md:text-xs tracking-wider text-[var(--color-text)] dark:text-white", errors.municipality ? "border-indigo-600 focus:border-indigo-600" : "border-neutral-300 focus:border-slate-900")}
-              >
-                <option value="">{dt('Zgjidhni komunën')}</option>
-                {KOSOVO_MUNICIPALITIES.map(m => (
-                  <option key={m} value={m}>{m.toUpperCase()}</option>
-                ))}
-              </select>
-              {errors.municipality && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mb-4 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.municipality}</p>}
-
-              <div data-tour="report-location" className="flex justify-between items-center mb-2 md:mb-3 border-l-2 border-indigo-600 pl-3 relative">
-                  <div>
-                    <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide">{dt(`Koordinatat / Adresa`)}</label>
-                    <p className="text-xs text-indigo-600 mt-1 uppercase tracking-widest font-bold max-w-[200px] md:max-w-none">{dt(`Kliko tek GPS ose në hartë për të ndarë lokacionin saktësisht!`)}</p>
-                  </div>
-                  <button type="button" onClick={() => {
-                    const isAlerted = localStorage.getItem('gps_alerted');
-                    if (!isAlerted) {
-                       toast(dt("Sistemi kërkon qasje në GPS për të gjetur koordinatat tuaja të sakta."), { icon: '📍' });
-                       localStorage.setItem('gps_alerted', 'true');
-                    }
-
-                    if (navigator.geolocation) {
-                      setIsLocating(true);
-                      navigator.geolocation.getCurrentPosition(
-                        async (pos) => {
-                          const lat = pos.coords.latitude;
-                          const lng = pos.coords.longitude;
-                          setCoordinates([lat, lng]);
-                          try {
-                            const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
-                            const data = await res.json();
-                            if (data && data.address) {
-                              const city = data.address.city || data.address.town || data.address.village || data.address.municipality;
-                              if (city) {
-                                const exactCommune = mapToKosovoMunicipality(city);
-                                if (exactCommune) {
-                                  setMunicipality(exactCommune);
-                                }
-                              }
-                              preventSearch.current = true; setAddress(data.display_name);
-                            } else {
-                              setAddress("Lokacioni juaj GPS (Live)");
-                            }
-                          } catch (e) {
-                            console.error('Reverse geocode error', e);
-                            setAddress("Lokacioni juaj GPS (Live)");
-                          } finally {
-                            setIsLocating(false);
-                          }
-                        },
-                        (err) => {
-                          console.warn(err);
-                          setIsLocating(false);
-                          toast.error("Nuk mund të gjejmë lokacionin. Ju lutem kontrolloni nëse keni lejuar qasjen në GPS (Allow Location) në shfletuesin tuaj.");
-                        },
-                        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-                      );
-                    } else {
-                      toast.error(dt("Shfletuesi juaj nuk suporton GPS."));
-                    }
-                  }} className="px-3 py-1.5 md:py-2 bg-slate-900 text-white rounded-2xl text-xs md:text-sm font-bold hover:bg-slate-800 transition-colors flex items-center gap-1.5 shadow-sm dark:shadow-none active:scale-95 whitespace-nowrap disabled:opacity-70 disabled:cursor-not-allowed" disabled={isLocating}>
-                    {isLocating ? (
-                      <><Loader2 className="w-3.5 h-3.5 md:w-4 md:h-4 animate-spin" />{dt(`Duke kërkuar...`)}</>
-                    ) : (
-                      <><MapPin className="w-3.5 h-3.5 md:w-4 md:h-4" />{dt(`Zbulo Lokacionin (Live)`)}</>
-                    )}
-                  </button>
-               </div>
-               <p className="text-xs text-[var(--color-text-muted)] dark:text-slate-400 mb-2 font-medium">{dt(`Këshillë: Nëse jeni në kompjuter (Desktop) lokacioni mund të mos jetë 100% i saktë sepse llogaritet nga interneti. Mund ta`)} <b>{dt(`klikoni kudo në hartë`)}</b> {dt(`për të vendosur gjilpërën (pin) saktësisht te vendi ku ndodhet problemi.`)}
-               </p>
-              <div className="h-48 md:h-64 w-full bg-[var(--color-surface)] dark:bg-slate-800 border-2 border-neutral-300 dark:border-white/15 rounded-xl mb-4 relative z-0 overflow-hidden">
+              <div className="relative z-0 h-48 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white sm:h-56 dark:border-white/15 dark:bg-slate-900">
                 <SafeMapContainer>
-                  <MapContainer center={coordinates} zoom={13} scrollWheelZoom={true} className="w-full h-full" zoomControl={true}>
+                  <MapContainer center={coordinates} zoom={13} scrollWheelZoom={true} className="h-full w-full" zoomControl={true}>
                     <TileLayer
-                      attribution='' 
+                      attribution=""
                       url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                       className={document.documentElement.classList.contains('dark') ? 'map-tiles-dark' : undefined}
                     />
@@ -1949,139 +1793,457 @@ export default function ReportIssue() {
                   </MapContainer>
                 </SafeMapContainer>
               </div>
+
               {locationCheck.status !== 'ok' && (
-                <p role="alert" data-field-error className="mb-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{dt(locationCheck.message)}
+                <p role="alert" data-field-error className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200">
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {dt(locationCheck.message)}
                     {locationCheck.status === 'mismatch' && (
-                      <button type="button" onClick={() => setMunicipality(locationCheck.suggested)} className="ml-2 underline">{dt(`Përdor ${locationCheck.suggested}`)}</button>
+                      <button type="button" onClick={() => setMunicipality(locationCheck.suggested)} className="ml-2 underline">
+                        {dt(`Përdor ${locationCheck.suggested}`)}
+                      </button>
                     )}
                   </span>
                 </p>
               )}
+
               <div className="relative">
-                <input 
-                   type="text" 
-                   value={address}
-                   onChange={e => setAddress(e.target.value)}
-                   className="w-full px-[var(--spacing-4)] py-[var(--spacing-3)] bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-button)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition text-[var(--color-text)]"
-                   placeholder={dt(`Identifikoni lokacionin me saktësi...`)}
+                <input
+                  type="text"
+                  value={address}
+                  onChange={e => setAddress(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  placeholder={dt('Rruga, lagjja ose pika e referimit (ose prekni direkt në hartë)…')}
                 />
                 {isSearchingAddress && (
                   <div className="absolute right-4 top-1/2 -translate-y-1/2">
-                    <div className="w-4 h-4 border-2 border-slate-300 border-t-slate-900 rounded-full animate-spin"></div>
+                    <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden="true" />
                   </div>
                 )}
                 {addressSuggestions.length > 0 && (
-                  <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)]/95 backdrop-blur-xl border border-slate-200/60 dark:border-white/10 shadow-xl rounded-2xl overflow-hidden text-sm font-medium">
+                  <div className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
                     {addressSuggestions.map((sug, i) => (
-                      <button 
-                        key={i} 
-                        type="button" 
+                      <button
+                        key={i}
+                        type="button"
                         onClick={() => selectSuggestion(sug)}
-                        className="w-full text-left px-4 py-3 hover:bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border-b last:border-0 border-slate-100 dark:border-white/5 flex items-start gap-2"
+                        className="flex w-full items-start gap-2 border-b border-slate-100 px-4 py-2.5 text-left text-xs font-medium text-slate-700 last:border-0 hover:bg-slate-50 dark:border-white/5 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
-                        <MapPin className="w-4 h-4 text-[var(--color-text-muted)] mt-0.5 shrink-0" />
-                        <span className="text-slate-700 dark:text-[var(--color-text-muted)]">{sug.display_name}</span>
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+                        <span>{sug.display_name}</span>
                       </button>
                     ))}
                   </div>
                 )}
               </div>
-            </div>
+            </section>
 
-            <div className="flex flex-col gap-4 pt-6 md:pt-8 border-t-2 border-slate-900 mt-8 md:mt-10">
-              {(!currentUser || currentUser?.role === 'guest') && !isAnonymous && (
-                 <div data-tour="report-identity" className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6 p-6 md:p-8 border border-slate-200/60 dark:border-white/10 rounded-xl bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900/50 relative mt-4">
-                   <div className="absolute -top-4 left-4 md:left-6 px-3 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border border-slate-200/60 dark:border-white/10 rounded-xl text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide py-1">{dt(`Identifikimi Subjektit`)}</div>
-                   <div>
-                     <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 border-l-2 border-indigo-600 pl-2">{dt(`Emri dhe Mbiemri`)}</label>
-                     <input 
-                       required
-                       type="text" 
-                       value={guestName}
-                       onChange={(e) => { setGuestName(e.target.value); if(errors.guestName) setErrors({...errors, guestName: ''}) }}
-                       placeholder="..." 
-                       className={cn("w-full px-4 md:px-5 py-2.5 md:py-3 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors font-bold text-[var(--color-text)] dark:text-white text-sm", errors.guestName ? "border-indigo-600 focus:border-indigo-600" : "border-neutral-300 focus:border-slate-900")}
-                     />
-                     {errors.guestName && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.guestName}</p>}
-                   </div>
-                   <div>
-                     <label className="block text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide mb-2 border-l-2 border-indigo-600 pl-2">{dt(`Kontakti`)}</label>
-                     <input 
-                       required
-                       type="tel" 
-                       value={guestPhone}
-                       onChange={(e) => { setGuestPhone(e.target.value); if(errors.guestPhone) setErrors({...errors, guestPhone: ''}) }}
-                       placeholder="+383..." 
-                       className={cn("w-full px-4 md:px-5 py-2.5 md:py-3 bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900 border outline-none transition-colors font-bold text-[var(--color-text)] dark:text-white text-sm", errors.guestPhone ? "border-indigo-600 focus:border-indigo-600" : "border-neutral-300 focus:border-slate-900")}
-                     />
-                     {errors.guestPhone && <p data-field-error className="text-indigo-600 text-xs sm:text-xs font-bold mt-1.5 flex items-center gap-1"><AlertCircle className="w-3 h-3"/> {errors.guestPhone}</p>}
-                   </div>
-                 </div>
+            {/* ── SEKSIONI 2: KUJT I DREJTOHET? (Drejtoria Komunale / Institucioni) ── */}
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/40">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-xs font-extrabold text-white">2</span>
+                  <div>
+                    <h2 className="text-sm font-extrabold text-slate-900 sm:text-base dark:text-white">
+                      {dt('Drejtoria Komunale ose Institucioni')}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {municipality
+                        ? `${dt('Adresohet direkt te Komuna')} ${municipality} ${dt('me afat ligjor përgjigjeje.')}`
+                        : dt('Zgjidhni me 1 klik drejtorinë përgjegjëse.')}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAllDirectorates(v => !v)}
+                  className="text-xs font-bold text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  {showAllDirectorates
+                    ? dt('Shfaq më pak')
+                    : `${dt('Shfaq të gjitha')} (${MUNICIPAL_DIRECTORATES.length})`}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {(showAllDirectorates ? MUNICIPAL_DIRECTORATES : MUNICIPAL_DIRECTORATES.slice(0, 8)).map(dir => {
+                  const active = category === dir.sectorName;
+                  const entry = sectorByName(dir.sectorName);
+                  return (
+                    <button
+                      key={dir.id}
+                      type="button"
+                      onClick={() => pickDirectoratePreset(dir, true)}
+                      aria-pressed={active}
+                      className={cn(
+                        'flex flex-col items-start rounded-xl border p-3 text-left transition-all',
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-800 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100',
+                      )}
+                    >
+                      <span className="line-clamp-1 text-xs font-extrabold">{dt(dir.shortTitle)}</span>
+                      <span className={cn('mt-0.5 line-clamp-1 text-[11px]', active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400')}>
+                        {dt(dir.subtitle)}
+                      </span>
+                      {entry && (
+                        <span className={cn('mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold', active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
+                          {dt('Afati')}: {entry.responseHours}h
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {category && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5 text-xs dark:border-blue-400/20 dark:bg-blue-500/10">
+                  <span className="font-bold text-blue-900 dark:text-blue-200">
+                    {dt('Zgjedhur')}: {sectorByName(category) ? dt(sectorLabel(sectorByName(category)!, municipality)) : dt(category)}
+                  </span>
+                  {sectorByName(category) && (
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-blue-700 dark:bg-slate-900 dark:text-blue-300">
+                      {dt(LEVEL_LABEL[sectorByName(category)!.level])} · {sectorByName(category)!.responseHours}h
+                    </span>
+                  )}
+                </div>
               )}
-              
-              <label data-tour="report-anon" className="flex items-center gap-4 cursor-pointer select-none bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] dark:bg-slate-900/50 p-4 md:p-5 border-2 border-slate-200/60 dark:border-white/10 hover:border-slate-900 transition-colors mt-2 md:mt-4">
-                <input type="checkbox" checked={isAnonymous} onChange={e => setIsAnonymous(e.target.checked)} className="w-5 h-5 md:w-6 md:h-6 border border-slate-200/60 dark:border-white/10 rounded-xl text-[var(--color-text)] dark:text-white focus:ring-slate-900 transition-all rounded-xl" />
-                <span className="text-xs md:text-xs font-bold text-[var(--color-text)] dark:text-white tracking-wide">{dt(`Kërkoj statusin anonim në proces`)}</span>
+
+              {(errors.topicCategory || errors.category) && (
+                <p data-field-error className="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  {errors.category || errors.topicCategory}
+                </p>
+              )}
+
+              {/* Collapsible Advanced Ministries / 40-Topic Selector */}
+              <div className="border-t border-slate-200/70 pt-3 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvancedSector(v => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-600 dark:text-slate-300 dark:hover:text-blue-400"
+                >
+                  <ChevronRight className={cn('h-3.5 w-3.5 transition-transform', showAdvancedSector && 'rotate-90')} aria-hidden="true" />
+                  {dt('Kërko institucion tjetër, ministri ose agjenci qendrore (60+ institucione)')}
+                </button>
+
+                {showAdvancedSector && (
+                  <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div data-tour="report-topic">
+                      <label htmlFor="report-topic-category" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {dt('Tema kryesore')}
+                      </label>
+                      <select
+                        id="report-topic-category"
+                        value={topicCategory}
+                        onChange={event => {
+                          setTopicCategory(event.target.value);
+                          if (errors.topicCategory) setErrors({ ...errors, topicCategory: '' });
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                      >
+                        <option value="">{dt('Zgjidhni temën kryesore')}</option>
+                        {REPORT_TOPICS.map(topic => (
+                          <option key={topic.id} value={topic.id}>{getReportTopicValueLabel(topic.id)}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="relative" ref={categoryDropdownRef} data-tour="report-sector">
+                      <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        {dt('Kërko institucionin ose ministrinë')}
+                      </label>
+                      <div
+                        className="flex cursor-text items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-900 dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                        onClick={() => setIsCategoryDropdownOpen(true)}
+                      >
+                        <input
+                          type="text"
+                          value={isCategoryDropdownOpen ? categorySearchTerm : (category ? (sectorByName(category) ? dt(sectorLabel(sectorByName(category)!, municipality)) : dt(category)) : '')}
+                          onChange={(e) => {
+                            setCategorySearchTerm(e.target.value);
+                            setIsCategoryDropdownOpen(true);
+                            if (errors.category) setErrors({ ...errors, category: '' });
+                          }}
+                          placeholder={dt('Shkruani p.sh. Policia, KEDS, Ministria, ATK…')}
+                          className="w-full bg-transparent outline-none placeholder:font-normal placeholder:text-slate-400"
+                        />
+                        <ChevronRight className={cn('h-4 w-4 text-slate-400 transition-transform', isCategoryDropdownOpen && 'rotate-90')} aria-hidden="true" />
+                      </div>
+
+                      {isCategoryDropdownOpen && (
+                        <div className="absolute left-0 right-0 top-full z-50 mt-1 max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-900">
+                          {groups.map(group => {
+                            const filteredInGroup = allCategories.filter(c => {
+                              if ((c.group || 'Të tjera') !== group) return false;
+                              if (!categorySearchTerm) return true;
+                              const term = categorySearchTerm.toLowerCase();
+                              return dt(c.name).toLowerCase().includes(term) || Boolean((c as { keywords?: string }).keywords?.toLowerCase().includes(term));
+                            });
+                            if (filteredInGroup.length === 0) return null;
+                            return (
+                              <div key={group}>
+                                <div className="sticky top-0 bg-slate-100 px-3.5 py-1.5 text-[11px] font-extrabold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                  {dt(group)}
+                                </div>
+                                {filteredInGroup.map(c => (
+                                  <button
+                                    key={c.name}
+                                    type="button"
+                                    onClick={() => {
+                                      pickSector(c.name);
+                                      const entry = sectorByName(c.name);
+                                      if (entry && !topicCategory) setTopicCategory(entry.topics[0]);
+                                    }}
+                                    className="w-full border-b border-slate-100 px-3.5 py-2.5 text-left text-xs font-semibold text-slate-700 last:border-0 hover:bg-blue-50 dark:border-white/5 dark:text-slate-200 dark:hover:bg-slate-800"
+                                  >
+                                    {sectorByName(c.name) ? dt(sectorLabel(sectorByName(c.name)!, municipality)) : dt(c.name)}
+                                  </button>
+                                ))}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {topicCategory && sectorSuggestions.length > 0 && (
+                        <div className="mt-2.5 flex flex-col gap-1.5" data-testid="sector-suggestions">
+                          {sectorSuggestions.slice(0, 3).map(({ entry, label, reason }) => (
+                            <button
+                              key={entry.name}
+                              type="button"
+                              onClick={() => pickSector(entry.name)}
+                              aria-pressed={category === entry.name}
+                              className={cn(
+                                'w-full rounded-xl border px-3 py-2 text-left text-xs transition-colors',
+                                category === entry.name
+                                  ? 'border-blue-600 bg-blue-50 dark:bg-blue-500/15'
+                                  : 'border-slate-200 bg-white hover:border-blue-400 dark:border-white/10 dark:bg-slate-900',
+                              )}
+                            >
+                              <span className="font-bold text-slate-900 dark:text-white">{dt(label)}</span>
+                              <span className="mt-0.5 block text-[11px] text-slate-500 dark:text-slate-400">
+                                {dt(reason)} · {entry.responseHours}h
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* ── SEKSIONI 3: ÇFARË KA NDODHUR? (Titulli + Përshkrimi + Urgjenca) ── */}
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/40">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-blue-600 text-xs font-extrabold text-white">3</span>
+                <h2 className="text-sm font-extrabold text-slate-900 sm:text-base dark:text-white">
+                  {dt('Përshkrimi i Problemit')}
+                </h2>
+              </div>
+
+              <div>
+                <label htmlFor="report-title-input" className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {dt('Titulli i shkurtër')}
+                </label>
+                <input
+                  id="report-title-input"
+                  required
+                  type="text"
+                  value={title}
+                  onChange={(e) => { setTitle(e.target.value); if (errors.title) setErrors({ ...errors, title: '' }); }}
+                  placeholder={dt('P.sh. Gropë e rrezikshme në rrugën kryesore…')}
+                  className={cn(
+                    'w-full rounded-xl border bg-white px-4 py-3 text-sm font-semibold text-slate-900 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:bg-slate-900 dark:text-white',
+                    errors.title ? 'border-rose-500' : 'border-slate-200 dark:border-white/15',
+                  )}
+                />
+                {errors.title && (
+                  <p data-field-error className="mt-1.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> {errors.title}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label htmlFor="report-desc-input" className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    {dt('Përshkrimi i detajuar')}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={toggleVoiceDictation}
+                    className={cn(
+                      'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold transition',
+                      isDictating
+                        ? 'border-rose-500 bg-rose-600 text-white animate-pulse'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-blue-400 dark:border-white/15 dark:bg-slate-900 dark:text-slate-200',
+                    )}
+                  >
+                    {isDictating ? <MicOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Mic className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />}
+                    <span>{isDictating ? dt('Ndalo diktimin') : dt('Dikto me Zë')}</span>
+                  </button>
+                </div>
+                <textarea
+                  id="report-desc-input"
+                  required
+                  value={description}
+                  onChange={(e) => { setDescription(e.target.value); if (errors.description) setErrors({ ...errors, description: '' }); }}
+                  rows={4}
+                  className={cn(
+                    'w-full resize-none rounded-xl border bg-white px-4 py-3 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 dark:bg-slate-900 dark:text-white',
+                    errors.description ? 'border-rose-500' : 'border-slate-200 dark:border-white/15',
+                  )}
+                  placeholder={dt('Shkruani shkurt çfarë po ndodh dhe sa kohë ka që ekziston problemi…')}
+                />
+                {errors.description && (
+                  <p data-field-error className="mt-1.5 flex items-center gap-1 text-xs font-bold text-rose-600 dark:text-rose-400">
+                    <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> {errors.description}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <span className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  {dt('Niveli i urgjencës')}
+                </span>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label={dt('Niveli i urgjencës')}>
+                  {([
+                    { value: 'E ulët', label: 'E ulët', activeClass: 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900' },
+                    { value: 'Mesatare', label: 'Mesatare', activeClass: 'border-blue-600 bg-blue-600 text-white' },
+                    { value: 'E lartë', label: 'E lartë', activeClass: 'border-amber-600 bg-amber-600 text-white' },
+                    { value: 'Kritike', label: 'Kritike', activeClass: 'border-rose-600 bg-rose-600 text-white' },
+                  ] as const).map(opt => {
+                    const active = urgency === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setUrgency(opt.value)}
+                        className={cn(
+                          'h-10 rounded-xl border text-xs font-extrabold transition-all',
+                          active
+                            ? opt.activeClass
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200',
+                        )}
+                      >
+                        {dt(opt.label)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+
+            {/* ── SEKSIONI 4: PRIVATËSIA & DËRGIMI ── */}
+            <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 dark:border-white/10 dark:bg-slate-800/40">
+              <label data-tour="report-anon" className="flex cursor-pointer select-none items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-blue-400 dark:border-white/10 dark:bg-slate-900">
+                <div>
+                  <span className="block text-xs font-extrabold text-slate-900 dark:text-white">
+                    {dt('Dërgo raportimin si Anonim')}
+                  </span>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {dt('Emri dhe kontakti juaj nuk publikohen askund në platformë.')}
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={isAnonymous}
+                  onChange={e => setIsAnonymous(e.target.checked)}
+                  className="h-5 w-5 shrink-0 rounded accent-blue-600"
+                />
               </label>
 
+              {(!currentUser || currentUser?.role === 'guest') && !isAnonymous && (
+                <div data-tour="report-identity" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {dt('Emri dhe Mbiemri')}
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={guestName}
+                      onChange={(e) => { setGuestName(e.target.value); if (errors.guestName) setErrors({ ...errors, guestName: '' }); }}
+                      placeholder={dt('Emri juaj (mbetet privat për stafin)')}
+                      className={cn(
+                        'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 dark:bg-slate-900 dark:text-white',
+                        errors.guestName ? 'border-rose-500' : 'border-slate-200 dark:border-white/15',
+                      )}
+                    />
+                    {errors.guestName && (
+                      <p data-field-error className="mt-1 flex items-center gap-1 text-xs font-bold text-rose-600">
+                        <AlertCircle className="h-3 w-3" aria-hidden="true" /> {errors.guestName}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {dt('Numri i telefonit')}
+                    </label>
+                    <input
+                      required
+                      type="tel"
+                      value={guestPhone}
+                      onChange={(e) => { setGuestPhone(e.target.value); if (errors.guestPhone) setErrors({ ...errors, guestPhone: '' }); }}
+                      placeholder="+383 44 XXX XXX"
+                      className={cn(
+                        'w-full rounded-xl border bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-blue-500 dark:bg-slate-900 dark:text-white',
+                        errors.guestPhone ? 'border-rose-500' : 'border-slate-200 dark:border-white/15',
+                      )}
+                    />
+                    {errors.guestPhone && (
+                      <p data-field-error className="mt-1 flex items-center gap-1 text-xs font-bold text-rose-600">
+                        <AlertCircle className="h-3 w-3" aria-hidden="true" /> {errors.guestPhone}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {(currentUser?.role === 'adsadmin' || currentUser?.role === 'superadmin') && (
-                <div className="mt-2 md:mt-4 space-y-2">
-                  <label className="flex items-center gap-4 cursor-pointer select-none bg-indigo-600/5 p-4 md:p-5 border-2 border-indigo-600/20 hover:border-indigo-600 transition-colors">
-                    <input type="checkbox" checked={isAd} onChange={e => setIsAd(e.target.checked)} className="w-5 h-5 md:w-6 md:h-6 border border-indigo-600/20 rounded-xl text-blue-600 focus:ring-blue-600 transition-all rounded-xl" />
-                    <span className="text-xs md:text-xs font-bold text-blue-900 tracking-wide uppercase">{dt(`Posto si Reklamë (Sponsorizuar)`)}</span>
+                <div className="space-y-2">
+                  <label className="flex cursor-pointer select-none items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 dark:border-indigo-400/20 dark:bg-indigo-500/10">
+                    <input type="checkbox" checked={isAd} onChange={e => setIsAd(e.target.checked)} className="h-4 w-4 rounded accent-indigo-600" />
+                    <span className="text-xs font-bold text-indigo-900 dark:text-indigo-200">{dt('Posto si Reklamë (Sponsorizuar)')}</span>
                   </label>
                   {isAd && (
-                    <input 
+                    <input
                       type="url"
                       value={adLink}
                       onChange={e => setAdLink(e.target.value)}
-                      placeholder={dt(`Linku i reklamës (opsional) - https://...`)}
-                      className="w-full px-[var(--spacing-4)] py-[var(--spacing-3)] bg-[var(--color-surface)] dark:bg-[var(--color-surface-dark)] border border-slate-200 dark:border-white/10 rounded-[var(--radius-button)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] transition text-[var(--color-text)]"
+                      placeholder={dt('Linku i reklamës (opsional) — https://…')}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-white/10 dark:bg-slate-900 dark:text-white"
                     />
                   )}
                 </div>
               )}
 
-              {aiContentVerdict && (
-                <div
-                  role={aiContentVerdict.approved ? 'status' : 'alert'}
-                  className={cn(
-                    'flex items-start gap-2.5 rounded-xl border p-3.5 text-xs font-bold',
-                    aiContentVerdict.approved
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-200'
-                      : 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200'
-                  )}
-                >
-                  {aiContentVerdict.approved ? (
-                    <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
-                  ) : (
-                    <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
-                  )}
-                  <span>
-                    {aiContentVerdict.approved
-                      ? (aiContentVerdict.degraded ? 'Kontrolli bazik i sigurisë u krye.' : 'Verifikuar nga Gemini AI kundër spam-it.')
-                      : aiContentVerdict.reasonSq}
-                  </span>
+              {aiContentVerdict && !aiContentVerdict.approved && (
+                <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-bold text-rose-800 dark:border-rose-500/40 dark:bg-rose-950/40 dark:text-rose-200">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+                  <span>{aiContentVerdict.reasonSq}</span>
                 </div>
               )}
-            </div>
 
-            <div className="pt-6 md:pt-8">
-              <button 
+              <button
                 type="submit"
                 data-tour="report-submit"
                 disabled={isSubmitting}
-                className="w-full flex items-center justify-center gap-3 bg-indigo-600 hover:bg-slate-900 text-white p-4 md:p-6 font-bold transition-colors tracking-wide text-xs md:text-sm border-2 border-transparent hover:border-slate-900 disabled:opacity-70 disabled:cursor-not-allowed"
+                className="flex h-13 w-full items-center justify-center gap-2.5 rounded-2xl bg-blue-600 px-6 text-sm font-extrabold text-white shadow-sm transition-all hover:bg-blue-700 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {isSubmitting ? (
-                  <><Loader2 className="w-4 h-4 md:w-5 md:h-5 animate-spin" />{dt(`PROCESIMI...`)}</>
+                  <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> {dt('Duke dërguar raportimin…')}</>
                 ) : (
-                  dt('Dërgo raportimin')
+                  dt('Dërgo Raportimin')
                 )}
               </button>
-            </div>
+            </section>
           </div>
         </form>
       )}

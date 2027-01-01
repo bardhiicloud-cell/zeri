@@ -49,24 +49,27 @@ const ALLOWED_IMAGE_MIMES = new Set([
 ]);
 
 const SECTOR_CATEGORIES = [
-  'Komuna - Drejtoria e Infrastrukturës',
-  'Ministria e Infrastrukturës',
-  'Komuna - Drejtoria e Shëndetësisë (QKMF)',
-  'Ministria e Shëndetësisë / SHSKUK',
-  'Komuna - Drejtoria e Arsimit',
-  'Ministria e Arsimit',
-  'Ujësjellësi Rajonal - KRU',
-  'Komuna - Kanalizimi lokal dhe Ujërat e zeza',
-  'KEDS / KESCO',
-  'Komuna - Ndriçimi Publik',
-  "Kompania 'Pastrimi'",
-  'Komuna - Inspekcioni Mjedisor',
-  'Policia e Kosovës / Siguria Publike',
-  'Inspekcioni Komunal',
+  'Komuna - Drejtoria e Infrastrukturës (Rrugë lokale, Gropa, Asfaltim në qytet/fshat)',
+  'Ministria e Infrastrukturës (Rrugë magjistrale, Autostrada, Rrugë rajonale)',
+  'Komuna - Parkingjet dhe Qarkullimi (Parkim ilegal, Zona blu, Sinjalizim)',
+  'Komuna - QKMF / Ambulancat lokale (Shëndetësia primare)',
+  'Ministria e Shëndetësisë / SHSKUK (QKUK, Spitalet Rajonale)',
+  'Komuna - Drejtoria e Arsimit (Kopshte, Shkolla fillore dhe të mesme)',
+  'Ministria e Arsimit, Shkencës dhe Teknologjisë (Universitetet, Kurrikulat)',
+  'Ujësjellësi Rajonal - KRU (Mungesë uji, Gyp i pëlcitur, Faturim)',
+  'Komuna - Kanalizimi lokal dhe Ujërat e zeza (Zgjerim rrjeti, Bllokim i madh)',
+  'KEDS / KESCO (Ndërprerje e rrymës, Kabllo e rrezikshme, Fatura)',
+  'Komuna - Ndriçimi Publik (Llamba të djegura në rrugë, Errësirë)',
+  "Kompania 'Pastrimi' (Vonesa në mbledhjen e bërllokut/mbeturinave)",
+  'Komuna - Deponi Ilegale, Ndotje e natyrës, dhe Mjedisi',
+  'Policia e Kosovës / Siguria Publike (Krim, Aksident, Prishje e rendit)',
+  'Inspekcioni Komunal (Zhurmë në lokale, Tregje, Ndërtime pa leje)',
   'Zjarrfikësit dhe Shpëtimi',
-  'Komuna - Qentë endacakë',
-  'Komuna - Transporti Publik',
-  'Komuna - Parqet dhe Hapësirat e gjelbra',
+  'Komuna - Mbrojtja Civile (Përmbytje, Rrëshqitje dheu, Dëbora)',
+  'Komuna - Qentë endacakë & Kafshët e rrezikshme',
+  'Komuna - Transporti Publik (Urbanët, Stacionet, Vonesat)',
+  'Komuna - Parqet, Hapësirat e gjelbra, Drunjtë (Mirëmbajtja)',
+  'Komuna - Drejtoria e Urbanizmit (Leje ndërtimi, Plan rregullues, Zonim)',
 ];
 
 /**
@@ -322,7 +325,7 @@ export function hasValidMediaMagicBytes(cleanBase64: string): boolean {
 export function registerAiMediaScannerRoutes(app: Express, deps: AiScannerDeps): void {
   const limiter = deps.limiter ?? createIpRateLimiter({
     windowMs: 60_000,
-    max: 10,
+    max: 25,
     floodFactor: 2,
     banMs: 10 * 60_000,
     message: 'Shumë skanime AI në kohë të shkurtër. Provoni përsëri pas një minute.',
@@ -439,7 +442,7 @@ ${flowGuidance.relevanceRule}`;
           ],
         },
         defaultModel: 'gemini-2.5-flash',
-        fallbackModels: ['gemini-2.5-flash'],
+        fallbackModels: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
@@ -551,7 +554,7 @@ Detyra jote:
           ],
         },
         defaultModel: 'gemini-2.5-flash',
-        fallbackModels: ['gemini-2.5-flash'],
+        fallbackModels: ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
         config: {
           responseMimeType: 'application/json',
           responseSchema: {
