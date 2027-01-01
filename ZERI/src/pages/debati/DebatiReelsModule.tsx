@@ -155,6 +155,9 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [studioOverlayColor, setStudioOverlayColor] = useState('#ffffff');
   const [studioOverlayPos, setStudioOverlayPos] = useState<'top' | 'center' | 'bottom'>('center');
   const [studioSpeed, setStudioSpeed] = useState<0.5 | 1 | 1.5 | 2>(1);
+  const [studioDuration, setStudioDuration] = useState(0);
+  const [trimStartSec, setTrimStartSec] = useState(0);
+  const [trimEndSec, setTrimEndSec] = useState(0);
   const [aiGeneratedLabel, setAiGeneratedLabel] = useState(false);
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -1061,6 +1064,11 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                     )}
                     <span className="pointer-events-none absolute h-3 w-3 rounded-full border border-white/60 bg-zinc-950" />
                   </span>
+                  {!paused && (
+                    <span className="pointer-events-none absolute -left-2 -top-2 animate-bounce text-xs font-black text-sky-300 drop-shadow" aria-hidden="true">
+                      ♪
+                    </span>
+                  )}
                   <span className="rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-black text-sky-300 backdrop-blur">
                     Tingulli
                   </span>
@@ -1354,8 +1362,23 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       playsInline
                       loop
                       muted={Boolean(selectedMusic?.previewUrl) && !keepOriginalAudio}
+                      onLoadedMetadata={(e) => {
+                        const dur = Number.isFinite(e.currentTarget.duration) ? Math.floor(e.currentTarget.duration) : 0;
+                        setStudioDuration(dur);
+                        setTrimStartSec(0);
+                        setTrimEndSec(dur);
+                      }}
+                      onTimeUpdate={(e) => {
+                        const v = e.currentTarget;
+                        if (trimEndSec > trimStartSec && v.currentTime >= trimEndSec) {
+                          v.currentTime = trimStartSec;
+                        }
+                      }}
                       onPlay={(e) => {
                         e.currentTarget.playbackRate = studioSpeed;
+                        if (e.currentTarget.currentTime < trimStartSec) {
+                          e.currentTarget.currentTime = trimStartSec;
+                        }
                         const a = studioAudioRef.current;
                         if (a && selectedMusic?.previewUrl) {
                           a.currentTime = selectedMusic.startSec || 0;
@@ -1554,6 +1577,44 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       </button>
                     ))}
                   </div>
+                  {studioDuration > 2 && (
+                    <div className="rounded-xl bg-slate-900/90 p-2 text-left ring-1 ring-white/10">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
+                        <span>Prit Videon (Timeline)</span>
+                        <span className="font-mono text-sky-400">
+                          {formatMediaTime(trimStartSec)} – {formatMediaTime(trimEndSec || studioDuration)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2">
+                        <label className="text-[9.5px] text-slate-400">
+                          Fillimi ({trimStartSec}s)
+                          <input
+                            type="range"
+                            min={0}
+                            max={Math.max(0, (trimEndSec || studioDuration) - 1)}
+                            value={trimStartSec}
+                            onChange={(e) => {
+                              const next = Number(e.target.value);
+                              setTrimStartSec(next);
+                              if (studioVideoRef.current) studioVideoRef.current.currentTime = next;
+                            }}
+                            className="mt-0.5 w-full accent-blue-500"
+                          />
+                        </label>
+                        <label className="text-[9.5px] text-slate-400">
+                          Fundi ({trimEndSec || studioDuration}s)
+                          <input
+                            type="range"
+                            min={Math.min(studioDuration, trimStartSec + 1)}
+                            max={studioDuration}
+                            value={trimEndSec || studioDuration}
+                            onChange={(e) => setTrimEndSec(Number(e.target.value))}
+                            className="mt-0.5 w-full accent-blue-500"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  )}
                   <div className="rounded-xl bg-slate-900/90 p-2 text-left ring-1 ring-white/10">
                     <input
                       type="text"

@@ -4,6 +4,8 @@ import {
   Bookmark,
   Check,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Edit3,
   Eye,
   Flag,
@@ -144,6 +146,8 @@ export function DebatiFeedAndStories({
   const [quotePost, setQuotePost] = useState<DebatiPost | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [activeHashtag, setActiveHashtag] = useState<string | null>(null);
+  const [carouselIndexMap, setCarouselIndexMap] = useState<Record<string, number>>({});
+  const [doubleTapPostId, setDoubleTapPostId] = useState<string | null>(null);
 
   useEffect(() => {
     const urls = mediaFiles.map((f) => URL.createObjectURL(f));
@@ -871,14 +875,36 @@ export function DebatiFeedAndStories({
                   </button>
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={publishing}
-                  className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" />
-                  {publishing ? 'Duke publikuar...' : 'Publiko'}
-                </button>
+                {/* X-style Live Character Progress Ring + Publish */}
+                <div className="flex items-center gap-2.5">
+                  {content.length > 0 && (
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                      <svg className="h-5 w-5 -rotate-90" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
+                        <circle
+                          cx="12"
+                          cy="12"
+                          r="9"
+                          fill="none"
+                          stroke={content.length > 1800 ? '#f43f5e' : content.length > 1400 ? '#f59e0b' : '#2563eb'}
+                          strokeWidth="2.5"
+                          strokeDasharray={56.5}
+                          strokeDashoffset={Math.max(0, 56.5 - (Math.min(content.length, 2000) / 2000) * 56.5)}
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                      <span>{2000 - content.length}</span>
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={publishing}
+                    className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                    {publishing ? 'Duke publikuar...' : 'Publiko'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1200,24 +1226,85 @@ export function DebatiFeedAndStories({
                     </div>
                   )}
 
-                  {/* Multi-Photo / Photo Grid */}
-                  {post.mediaUrls && post.mediaUrls.length > 0 && (
-                    <div
-                      className={`mt-3 grid gap-2 overflow-hidden rounded-xl ${
-                        post.mediaUrls.length > 1 ? 'grid-cols-2' : 'grid-cols-1'
-                      }`}
-                    >
-                      {post.mediaUrls.map((url, mIdx) => (
+                  {/* Instagram-Style Multi-Photo Carousel + Double-Tap Heart */}
+                  {post.mediaUrls && post.mediaUrls.length > 0 && (() => {
+                    const total = post.mediaUrls.length;
+                    const idx = Math.min(total - 1, carouselIndexMap[post.id] ?? 0);
+                    return (
+                      <div
+                        className="relative mt-3 overflow-hidden rounded-2xl border border-slate-200/70 bg-black dark:border-slate-800 select-none"
+                        onDoubleClick={() => {
+                          setDoubleTapPostId(post.id);
+                          window.setTimeout(() => setDoubleTapPostId((prev) => (prev === post.id ? null : prev)), 700);
+                          if (!isLiked) void handleLike(post);
+                        }}
+                      >
                         <img
-                          key={`${post.id}-img-${mIdx}`}
-                          src={url}
+                          key={`${post.id}-img-${idx}`}
+                          src={post.mediaUrls[idx]}
                           alt="Media e postimit"
                           loading="lazy"
-                          className="max-h-96 w-full rounded-xl border border-slate-200/60 object-cover dark:border-slate-800"
+                          className="max-h-[460px] w-full object-cover"
                         />
-                      ))}
-                    </div>
-                  )}
+
+                        {doubleTapPostId === post.id && (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                            <Heart className="h-24 w-24 animate-ping fill-rose-500 text-rose-500 drop-shadow-xl" />
+                          </div>
+                        )}
+
+                        {total > 1 && (
+                          <>
+                            <span className="pointer-events-none absolute right-3 top-3 rounded-full bg-black/65 px-2.5 py-0.5 text-[11px] font-black text-white backdrop-blur-xs">
+                              {idx + 1} / {total}
+                            </span>
+                            {idx > 0 && (
+                              <button
+                                type="button"
+                                aria-label="Fotoja e mëparshme"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCarouselIndexMap((m) => ({ ...m, [post.id]: Math.max(0, idx - 1) }));
+                                }}
+                                className="absolute left-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs hover:bg-black/80"
+                              >
+                                <ChevronLeft className="h-4 w-4" />
+                              </button>
+                            )}
+                            {idx < total - 1 && (
+                              <button
+                                type="button"
+                                aria-label="Fotoja tjetër"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setCarouselIndexMap((m) => ({ ...m, [post.id]: Math.min(total - 1, idx + 1) }));
+                                }}
+                                className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-xs hover:bg-black/80"
+                              >
+                                <ChevronRight className="h-4 w-4" />
+                              </button>
+                            )}
+                            <div className="absolute inset-x-0 bottom-2.5 flex items-center justify-center gap-1.5">
+                              {post.mediaUrls.map((_, dotIdx) => (
+                                <button
+                                  key={`${post.id}-dot-${dotIdx}`}
+                                  type="button"
+                                  aria-label={`Shko te fotoja ${dotIdx + 1}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setCarouselIndexMap((m) => ({ ...m, [post.id]: dotIdx }));
+                                  }}
+                                  className={`h-1.5 rounded-full transition-all ${
+                                    dotIdx === idx ? 'w-4 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   {/* Video Player */}
                   {post.videoUrl && (
