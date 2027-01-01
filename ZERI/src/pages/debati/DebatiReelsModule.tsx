@@ -151,10 +151,16 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
   const [keepOriginalAudio, setKeepOriginalAudio] = useState(false);
   const [selectedFilterId, setSelectedFilterId] = useState<string>('none');
+  const [studioOverlayText, setStudioOverlayText] = useState('');
+  const [studioOverlayColor, setStudioOverlayColor] = useState('#ffffff');
+  const [studioOverlayPos, setStudioOverlayPos] = useState<'top' | 'center' | 'bottom'>('center');
+  const [studioSpeed, setStudioSpeed] = useState<0.5 | 1 | 1.5 | 2>(1);
   const [aiGeneratedLabel, setAiGeneratedLabel] = useState(false);
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [publishing, setPublishing] = useState(false);
+  const snapContainerRef = useRef<HTMLDivElement | null>(null);
+  const slideRefs = useRef<Array<HTMLDivElement | null>>([]);
 
   // Live Camera Hold-to-Record (Instagram Reels Camera)
   const [cameraActive, setCameraActive] = useState(false);
@@ -355,23 +361,62 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     setDurationSecState(activeReel?.durationSec ?? 0);
   }, [activeReel?.id, activeReel?.durationSec]);
 
+  const scrollToReelIndex = useCallback((idx: number) => {
+    const clamped = Math.max(0, Math.min(orderedReels.length - 1, idx));
+    const el = slideRefs.current[clamped];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    setActiveIndex(clamped);
+    setPaused(false);
+    setProgressPct(0);
+  }, [orderedReels.length]);
+
   const goNextReel = useCallback(() => {
     if (activeIndex < orderedReels.length - 1) {
-      setActiveIndex((i) => i + 1);
-      setPaused(false);
-      setProgressPct(0);
+      scrollToReelIndex(activeIndex + 1);
     } else if (!done) {
       void loadReels(false);
     }
-  }, [activeIndex, orderedReels.length, done, loadReels]);
+  }, [activeIndex, orderedReels.length, done, loadReels, scrollToReelIndex]);
 
   const goPrevReel = useCallback(() => {
     if (activeIndex > 0) {
-      setActiveIndex((i) => i - 1);
-      setPaused(false);
-      setProgressPct(0);
+      scrollToReelIndex(activeIndex - 1);
     }
-  }, [activeIndex]);
+  }, [activeIndex, scrollToReelIndex]);
+
+  // 60fps native CSS snap-scroll observer (Instagram / TikTok smooth vertical paging)
+  useEffect(() => {
+    const root = snapContainerRef.current;
+    if (!root || orderedReels.length === 0) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.65) {
+            const idx = Number((entry.target as HTMLElement).dataset.reelIndex);
+            if (Number.isFinite(idx)) {
+              setActiveIndex((prev) => {
+                if (prev !== idx) {
+                  setPaused(false);
+                  setProgressPct(0);
+                }
+                return idx;
+              });
+              if (idx >= orderedReels.length - 2 && !done) {
+                void loadReels(false);
+              }
+            }
+          }
+        }
+      },
+      { root, threshold: 0.65 },
+    );
+    slideRefs.current.forEach((el) => {
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [orderedReels.length, done, loadReels]);
 
   const startHoldFast = useCallback(() => {
     if (holdTimerRef.current) clearTimeout(holdTimerRef.current);
@@ -721,72 +766,65 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
         </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-4 lg:flex-row lg:items-stretch">
-          {/* 9:16 Full-Bleed TikTok Theater Frame */}
+          {/* 9:16 Full-Bleed Instagram/TikTok Smooth Snap-Scroll Cinema Frame */}
           <div className="relative flex items-center gap-3">
             <div
               onDoubleClick={handleDoubleTap}
-              onTouchStart={(e) => {
-                touchStartYRef.current = e.touches[0]?.clientY ?? null;
-              }}
-              onTouchEnd={(e) => {
-                if (touchStartYRef.current === null) return;
-                const deltaY = touchStartYRef.current - (e.changedTouches[0]?.clientY ?? touchStartYRef.current);
-                touchStartYRef.current = null;
-                if (deltaY > 48) goNextReel();
-                else if (deltaY < -48) goPrevReel();
-              }}
-              onWheel={(e) => {
-                const now = Date.now();
-                if (now - wheelLockRef.current < 420) return;
-                if (e.deltaY > 36) {
-                  wheelLockRef.current = now;
-                  goNextReel();
-                } else if (e.deltaY < -36) {
-                  wheelLockRef.current = now;
-                  goPrevReel();
-                }
-              }}
-              className="relative h-[calc(100dvh-148px)] min-h-[540px] max-h-[760px] w-[382px] max-w-[94vw] overflow-hidden rounded-[30px] border border-slate-800 bg-black shadow-2xl select-none sm:h-[680px]"
+              className="relative h-[calc(100dvh-136px)] min-h-[540px] max-h-[780px] w-[390px] max-w-[95vw] overflow-hidden rounded-[30px] border border-slate-800 bg-black shadow-2xl select-none sm:h-[690px]"
             >
-              {/* Hidden preloader for instant 0ms next-Reel playback */}
-              {nextReel?.mediaUrl && (
-                <video
-                  key={`preload_${nextReel.id}`}
-                  src={nextReel.mediaUrl}
-                  preload="auto"
-                  muted
-                  playsInline
-                  aria-hidden="true"
-                  className="pointer-events-none hidden"
-                />
-              )}
-
-              <video
-                key={activeReel.id}
-                ref={videoRef}
-                src={activeReel.mediaUrl}
-                poster={activeReel.coverUrl || undefined}
-                autoPlay
-                playsInline
-                loop
-                muted={muted || Boolean(activeReel.audioUrl)}
-                onClick={togglePlayPause}
-                onPointerDown={startHoldFast}
-                onPointerUp={endHoldFast}
-                onPointerCancel={endHoldFast}
-                onPointerLeave={endHoldFast}
-                onLoadedMetadata={(e) => {
-                  if (Number.isFinite(e.currentTarget.duration)) {
-                    setDurationSecState(e.currentTarget.duration);
-                  }
-                }}
-                onTimeUpdate={(e) => {
-                  const v = e.currentTarget;
-                  setCurrentTimeSec(v.currentTime);
-                  if (v.duration > 0) setProgressPct((v.currentTime / v.duration) * 100);
-                }}
-                className={`h-full w-full cursor-pointer object-cover transition-opacity duration-200 ${activeReel.filterCss || ''}`}
-              />
+              {/* 60fps Vertical CSS Snap-Scroll Track */}
+              <div
+                ref={snapContainerRef}
+                className="h-full w-full overflow-y-scroll snap-y snap-mandatory scroll-smooth no-scrollbar"
+                style={{ WebkitOverflowScrolling: 'touch' }}
+              >
+                {orderedReels.map((reel, idx) => {
+                  const isCurrent = idx === activeIndex;
+                  const isNear = Math.abs(idx - activeIndex) <= 2;
+                  return (
+                    <div
+                      key={reel.id}
+                      data-reel-index={idx}
+                      ref={(el) => {
+                        slideRefs.current[idx] = el;
+                      }}
+                      className="relative h-full w-full shrink-0 snap-start snap-always bg-black"
+                    >
+                      {isNear ? (
+                        <video
+                          ref={isCurrent ? videoRef : undefined}
+                          src={reel.mediaUrl}
+                          poster={reel.coverUrl || undefined}
+                          autoPlay={isCurrent && !paused}
+                          preload={isCurrent || idx === activeIndex + 1 ? 'auto' : 'metadata'}
+                          playsInline
+                          loop
+                          muted={!isCurrent || muted || Boolean(reel.audioUrl)}
+                          onClick={isCurrent ? togglePlayPause : undefined}
+                          onPointerDown={isCurrent ? startHoldFast : undefined}
+                          onPointerUp={isCurrent ? endHoldFast : undefined}
+                          onPointerCancel={isCurrent ? endHoldFast : undefined}
+                          onPointerLeave={isCurrent ? endHoldFast : undefined}
+                          onLoadedMetadata={(e) => {
+                            if (isCurrent && Number.isFinite(e.currentTarget.duration)) {
+                              setDurationSecState(e.currentTarget.duration);
+                            }
+                          }}
+                          onTimeUpdate={(e) => {
+                            if (!isCurrent) return;
+                            const v = e.currentTarget;
+                            setCurrentTimeSec(v.currentTime);
+                            if (v.duration > 0) setProgressPct((v.currentTime / v.duration) * 100);
+                          }}
+                          className={`h-full w-full cursor-pointer object-cover ${reel.filterCss || ''}`}
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-slate-950" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
               {/* TikTok Hold-to-2x Speed Floating Indicator */}
               {holdingFast && (
@@ -1000,27 +1038,32 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   </button>
                 )}
 
-                {/* Spinning TikTok Vinyl Music Disc with Center Spindle */}
+                {/* Spinning Vinyl Music Disc ("Përdor tingullin") */}
                 <button
                   type="button"
                   onClick={() => {
                     setCommentsOpen(false);
                     setSoundDrawerOpen((v) => !v);
                   }}
-                  title="Shiko këngën / përdor këtë tingull"
-                  className="relative mt-1 flex h-11 w-11 items-center justify-center overflow-hidden rounded-full border-[3.5px] border-slate-900 bg-gradient-to-tr from-slate-900 via-blue-700 to-cyan-400 shadow-lg ring-1 ring-white/20"
+                  title="Përdor këtë tingull për Reel-in tënd"
+                  className="group relative mt-1 flex flex-col items-center gap-1"
                 >
-                  {activeReel.audioArtwork ? (
-                    <img
-                      src={activeReel.audioArtwork}
-                      alt=""
-                      className={`h-full w-full object-cover ${paused ? '' : 'animate-spin'}`}
-                      style={{ animationDuration: '5s' }}
-                    />
-                  ) : (
-                    <Disc3 className={`h-6 w-6 text-white ${paused ? '' : 'animate-spin'}`} style={{ animationDuration: '5s' }} />
-                  )}
-                  <span className="pointer-events-none absolute h-2.5 w-2.5 rounded-full border border-white/50 bg-slate-950" />
+                  <span className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-[5px] border-zinc-900 bg-gradient-to-tr from-zinc-950 via-blue-700 to-cyan-400 shadow-[0_0_20px_rgba(37,99,235,0.45)] ring-2 ring-white/25 transition-transform group-hover:scale-105">
+                    {activeReel.audioArtwork || activeReel.authorAvatar ? (
+                      <img
+                        src={activeReel.audioArtwork || activeReel.authorAvatar}
+                        alt=""
+                        className={`h-full w-full object-cover ${paused ? '' : 'animate-spin'}`}
+                        style={{ animationDuration: '4.5s' }}
+                      />
+                    ) : (
+                      <Disc3 className={`h-6 w-6 text-white ${paused ? '' : 'animate-spin'}`} style={{ animationDuration: '4.5s' }} />
+                    )}
+                    <span className="pointer-events-none absolute h-3 w-3 rounded-full border border-white/60 bg-zinc-950" />
+                  </span>
+                  <span className="rounded-full bg-black/65 px-1.5 py-0.5 text-[9px] font-black text-sky-300 backdrop-blur">
+                    Tingulli
+                  </span>
                 </button>
               </div>
 
@@ -1311,7 +1354,8 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       playsInline
                       loop
                       muted={Boolean(selectedMusic?.previewUrl) && !keepOriginalAudio}
-                      onPlay={() => {
+                      onPlay={(e) => {
+                        e.currentTarget.playbackRate = studioSpeed;
                         const a = studioAudioRef.current;
                         if (a && selectedMusic?.previewUrl) {
                           a.currentTime = selectedMusic.startSec || 0;
@@ -1322,6 +1366,24 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       onPause={() => studioAudioRef.current?.pause()}
                       className={`h-full w-full object-cover ${studioFilterCss}`}
                     />
+                    {studioOverlayText.trim() && (
+                      <div
+                        className={`pointer-events-none absolute inset-x-4 z-10 text-center ${
+                          studioOverlayPos === 'top'
+                            ? 'top-10'
+                            : studioOverlayPos === 'bottom'
+                              ? 'bottom-28'
+                              : 'top-1/2 -translate-y-1/2'
+                        }`}
+                      >
+                        <span
+                          className="inline-block rounded-xl bg-black/45 px-3 py-1.5 text-sm font-black tracking-tight shadow-lg backdrop-blur-xs"
+                          style={{ color: studioOverlayColor }}
+                        >
+                          {studioOverlayText}
+                        </span>
+                      </div>
+                    )}
                     <div className="pointer-events-none absolute inset-x-0 bottom-12 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5 text-white">
                       <div className="text-[11px] font-black">{identity?.name || 'Krijues'}</div>
                       {caption && <p className="mt-0.5 line-clamp-2 text-[10.5px] text-white/90">{caption}</p>}
@@ -1454,9 +1516,9 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 )}
               </div>
 
-              {/* Quick TikTok Video Filters */}
+              {/* Quick Video Filters, Playback Speed & Text Overlay Controls */}
               {previewUrl && (
-                <div className="mt-3 w-full space-y-2">
+                <div className="mt-3 w-full space-y-2.5">
                   <div className="flex flex-wrap items-center justify-center gap-1">
                     <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-blue-400" />
                     {PHOTO_FILTERS.map((f) => (
@@ -1473,6 +1535,59 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                         {f.label}
                       </button>
                     ))}
+                  </div>
+                  <div className="flex items-center justify-center gap-1">
+                    <span className="mr-1 text-[10px] font-bold text-slate-400">Shpejtësia:</span>
+                    {([0.5, 1, 1.5, 2] as const).map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => {
+                          setStudioSpeed(spd);
+                          if (studioVideoRef.current) studioVideoRef.current.playbackRate = spd;
+                        }}
+                        className={`rounded-lg px-2 py-0.5 text-[10.5px] font-black transition ${
+                          studioSpeed === spd ? 'bg-white text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        }`}
+                      >
+                        {spd}x
+                      </button>
+                    ))}
+                  </div>
+                  <div className="rounded-xl bg-slate-900/90 p-2 text-left ring-1 ring-white/10">
+                    <input
+                      type="text"
+                      value={studioOverlayText}
+                      onChange={(e) => setStudioOverlayText(e.target.value.slice(0, 70))}
+                      placeholder="Shto tekst titulli mbi video (Aa)..."
+                      className="w-full rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-white placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500"
+                    />
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5">
+                        {['#ffffff', '#fbbf24', '#38bdf8', '#fb7185', '#34d399'].map((clr) => (
+                          <button
+                            key={clr}
+                            type="button"
+                            aria-label={`Ngjyra ${clr}`}
+                            onClick={() => setStudioOverlayColor(clr)}
+                            className={`h-4 w-4 rounded-full border ${studioOverlayColor === clr ? 'scale-125 border-white' : 'border-white/30'}`}
+                            style={{ backgroundColor: clr }}
+                          />
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        {([['top', 'Lart'], ['center', 'Qendër'], ['bottom', 'Poshtë']] as const).map(([pos, lbl]) => (
+                          <button
+                            key={pos}
+                            type="button"
+                            onClick={() => setStudioOverlayPos(pos)}
+                            className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${studioOverlayPos === pos ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}`}
+                          >
+                            {lbl}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-center gap-3 text-center">
                     {selectedMusic?.previewUrl && (
