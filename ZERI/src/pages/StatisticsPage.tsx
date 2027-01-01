@@ -15,6 +15,7 @@ import {
 } from 'recharts';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import { ALL_SCOPE, isSpecificScope, scopeKey } from '../lib/municipalityScope';
+import { normalizeSearch } from '../lib/adminNav';
 import { fetchTransparency, type TransparencyData } from '../lib/transparencyApi';
 import toast from 'react-hot-toast';
 import AdBanner from '../components/AdBanner.tsx';
@@ -646,11 +647,11 @@ export default function StatisticsPage() {
     };
   }, [storeReports, selectedMunicipality, selectedCategory, selectedUrgency, selectedStatus, timeRange, showAll38Municipalities]);
 
-  // Filtered & sorted municipal leaderboard
+  // Filtered & sorted municipal leaderboard (accent-insensitive)
   const sortedMunicipalities = useMemo(() => {
-    const q = muniSearch.trim().toLocaleLowerCase('sq-AL');
+    const q = normalizeSearch(muniSearch);
     return [...municipalityStats]
-      .filter(m => !q || m.municipality.toLocaleLowerCase('sq-AL').includes(q) || m.topCategory.toLocaleLowerCase('sq-AL').includes(q))
+      .filter(m => !q || normalizeSearch(m.municipality).includes(q) || normalizeSearch(m.topCategory).includes(q))
       .sort((a, b) => {
         if (muniSort === 'rate') return b.rate - a.rate || b.total - a.total;
         if (muniSort === 'urgent') return b.urgent - a.urgent || b.total - a.total;

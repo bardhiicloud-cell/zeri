@@ -8,6 +8,7 @@ import { AuraPage, AuraHero, AuraStats, AuraSection, AuraNote, AuraEmpty, AuraOr
 import toast from 'react-hot-toast';
 import { postPublic } from '../lib/publicSubmit';
 import { verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { normalizeSearch } from '../lib/adminNav';
 import AdBanner from '../components/AdBanner';
 
 import { dt } from '@/src/lib/dt';
@@ -226,11 +227,14 @@ export default function SherbimetPage() {
   ], []);
 
   const filteredServices = useMemo(() => {
+    const q = normalizeSearch(searchQuery);
     return allServices.filter(srv => {
       const matchCat = selectedCategory === 'all' || srv.category === selectedCategory;
-      const matchSearch = srv.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          srv.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          srv.department.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch = !q ||
+                          normalizeSearch(srv.title).includes(q) ||
+                          normalizeSearch(srv.description).includes(q) ||
+                          normalizeSearch(srv.department).includes(q) ||
+                          normalizeSearch(srv.category).includes(q);
       return matchCat && matchSearch;
     });
   }, [allServices, searchQuery, selectedCategory]);

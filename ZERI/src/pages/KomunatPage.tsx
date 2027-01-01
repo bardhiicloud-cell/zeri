@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ALL_SCOPE, isSpecificScope, scopeKey } from '../lib/municipalityScope';
+import { normalizeSearch } from '../lib/adminNav';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import { useStore } from '../lib/store';
 import { cn } from '../lib/utils';
@@ -354,26 +355,39 @@ export default function KomunatPage() {
     }));
   }, []);
 
-  // Filter municipalities by search & region
+  // Filter municipalities by search & region (accent-insensitive)
   const filteredMunicipalities = useMemo(() => {
+    const q = normalizeSearch(searchQuery);
+    const regQ = normalizeSearch(selectedRegion);
     return fullMunicipalitiesList.filter(item => {
-      const matchSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          item.region.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch = !q ||
+                          normalizeSearch(item.name).includes(q) ||
+                          normalizeSearch(item.region).includes(q);
       const itemRegion = REGION_BY_MUNICIPALITY[item.name] || '';
-      const matchRegion = selectedRegion === 'Të gjitha' || itemRegion === selectedRegion || item.region.toLowerCase().includes(selectedRegion.toLowerCase());
+      const matchRegion = selectedRegion === 'Të gjitha' || itemRegion === selectedRegion || normalizeSearch(item.region).includes(regQ);
       return matchSearch && matchRegion;
     });
   }, [fullMunicipalitiesList, searchQuery, selectedRegion]);
 
+  // Single-pass O(N) canonical aggregation per municipality (handles Prishtina/Prishtinë uniformly)
+  const reportCountsByMuni = useMemo(() => {
+    const map = new Map<string, { total: number; resolved: number }>();
+    for (const r of reports) {
+      const key = scopeKey(r.location?.municipality || '');
+      if (!key) continue;
+      const cur = map.get(key) ?? { total: 0, resolved: 0 };
+      cur.total += 1;
+      if (r.status === 'Resolved' || r.status === 'Closed') cur.resolved += 1;
+      map.set(key, cur);
+    }
+    return map;
+  }, [reports]);
+
   // Calculate real reports per municipality
-  const getReportCount = (muniName: string) => {
-    return reports.filter(r => r.location?.municipality?.toLowerCase() === muniName.toLowerCase()).length;
-  };
+  const getReportCount = (muniName: string) => reportCountsByMuni.get(scopeKey(muniName))?.total ?? 0;
 
   /** Raportime të zgjidhura për komunën — tregon performancën e administratës. */
-  const getResolvedCount = (muniName: string) => {
-    return reports.filter(r => r.location?.municipality?.toLowerCase() === muniName.toLowerCase() && r.status === 'Resolved').length;
-  };
+  const getResolvedCount = (muniName: string) => reportCountsByMuni.get(scopeKey(muniName))?.resolved ?? 0;
 
   return (
     <div className="page-shell min-h-screen bg-(--color-page) dark:bg-(--color-brand-dark) text-slate-800 dark:text-slate-100 py-8 px-4 sm:px-6 lg:px-8">

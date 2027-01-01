@@ -24,6 +24,7 @@ import { MapUpdater } from '../components/map/MapUpdater';
 import { createUrgencyMarkerIcon, URGENCY_COLORS, configureDefaultLeafletIcons } from '../components/map/mapMarkerIcons';
 import { getReportTopic, getReportTopicValueLabel, REPORT_TOPICS } from '../lib/reportTopics';
 import { ALL_SCOPE, isSpecificScope, scopeKey } from '../lib/municipalityScope';
+import { normalizeSearch } from '../lib/adminNav';
 import { MunicipalityShield } from '../components/MunicipalityShield';
 import { getMunicipalityPhoto } from '../lib/municipalityPhotos';
 import { triggerHaptic, useCivicPulse } from '../lib/civicPulse';
@@ -295,11 +296,12 @@ export default function MapPage() {
       }
 
       // 3. Centroid of real mappable reports matching this neighborhood
-      const hoodLower = normalizedHood.toLowerCase();
+      const hoodLower = normalizeSearch(normalizedHood);
+      const selectedMuniKey = selectedMunicipality ? scopeKey(selectedMunicipality) : '';
       const matchingCoords = reports
         .filter((r) => {
-          if (selectedMunicipality && r.location?.municipality !== selectedMunicipality) return false;
-          const hay = [r.location?.address, r.title, r.description].filter(Boolean).join(' ').toLowerCase();
+          if (selectedMuniKey && scopeKey(r.location?.municipality || '') !== selectedMuniKey) return false;
+          const hay = normalizeSearch([r.location?.address, r.title, r.description].filter(Boolean).join(' '));
           return hay.includes(hoodLower) && Number.isFinite(Number(r.location?.lat)) && Number.isFinite(Number(r.location?.lng));
         })
         .map((r) => [Number(r.location.lat), Number(r.location.lng)] as [number, number]);
@@ -455,18 +457,18 @@ export default function MapPage() {
     // Staff see pending reports in the admin queue; authors on "Raportet e mia".
     const isVisibleToViewer = (report: Report) => isAcceptedForPublic(report.status);
 
-    const neighborhoodQuery = selectedNeighborhood.trim().toLowerCase();
+    const neighborhoodQuery = normalizeSearch(selectedNeighborhood);
+    const selectedMuniKey = selectedMunicipality ? scopeKey(selectedMunicipality) : '';
 
     return reports.filter((report) => {
       if (!isVisibleToViewer(report)) return false;
 
-      if (selectedMunicipality && report.location?.municipality !== selectedMunicipality) return false;
+      if (selectedMuniKey && scopeKey(report.location?.municipality || '') !== selectedMuniKey) return false;
 
       if (neighborhoodQuery) {
-        const searchableText = [report.location?.address, report.title, report.description]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase();
+        const searchableText = normalizeSearch(
+          [report.location?.address, report.title, report.description].filter(Boolean).join(' '),
+        );
         if (!searchableText.includes(neighborhoodQuery)) return false;
       }
 
