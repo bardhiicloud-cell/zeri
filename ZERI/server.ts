@@ -2534,7 +2534,7 @@ app.get('/api/v1/public/editorial-transparency', async (_req, res) => {
 
 
   
-app.use('/api/ai-assistant/', requireAuth);
+// Citizen AI assistant is rate-limited by aiRateLimiter (5 req/min per IP) and open to all citizens.
 
 
   // 1. Predictive AI Analytics
@@ -2611,7 +2611,7 @@ Përgjigju VETËM me tekstin e përgjigjes zyrtare.`;
   });
 
   // NEW ENDPOINT: Analyze issue photo for smart categorization
-  app.post("/api/analyze-issue", requireAuth, async (req, res) => {
+  app.post("/api/analyze-issue", async (req, res) => {
     try {
       const { imageBase64, mimeType, lat, lng } = req.body ?? {};
       const descriptionText = clip(req.body?.descriptionText, 2000);
@@ -2740,7 +2740,7 @@ Jep gjithashtu një arsye tejet të shkurtër (reason).`;
     }
   });
 
-  app.post("/api/detect-duplicate", requireAuth, async (req, res) => {
+  app.post("/api/detect-duplicate", async (req, res) => {
     try {
       const rawNew = req.body?.newReport;
       const newReport = {
@@ -2795,7 +2795,7 @@ Nëse jo, kthe is_duplicate: false.`;
   });
 
   // 7. AI Personalized Reporting Tips (/api/dashboard/reporting-tips)
-  app.post("/api/dashboard/reporting-tips", requireAuth, async (req, res) => {
+  app.post("/api/dashboard/reporting-tips", async (req, res) => {
     try {
       // The prompt is static (the request body is not used), so one answer serves
       // everyone. Without this, every dashboard load by every visitor was a
@@ -2953,7 +2953,7 @@ Kthe VETËM JSON me këto fusha:
   });
 
   // 11. AI Daily News
-  app.post("/api/dashboard/ai-news", requireAuth, async (req, res) => {
+  app.post("/api/dashboard/ai-news", async (req, res) => {
     try {
       const issues = Array.isArray(req.body?.issues) ? req.body.issues.slice(0, 10) : undefined;
       // Identical inputs get an identical answer for a short while rather than a

@@ -12,6 +12,7 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
+  Camera,
   Check,
   Eye,
   Globe,
@@ -27,6 +28,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Type,
   Upload,
   Volume2,
@@ -133,6 +135,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const [storyMuted, setStoryMuted] = useState(false);
   const [storyProgress, setStoryProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const storyAudioRef = useRef<HTMLAudioElement>(null);
   const touchStartXRef = useRef<number | null>(null);
   const [replyText, setReplyText] = useState('');
@@ -555,6 +558,14 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             className="hidden"
             onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
           />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*,video/*"
+            capture="environment"
+            className="hidden"
+            onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
+          />
           <section
             role="dialog"
             aria-modal="true"
@@ -565,30 +576,91 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             <h2 id="forum-story-title" className="sr-only">Krijo Debat Story</h2>
 
             {!selectedFile ? (
-              /* Step 1 — Instagram-style: the only decision is the media. */
+              /* Step 1 — Instagram-style "Shto në Story" picker with quick mode cards + Camera + Gallery */
               <div className="flex h-full flex-col sm:w-[min(92vw,30rem)]">
-                <header className="flex items-center justify-between px-4 py-3">
-                  <span className="text-base font-black">{dt('Story i ri')}</span>
-                  <button type="button" onClick={resetComposer} aria-label={dt('Mbyll')} className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white">
+                <header className="flex items-center justify-between px-4 py-3.5 border-b border-white/10">
+                  <button type="button" onClick={resetComposer} aria-label={dt('Mbyll')} className="rounded-full p-2 text-white/80 hover:bg-white/10 hover:text-white">
                     <X className="h-5 w-5" />
                   </button>
+                  <span className="text-base font-black tracking-tight">{dt('Shto në Story')}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStoryVisibility((v) => (v === 'public' ? 'followers' : 'public'))}
+                    title={storyVisibility === 'public' ? 'Publike' : 'Vetëm ndjekësit'}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white/90 hover:bg-white/20"
+                  >
+                    {storyVisibility === 'public' ? <Globe className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+                    <span>{storyVisibility === 'public' ? dt('Publike') : dt('Ndjekësit')}</span>
+                  </button>
                 </header>
+
+                {/* 3 Quick Mode Cards matching Instagram Story Picker */}
+                <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTextOverlay('Shto tënden: Si është lagjja jote sot? 🏙️');
+                      setTool('text');
+                      fileInputRef.current?.click();
+                    }}
+                    className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/10 px-2 py-3.5 text-center transition hover:bg-white/15"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white">
+                      <Plus className="h-4 w-4" />
+                    </span>
+                    <span className="text-[11px] font-bold text-white">{dt('Shto tënden')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEffect('vivid');
+                      setTool('filters');
+                      fileInputRef.current?.click();
+                    }}
+                    className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/10 px-2 py-3.5 text-center transition hover:bg-white/15"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-fuchsia-500 to-amber-500 text-white">
+                      <Sparkles className="h-4 w-4" />
+                    </span>
+                    <span className="text-[11px] font-bold text-white">{dt('Efekte')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/10 px-2 py-3.5 text-center transition hover:bg-white/15"
+                  >
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-emerald-500 to-cyan-500 text-white">
+                      <Camera className="h-4 w-4" />
+                    </span>
+                    <span className="text-[11px] font-bold text-white">{dt('Kamera')}</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between px-4 pt-4 pb-2">
+                  <span className="text-xs font-black text-white/90">{dt('Të fundit · Galeria')}</span>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white hover:bg-white/20"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {dt('Zgjidh')}
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   onDragOver={(event) => { event.preventDefault(); setIsDropping(true); }}
                   onDragLeave={() => setIsDropping(false)}
                   onDrop={(event) => { event.preventDefault(); setIsDropping(false); pickFile(event.dataTransfer.files?.[0] ?? null); }}
-                  className={`mx-4 mb-4 flex min-h-[26rem] flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-2 border-dashed p-8 text-center transition-colors sm:aspect-[9/14] sm:flex-none ${isDropping ? 'border-blue-400 bg-blue-500/10' : 'border-white/15 bg-white/5 hover:border-white/30 hover:bg-white/10'}`}
+                  className={`mx-4 mb-4 flex min-h-[18rem] flex-1 flex-col items-center justify-center gap-3.5 rounded-3xl border-2 border-dashed p-6 text-center transition-colors sm:aspect-[9/12] sm:flex-none ${isDropping ? 'border-blue-400 bg-blue-500/10' : 'border-white/15 bg-white/5 hover:border-white/30 hover:bg-white/10'}`}
                 >
-                  <span className="flex h-20 w-20 items-center justify-center rounded-full bg-blue-600 shadow-sm">
-                    <ImagePlus className="h-9 w-9 text-white" aria-hidden="true" />
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-600 shadow-lg shadow-blue-600/30">
+                    <ImagePlus className="h-8 w-8 text-white" aria-hidden="true" />
                   </span>
-                  <span className="text-xl font-black">{dt('Zgjidh foto ose video')}</span>
-                  <span className="max-w-[16rem] text-sm text-white/60">{dt('Tërhiqe këtu ose kliko për ta zgjedhur. Pastaj shton tekst, ngjyra dhe efekte.')}</span>
-                  <span className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-sm font-black text-white">
-                    <Upload className="h-4 w-4" aria-hidden="true" /> {dt('Zgjidh nga pajisja')}
-                  </span>
+                  <span className="text-lg font-black">{dt('Zgjidh foto ose video')}</span>
+                  <span className="max-w-[16rem] text-xs text-white/60">{dt('Tërhiqe këtu ose kliko për ta zgjedhur. Pastaj shton muzikë, tekst dhe efekte live.')}</span>
                   <span className="text-[11px] text-white/40">{dt('JPG, PNG, WebP, GIF, MP4 ose WebM • deri në 10 MB • aktive 24 orë')}</span>
                 </button>
               </div>
@@ -611,42 +683,58 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                   <audio src={selectedStoryMusic.previewUrl} autoPlay loop />
                 )}
 
-                {/* Top bar */}
-                <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3">
-                  <button type="button" onClick={() => { setSelectedFile(null); setEditingText(false); }} aria-label={dt('Ndrysho median')} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 backdrop-blur hover:bg-black/60">
+                {/* Top bar: Back on left, Floating Audio Pill in center */}
+                <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 p-3">
+                  <button type="button" onClick={() => { setSelectedFile(null); setEditingText(false); }} aria-label={dt('Ndrysho median')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65">
                     <ArrowLeft className="h-5 w-5" />
                   </button>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => { setTool('music'); setEditingText(false); }}
-                      aria-label="Shto muzikë me emër"
-                      title="Shto muzikë me emër (Zero URL)"
-                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${tool === 'music' ? 'bg-white text-black' : 'bg-black/40 hover:bg-black/60'}`}
-                    >
-                      <Music2 className="h-5 w-5" />
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => { setTool('music'); setEditingText(false); }}
+                    className="flex min-w-0 max-w-[60%] items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-xs font-bold text-white backdrop-blur hover:bg-black/75"
+                  >
+                    <Music2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                    <span className="truncate">
+                      {selectedStoryMusic ? `${selectedStoryMusic.title} · ${selectedStoryMusic.artist}` : dt('Shto muzikë')}
+                    </span>
+                  </button>
+                  <button type="button" onClick={resetComposer} aria-label={dt('Mbyll')} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/45 backdrop-blur hover:bg-black/65">
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Right vertical Instagram-style floating tool rail */}
+                {!editingText && (
+                  <div className="absolute right-3 top-16 z-20 flex flex-col items-center gap-2.5">
                     <button
                       type="button"
                       onClick={() => { setTool('text'); setEditingText(true); }}
                       aria-label={dt('Shto tekst')}
-                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${tool === 'text' ? 'bg-white text-black' : 'bg-black/40 hover:bg-black/60'}`}
+                      title={dt('Tekst (Aa)')}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition ${tool === 'text' ? 'bg-white text-black' : 'bg-black/50 text-white hover:bg-black/70'}`}
                     >
                       <Type className="h-5 w-5" />
                     </button>
                     <button
                       type="button"
+                      onClick={() => { setTool('music'); setEditingText(false); }}
+                      aria-label={dt('Shto muzikë')}
+                      title={dt('Muzikë')}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition ${tool === 'music' ? 'bg-white text-black' : 'bg-black/50 text-white hover:bg-black/70'}`}
+                    >
+                      <Music2 className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => { setTool('filters'); setEditingText(false); }}
                       aria-label={dt('Efektet')}
-                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${tool === 'filters' ? 'bg-white text-black' : 'bg-black/40 hover:bg-black/60'}`}
+                      title={dt('Efekte & Filtra')}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition ${tool === 'filters' ? 'bg-white text-black' : 'bg-black/50 text-white hover:bg-black/70'}`}
                     >
-                      <SlidersHorizontal className="h-5 w-5" />
-                    </button>
-                    <button type="button" onClick={resetComposer} aria-label={dt('Mbyll')} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/40 backdrop-blur hover:bg-black/60">
-                      <X className="h-5 w-5" />
+                      <Sparkles className="h-5 w-5" />
                     </button>
                   </div>
-                </div>
+                )}
 
                 {/* Instagram Floating Music Sticker on Canvas */}
                 {selectedStoryMusic && !editingText && (

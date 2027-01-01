@@ -2480,10 +2480,50 @@ export default function ReportIssue() {
           </div>
 
           {currentUser && (
-            <div className="inline-flex items-center justify-center gap-3 bg-[#0b1f3a] text-white px-6 md:px-8 py-3 md:py-4 font-bold tracking-wide text-xs md:text-xs mb-8 md:mb-10 w-full rounded-2xl shadow-sm">
+            <div className="inline-flex items-center justify-center gap-3 bg-[#0b1f3a] text-white px-6 md:px-8 py-3 md:py-4 font-bold tracking-wide text-xs md:text-xs mb-6 w-full rounded-2xl shadow-sm">
               <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 text-emerald-400" />{dt(`Titulli: +10 Pikë Qytetare`)}
             </div>
           )}
+
+          {/* 1-Click Share to Debati Qytetar (Post / Reel / Story / Message) */}
+          <div className="mb-8 rounded-2xl border border-blue-200/80 bg-blue-50/60 p-4 text-left dark:border-blue-900/40 dark:bg-blue-950/20">
+            <p className="text-xs font-black uppercase tracking-wider text-blue-900 dark:text-blue-200">
+              {dt('Shpërndaje rastin edhe në Debati Qytetar')}
+            </p>
+            <p className="mt-0.5 text-[11px] text-blue-800/80 dark:text-blue-300/80">
+              {dt('Rrit ndërgjegjësimin e komunitetit duke e ndarë raportimin me një klikim:')}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button
+                type="button"
+                onClick={() => navigate(`/share-target?title=${encodeURIComponent(title || 'Raportim qytetar')}&text=${encodeURIComponent(`${description || ''} Track-ID: ${submittedReportId}`.trim())}`)}
+                className="rounded-xl bg-white px-3 py-2.5 text-center text-[11px] font-black text-slate-900 shadow-xs ring-1 ring-slate-200 hover:bg-blue-600 hover:text-white dark:bg-slate-900 dark:text-white dark:ring-slate-700 transition-colors cursor-pointer"
+              >
+                {dt('Postim Debati')}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/debati/reels')}
+                className="rounded-xl bg-white px-3 py-2.5 text-center text-[11px] font-black text-slate-900 shadow-xs ring-1 ring-slate-200 hover:bg-slate-900 hover:text-white dark:bg-slate-900 dark:text-white dark:ring-slate-700 transition-colors cursor-pointer"
+              >
+                {dt('Reel 9:16')}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/debati')}
+                className="rounded-xl bg-white px-3 py-2.5 text-center text-[11px] font-black text-slate-900 shadow-xs ring-1 ring-slate-200 hover:bg-indigo-600 hover:text-white dark:bg-slate-900 dark:text-white dark:ring-slate-700 transition-colors cursor-pointer"
+              >
+                {dt('Story 24h')}
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/debati/messages')}
+                className="rounded-xl bg-white px-3 py-2.5 text-center text-[11px] font-black text-slate-900 shadow-xs ring-1 ring-slate-200 hover:bg-emerald-600 hover:text-white dark:bg-slate-900 dark:text-white dark:ring-slate-700 transition-colors cursor-pointer"
+              >
+                {dt('Dërgo Mesazh')}
+              </button>
+            </div>
+          </div>
 
           <div className="flex flex-col sm:flex-row gap-4">
             <button onClick={() => navigate(`/trackid?id=${encodeURIComponent(submittedReportId)}`)} className="flex-1 px-6 md:px-8 py-4 md:py-5 bg-slate-900 hover:bg-[#003865] text-white font-bold tracking-wide text-xs md:text-xs transition-colors border border-slate-200/60 dark:border-white/10 rounded-xl">{dt(`Ndiq raportimin`)}

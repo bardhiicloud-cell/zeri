@@ -161,6 +161,11 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
+  const [maxRecordLen, setMaxRecordLen] = useState<15 | 30 | 60>(60);
+  const [teleprompterOpen, setTeleprompterOpen] = useState(false);
+  const [teleprompterText, setTeleprompterText] = useState('');
+  const [touchUpActive, setTouchUpActive] = useState(false);
+  const [reelAudience, setReelAudience] = useState<'public' | 'followers'>('public');
   const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -1333,11 +1338,11 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       autoPlay
                       playsInline
                       muted
-                      className={`h-full w-full object-cover ${studioFilterCss}`}
+                      className={`h-full w-full object-cover ${studioFilterCss} ${touchUpActive ? 'brightness-105 contrast-95 saturate-110' : ''}`}
                     />
                     <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent px-3 py-3 text-white">
                       <span className="rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-black">
-                        {isRecording ? `● ${formatMediaTime(recordSeconds)} / 1:00` : 'Kamera 9:16'}
+                        {isRecording ? `● ${formatMediaTime(recordSeconds)} / ${formatMediaTime(maxRecordLen)}` : `Kamera 9:16 · ${maxRecordLen}s`}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <button
@@ -1362,6 +1367,45 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                         </button>
                       </div>
                     </div>
+
+                    {/* Right Instagram Reels Camera Tool Rail */}
+                    <div className="absolute right-2.5 top-14 z-10 flex flex-col items-end gap-2 text-white">
+                      <button
+                        type="button"
+                        onClick={() => setMaxRecordLen((prev) => (prev === 15 ? 30 : prev === 30 ? 60 : 15))}
+                        className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-black backdrop-blur hover:bg-black/75"
+                      >
+                        <span>Kohëzgjatja</span>
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[9px]">{maxRecordLen}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTeleprompterOpen((v) => !v)}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-black backdrop-blur ${teleprompterOpen ? 'bg-blue-600 text-white' : 'bg-black/55 text-white hover:bg-black/75'}`}
+                      >
+                        Teleprompter
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTouchUpActive((v) => !v)}
+                        className={`rounded-full px-2.5 py-1 text-[10px] font-black backdrop-blur ${touchUpActive ? 'bg-fuchsia-600 text-white' : 'bg-black/55 text-white hover:bg-black/75'}`}
+                      >
+                        Touch Up {touchUpActive ? 'ON' : ''}
+                      </button>
+                    </div>
+
+                    {/* Live Teleprompter Overlay */}
+                    {teleprompterOpen && (
+                      <div className="absolute inset-x-3 top-32 z-10 rounded-2xl bg-black/65 p-2.5 backdrop-blur">
+                        <textarea
+                          value={teleprompterText}
+                          onChange={(e) => setTeleprompterText(e.target.value)}
+                          rows={3}
+                          placeholder="Shkruani tekstin që doni ta lexoni gjatë regjistrimit..."
+                          className="w-full resize-none bg-transparent text-center text-xs font-bold text-white placeholder:text-white/50 outline-none"
+                        />
+                      </div>
+                    )}
                     <div className="absolute inset-x-0 bottom-4 flex flex-col items-center gap-1.5">
                       <button
                         type="button"
@@ -1464,7 +1508,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-base font-black text-slate-900 dark:text-white">Reel Studio 9:16</h3>
-                    <p className="text-[11px] text-slate-500">Kërko muzikë vetëm me emër, rregullo kopertinën dhe publiko si në TikTok</p>
+                    <p className="text-[11px] text-slate-500">Regjistro live ose ngarko video, shto muzikë me emër dhe publiko Reel 9:16</p>
                   </div>
                   <button
                     type="button"
@@ -1488,6 +1532,25 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                     placeholder="Shkruani përshkrimin e videos dhe #etiketat (p.sh. #Prishtina #Kosova)..."
                     className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 dark:border-slate-700 dark:bg-slate-950"
                   />
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                    {['#Prishtina', '#Kosova', '#DebatiQytetar', '#LagjjaIme'].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => setCaption((prev) => (prev.includes(tag) ? prev : `${prev.trim()} ${tag}`.trim().slice(0, 300)))}
+                        className="rounded-lg bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={() => setReelAudience((a) => (a === 'public' ? 'followers' : 'public'))}
+                      className="ml-auto rounded-lg border border-slate-200 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      Audienca: {reelAudience === 'public' ? 'Publike' : 'Ndjekësit'}
+                    </button>
+                  </div>
                 </div>
 
                 <VideoCoverScrubber
@@ -1556,24 +1619,41 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                 )}
               </div>
 
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
-                    studioAudioRef.current?.pause();
-                    setUploadOpen(false);
+                    try {
+                      localStorage.setItem('debati_reel_draft_v1', JSON.stringify({ caption, audioTitle, aiGeneratedLabel, reelAudience, savedAt: Date.now() }));
+                      toast.success('Drafti i Reel-it u ruajt në pajisjen tuaj.');
+                    } catch {
+                      toast.error('Nuk u ruajt dot drafti.');
+                    }
                   }}
-                  className="rounded-xl px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
-                  Anulo
+                  Ruaj draft
                 </button>
-                <button
-                  type="submit"
-                  disabled={publishing}
-                  className="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {publishing ? `Duke ngarkuar ${uploadProgress}%...` : 'Publiko Reel-in'}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      studioAudioRef.current?.pause();
+                      stopLiveCamera();
+                      setUploadOpen(false);
+                    }}
+                    className="rounded-xl px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                  >
+                    Anulo
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={publishing}
+                    className="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {publishing ? `Duke ngarkuar ${uploadProgress}%...` : 'Publiko Reel-in'}
+                  </button>
+                </div>
               </div>
             </div>
           </form>
