@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { db } from '../../lib/firebase';
 import { useStore } from '../../lib/store';
 import { authHeaders } from '../../lib/apiAuth';
+import { getAccountabilityProfile } from '../../lib/accountability';
 
 const CEO_OWNER_EMAIL = 'bardhiicloud@gmail.com';
 
@@ -106,17 +107,28 @@ export function CeoIntelligencePanel() {
     let resolved = 0;
     let urgent = 0;
     const muniMap = new Map<string, number>();
+    const officeMap = new Map<string, number>();
 
     for (const r of reports) {
       const st = String(r.status || '').toLowerCase();
-      if (st === 'resolved' || st === 'zgjidhur') resolved += 1;
-      else if (st === 'in_progress' || st === 'ne_proces' || st === 'approved') inProgress += 1;
+      if (st === 'resolved' || st === 'zgjidhur' || st === 'closed') resolved += 1;
+      else if (st === 'in progress' || st === 'in_progress' || st === 'ne_proces' || st === 'approved' || st === 'assigned') inProgress += 1;
       else pending += 1;
-      const rec = r as unknown as { municipality?: string; location?: string; urgency?: string; priority?: string };
+      const rec = r as unknown as {
+        municipality?: string;
+        location?: { municipality?: string } | string;
+        urgency?: string;
+        priority?: string;
+        responsibleOffice?: string;
+        category?: string;
+      };
       const sev = String(rec.urgency || rec.priority || '').toLowerCase();
-      if (sev === 'urgent' || sev === 'urgjente' || sev === 'high' || sev === 'critical') urgent += 1;
-      const m = String(rec.municipality || rec.location || 'Kosovë').trim();
+      if (sev === 'urgent' || sev === 'urgjente' || sev === 'high' || sev === 'critical' || sev === 'kritike' || sev === 'e lartë' || sev === 'e larte') urgent += 1;
+      const locMuni = typeof rec.location === 'object' && rec.location ? rec.location.municipality : (typeof rec.location === 'string' ? rec.location : '');
+      const m = String(locMuni || rec.municipality || 'Kosovë').trim();
       if (m) muniMap.set(m, (muniMap.get(m) || 0) + 1);
+      const office = rec.responsibleOffice || getAccountabilityProfile(rec.category || '').office;
+      if (office) officeMap.set(office, (officeMap.get(office) || 0) + 1);
     }
 
     const staffMap = new Map<string, { actor: string; actions: number; lastAction: string }>();
@@ -139,6 +151,10 @@ export function CeoIntelligencePanel() {
         resolved,
         urgent,
         topMunicipalities: Array.from(muniMap.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8)
+          .map(([name, count]) => ({ name, count })),
+        topDirectorates: Array.from(officeMap.entries())
           .sort((a, b) => b[1] - a[1])
           .slice(0, 8)
           .map(([name, count]) => ({ name, count })),
@@ -202,10 +218,12 @@ export function CeoIntelligencePanel() {
       } else {
         // Honest local analytical briefing when local server has no Firebase Admin credentials
         const topM = clientSnapshot.reports.topMunicipalities.map((m) => `${m.name} (${m.count})`).join(', ') || 'ende pa të dhëna';
+        const topD = clientSnapshot.reports.topDirectorates.slice(0, 4).map((d) => `${d.name} (${d.count})`).join(', ') || 'ende pa të dhëna';
         const localBrief = [
           `Pasqyrë Live Lokale (mjedisi lokal pa serviceAccountKey):`,
           `• Raportime në memorie: ${clientSnapshot.reports.total} (Në pritje: ${clientSnapshot.reports.pending} · Në trajtim: ${clientSnapshot.reports.inProgress} · Zgjidhur: ${clientSnapshot.reports.resolved} · Urgjente: ${clientSnapshot.reports.urgent})`,
           `• Komunat kryesore: ${topM}`,
+          `• Drejtoritë më të ngarkuara: ${topD}`,
           `• Reklama aktive: ${clientSnapshot.ads.activeSiteAds} · Donacione: ${clientSnapshot.donations.total} (${clientSnapshot.donations.pending} në pritje)`,
           `• Staf aktiv në audit log: ${clientSnapshot.staffActivity.length} operatorë`,
           '',

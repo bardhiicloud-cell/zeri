@@ -18,6 +18,7 @@ import { cn } from '../../lib/utils';
 import type { HealthCase } from '../../pages/HealthRegistryPage.tsx';
 import AdminMedicineShortages from './AdminMedicineShortages.tsx';
 import { useStore } from '../../lib/store';
+import { normalizeSearch } from '../../lib/adminNav';
 import toast from 'react-hot-toast';
 import { askConfirm } from '../../lib/dialogs';
 
@@ -94,11 +95,16 @@ export default function AdminHealthRegistry() {
       const matchCat = selectedCategory === 'all' || c.category === selectedCategory;
       const matchUrg = selectedUrgency === 'all' || c.urgency === selectedUrgency;
       const matchStatus = selectedStatus === 'all' || (c.status || 'verified') === selectedStatus;
-      const matchSearch = !searchQuery || 
-        (c.fullName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (c.diagnosis || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (c.municipality || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (c.needs || []).some(n => (n || '').toLowerCase().includes(searchQuery.toLowerCase()));
+      const qNorm = normalizeSearch(searchQuery);
+      const matchSearch = !qNorm || normalizeSearch([
+        c.id,
+        (c as { trackingId?: string }).trackingId,
+        c.fullName,
+        c.diagnosis,
+        c.municipality,
+        c.neighborhood,
+        ...(c.needs || []),
+      ].filter(Boolean).join(' ')).includes(qNorm);
       return matchMuni && matchCat && matchUrg && matchStatus && matchSearch;
     });
   }, [cases, forcedMunicipality, selectedMunicipality, selectedCategory, selectedUrgency, selectedStatus, searchQuery]);

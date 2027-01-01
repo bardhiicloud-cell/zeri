@@ -134,14 +134,15 @@ export async function buildCeoLiveSnapshot(fs: Firestore): Promise<CeoLiveSnapsh
   for (const d of reportsSnap.docs) {
     const data = d.data() as Record<string, unknown>;
     const st = String(data.status ?? '').toLowerCase();
-    if (st === 'resolved' || st === 'zgjidhur') resolved += 1;
-    else if (st === 'in_progress' || st === 'ne_proces' || st === 'approved') inProgress += 1;
+    if (st === 'resolved' || st === 'zgjidhur' || st === 'closed') resolved += 1;
+    else if (st === 'in progress' || st === 'in_progress' || st === 'ne_proces' || st === 'approved' || st === 'assigned') inProgress += 1;
     else pending += 1;
 
     const urg = String(data.urgency ?? data.priority ?? '').toLowerCase();
-    if (urg === 'urgent' || urg === 'urgjente' || urg === 'critical' || urg === 'high') urgent += 1;
+    if (urg === 'urgent' || urg === 'urgjente' || urg === 'critical' || urg === 'high' || urg === 'kritike' || urg === 'e lartë' || urg === 'e larte') urgent += 1;
 
-    const muni = String(data.municipality ?? 'Kosovë').trim();
+    const locObj = data.location && typeof data.location === 'object' ? (data.location as Record<string, unknown>) : null;
+    const muni = String(locObj?.municipality ?? data.municipality ?? 'Kosovë').trim();
     if (muni) muniCounts.set(muni, (muniCounts.get(muni) || 0) + 1);
   }
 
