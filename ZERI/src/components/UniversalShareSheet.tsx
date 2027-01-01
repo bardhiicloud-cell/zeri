@@ -11,11 +11,16 @@ import {
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { storeSharePayloadRef } from '../lib/storyLayers';
 
 export interface UniversalSharePayload {
   title: string;
   text?: string;
   url: string;
+  sourceType?: 'post' | 'reel' | 'report' | 'debate' | 'article';
+  sourceId?: string;
+  authorName?: string;
+  mediaUrl?: string;
 }
 
 interface Props {
@@ -57,6 +62,22 @@ export function UniversalShareSheet({ open, payload, onClose }: Props) {
       }
     }
     await handleCopy();
+  };
+
+  const routeWithShareRef = (target: 'post' | 'reel' | 'story' | 'message' | 'raporto', destination: string) => {
+    const refId = storeSharePayloadRef({
+      target,
+      title: payload.title,
+      text: payload.text || '',
+      url: payload.url,
+      sourceType: payload.sourceType,
+      sourceId: payload.sourceId,
+      authorName: payload.authorName,
+      mediaUrl: payload.mediaUrl,
+    });
+    onClose();
+    const sep = destination.includes('?') ? '&' : '?';
+    navigate(`${destination}${sep}shareRef=${encodeURIComponent(refId)}`);
   };
 
   return (
@@ -103,10 +124,7 @@ export function UniversalShareSheet({ open, payload, onClose }: Props) {
 
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              navigate('/debati/reels');
-            }}
+            onClick={() => routeWithShareRef('reel', '/debati/reels?create=1')}
             className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-center transition hover:border-slate-900 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-950/60"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xs dark:bg-white dark:text-slate-950">
@@ -117,10 +135,7 @@ export function UniversalShareSheet({ open, payload, onClose }: Props) {
 
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              navigate('/debati');
-            }}
+            onClick={() => routeWithShareRef('story', '/debati?create=story')}
             className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-center transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-950/60"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-600 text-white shadow-xs">
@@ -131,10 +146,7 @@ export function UniversalShareSheet({ open, payload, onClose }: Props) {
 
           <button
             type="button"
-            onClick={() => {
-              onClose();
-              navigate('/debati/messages');
-            }}
+            onClick={() => routeWithShareRef('message', '/debati/messages')}
             className="flex flex-col items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3 text-center transition hover:border-emerald-400 hover:bg-emerald-50 dark:border-slate-800 dark:bg-slate-950/60"
           >
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-600 text-white shadow-xs">

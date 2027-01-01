@@ -45,6 +45,7 @@ import { UniversalShareSheet, type UniversalSharePayload } from '../../component
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { db } from '../../lib/firebase';
+import { consumeSharePayloadRef } from '../../lib/storyLayers';
 import {
   fetchReelsPage,
   normalizeReelMime,
@@ -350,11 +351,18 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const shareRefParam = params.get('shareRef');
     if (params.get('create') === '1' && videosEnabled) {
       params.delete('create');
+      if (shareRefParam) params.delete('shareRef');
       const qs = params.toString();
       window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
       if (identity) {
+        const shared = consumeSharePayloadRef(shareRefParam);
+        if (shared) {
+          const credit = shared.authorName ? ` (nga ${shared.authorName})` : '';
+          setCaption(`${shared.title}${credit} ${shared.url}`.trim().slice(0, 300));
+        }
         setUploadOpen(true);
       } else {
         onRequireAuth();

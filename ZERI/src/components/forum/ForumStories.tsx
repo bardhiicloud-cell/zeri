@@ -15,11 +15,15 @@ import {
   Camera,
   Check,
   Eye,
+  Frame,
   Globe,
+  Hash,
   Lock,
+  MapPin,
   Music2,
   Pause,
   Play,
+  Redo2,
   Send,
   ChevronLeft,
   ChevronRight,
@@ -29,7 +33,9 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
+  Sticker,
   Type,
+  Undo2,
   Upload,
   Volume2,
   VolumeX,
@@ -39,6 +45,19 @@ import toast from 'react-hot-toast';
 import { auth, db, MAX_UPLOAD_BYTES, uploadFileToStorage } from '../../lib/firebase';
 import type { User } from '../../types';
 import { fetchStoryViewersApi, recordStoryViewApi, replyToStoryApi, type StoryViewer } from '../../lib/storyApi';
+import {
+  clampToSafeArea,
+  consumeSharePayloadRef,
+  createLayerHistory,
+  createStoryLayer,
+  pushLayerState,
+  redoLayerState,
+  serializeStoryLayers,
+  STORY_SAFE_AREA,
+  undoLayerState,
+  type StoryLayer,
+  type StoryLayerHistory,
+} from '../../lib/storyLayers';
 
 
 import { dt } from '@/src/lib/dt';
@@ -58,6 +77,7 @@ interface ForumStory {
   overlayY?: number;
   overlayColor?: string;
   overlaySize?: number;
+  layers?: StoryLayer[];
   audioTitle?: string;
   audioUrl?: string;
   audioArtwork?: string;
@@ -155,7 +175,12 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const [isDraggingOverlay, setIsDraggingOverlay] = useState(false);
   const [isDropping, setIsDropping] = useState(false);
   const [editingText, setEditingText] = useState(false);
-  const [tool, setTool] = useState<'filters' | 'text' | 'music'>('filters');
+  const [tool, setTool] = useState<'filters' | 'text' | 'music' | 'stickers'>('filters');
+  const [layerHistory, setLayerHistory] = useState<StoryLayerHistory>(() => createLayerHistory([]));
+  const [showSafeArea, setShowSafeArea] = useState(false);
+  const [stickerText, setStickerText] = useState('');
+  const [pollOptA, setPollOptA] = useState('Po');
+  const [pollOptB, setPollOptB] = useState('Jo');
   const [isTextStoryMode, setIsTextStoryMode] = useState(false);
   const [textGradientIdx, setTextGradientIdx] = useState(0);
   const [storyVisibility, setStoryVisibility] = useState<'public' | 'followers'>('public');
@@ -454,12 +479,39 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   useEffect(() => {
     if (!isActive) return;
     const params = new URLSearchParams(window.location.search);
+    const shareRefParam = params.get('shareRef');
     if (params.get('create') === 'story') {
       params.delete('create');
+      if (shareRefParam) params.delete('shareRef');
       const qs = params.toString();
       window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
-      if (canCreateStory()) setIsComposerOpen(true);
-      else onRequireAuth();
+      if (canCreateStory()) {
+        setIsComposerOpen(true);
+        const shared = consumeSharePayloadRef(shareRefParam);
+        if (shared) {
+          void generateGradientStoryFile(0).then((file) => {
+            setSelectedFile(file);
+            setIsTextStoryMode(true);
+            setTextGradientIdx(0);
+            const shareCard = createStoryLayer({
+              kind: 'share_card',
+              text: shared.title || shared.text || 'Përmbajtje nga Zëri',
+              x: 50,
+              y: 48,
+              shareMeta: {
+                sourceType: shared.sourceType,
+                sourceId: shared.sourceId,
+                authorName: shared.authorName,
+                url: shared.url,
+              },
+            });
+            setLayerHistory(createLayerHistory([shareCard]));
+            setTool('stickers');
+          });
+        }
+      } else {
+        onRequireAuth();
+      }
     }
     const onOpenEvt = (ev: Event) => {
       const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
@@ -486,6 +538,9 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     setSelectedStoryMusic(null);
     setMusicQuery('');
     setStoryVisibility('public');
+    setLayerHistory(createLayerHistory([]));
+    setShowSafeArea(false);
+    setStickerText('');
     if (fileInputRef.current) fileInputRef.current.value = '';
     if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
@@ -500,8 +555,8 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
       toast.error('Zgjidhni një fotografi, video ose shkruani Story me tekst.');
       return;
     }
-    if (isTextStoryMode && !textOverlay.trim()) {
-      toast.error('Shkruani tekstin e Story-t para publikimit.');
+    if (isTextStoryMode && !textOverlay.trim() && layerHistory.present.length === 0) {
+      toast.error('Shkruani tekstin e Story-t ose shtoni një shtresë para publikimit.');
       setEditingText(true);
       return;
     }
@@ -530,6 +585,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
         overlayY: Math.round(overlayPos.y),
         overlayColor,
         overlaySize,
+        ...(layerHistory.present.length > 0 ? { layers: serializeStoryLayers(layerHistory.present) } : {}),
         visibility: storyVisibility,
         ...(selectedStoryMusic
           ? {
@@ -842,6 +898,44 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                     </button>
                     <button
                       type="button"
+                      onClick={() => { setTool('stickers'); setEditingText(false); }}
+                      aria-label="Shto sticker ose sondazh"
+                      title="Stickers & Sondazh"
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition ${tool === 'stickers' ? 'bg-white text-black' : 'bg-black/50 text-white hover:bg-black/70'}`}
+                    >
+                      <Sticker className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSafeArea((v) => !v)}
+                      aria-label="Zona e sigurt 9:16"
+                      title="Zona e sigurt (Safe Area)"
+                      className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur transition ${showSafeArea ? 'bg-sky-500 text-white' : 'bg-black/50 text-white hover:bg-black/70'}`}
+                    >
+                      <Frame className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={layerHistory.past.length === 0}
+                      onClick={() => setLayerHistory((h) => undoLayerState(h))}
+                      aria-label="Zhbëj (Undo)"
+                      title="Zhbëj (Undo)"
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/70 disabled:opacity-35"
+                    >
+                      <Undo2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={layerHistory.future.length === 0}
+                      onClick={() => setLayerHistory((h) => redoLayerState(h))}
+                      aria-label="Ribëj (Redo)"
+                      title="Ribëj (Redo)"
+                      className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur transition hover:bg-black/70 disabled:opacity-35"
+                    >
+                      <Redo2 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => { setTool('filters'); setEditingText(false); }}
                       aria-label={dt('Efektet')}
                       title={dt('Efekte & Filtra')}
@@ -891,6 +985,100 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                     </button>
                   </div>
                 )}
+
+                {/* Safe-Area 9:16 visual guide */}
+                {showSafeArea && !editingText && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute z-10 rounded-2xl border-2 border-dashed border-sky-400/80"
+                    style={{
+                      left: `${STORY_SAFE_AREA.minX}%`,
+                      right: `${100 - STORY_SAFE_AREA.maxX}%`,
+                      top: `${STORY_SAFE_AREA.minY}%`,
+                      bottom: `${100 - STORY_SAFE_AREA.maxY}%`,
+                    }}
+                  />
+                )}
+
+                {/* Serialized P2 Story Layers (draggable + clamped to safe area) */}
+                {!editingText &&
+                  layerHistory.present.map((layer) => (
+                    <div
+                      key={layer.id}
+                      onPointerDown={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        const container = overlayRef.current;
+                        if (!container) return;
+                        const rect = container.getBoundingClientRect();
+                        let latest = { x: layer.x, y: layer.y };
+                        const move = (e: PointerEvent) => {
+                          latest = clampToSafeArea(
+                            ((e.clientX - rect.left) / rect.width) * 100,
+                            ((e.clientY - rect.top) / rect.height) * 100,
+                          );
+                          setLayerHistory((h) => ({
+                            ...h,
+                            present: h.present.map((item) => (item.id === layer.id ? { ...item, ...latest } : item)),
+                          }));
+                        };
+                        const up = () => {
+                          window.removeEventListener('pointermove', move);
+                          window.removeEventListener('pointerup', up);
+                        };
+                        window.addEventListener('pointermove', move);
+                        window.addEventListener('pointerup', up);
+                      }}
+                      style={{ left: `${layer.x}%`, top: `${layer.y}%`, zIndex: 12 + layer.zIndex }}
+                      className="absolute max-w-[82%] -translate-x-1/2 -translate-y-1/2 cursor-grab select-none active:cursor-grabbing"
+                    >
+                      <div className="relative rounded-2xl border border-white/25 bg-black/70 px-3.5 py-2 text-center text-white shadow-xl backdrop-blur-md">
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onClick={() => setLayerHistory((h) => pushLayerState(h, h.present.filter((item) => item.id !== layer.id)))}
+                          aria-label="Hiq shtresën"
+                          className="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full bg-rose-600 text-white shadow"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                        {layer.kind === 'location' && (
+                          <span className="inline-flex items-center gap-1 text-xs font-black">
+                            <MapPin className="h-3.5 w-3.5 text-rose-400" /> {layer.text}
+                          </span>
+                        )}
+                        {layer.kind === 'hashtag' && (
+                          <span className="inline-flex items-center gap-1 text-xs font-black text-sky-300">
+                            <Hash className="h-3.5 w-3.5" /> {layer.text.replace(/^#/, '')}
+                          </span>
+                        )}
+                        {layer.kind === 'civic_badge' && (
+                          <span className="text-xs font-black text-amber-300">★ {layer.text}</span>
+                        )}
+                        {layer.kind === 'poll' && (
+                          <div className="min-w-[170px] space-y-1.5 text-left">
+                            <div className="text-xs font-black text-white">{layer.text}</div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(layer.pollOptions ?? ['Po', 'Jo']).map((opt, oi) => (
+                                <span key={oi} className="rounded-lg bg-white/15 px-2 py-1 text-center text-[11px] font-bold">
+                                  {opt}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        {layer.kind === 'share_card' && (
+                          <div className="min-w-[190px] space-y-1 text-left">
+                            <div className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+                              Shpërndarë nga Zëri{layer.shareMeta?.authorName ? ` · ${layer.shareMeta.authorName}` : ''}
+                            </div>
+                            <div className="line-clamp-2 text-xs font-bold text-white">{layer.text}</div>
+                          </div>
+                        )}
+                        {layer.kind === 'text' && <span className="text-sm font-black">{layer.text}</span>}
+                      </div>
+                    </div>
+                  ))}
 
                 {/* Text on the canvas: drag to move, tap to edit. */}
                 {textOverlay && !editingText && (
@@ -1016,6 +1204,81 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                             <span className={`text-[10px] font-bold ${effect === item.id ? 'text-white' : 'text-white/60'}`}>{item.label}</span>
                           </button>
                         ))}
+                      </div>
+                    )}
+                    {tool === 'stickers' && (
+                      <div className="space-y-2.5 rounded-2xl bg-black/80 p-3 text-white backdrop-blur-xl">
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={stickerText}
+                            onChange={(e) => setStickerText(e.target.value.slice(0, 120))}
+                            placeholder="Komuna, #etiketa ose pyetja e sondazhit..."
+                            className="h-9 flex-1 rounded-xl border border-white/20 bg-white/10 px-3 text-xs text-white placeholder:text-white/50 outline-none focus:border-blue-400"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const val = stickerText.trim() || 'Prishtinë';
+                              setLayerHistory((h) => pushLayerState(h, [...h.present, createStoryLayer({ kind: 'location', text: val, existingCount: h.present.length })]));
+                              setStickerText('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-rose-500/25 px-2.5 py-1 text-[11px] font-bold text-rose-200 hover:bg-rose-500/40"
+                          >
+                            <MapPin className="h-3 w-3" /> + Lokacion
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const val = stickerText.trim() || 'DebatiQytetar';
+                              setLayerHistory((h) => pushLayerState(h, [...h.present, createStoryLayer({ kind: 'hashtag', text: val, existingCount: h.present.length })]));
+                              setStickerText('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-sky-500/25 px-2.5 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/40"
+                          >
+                            <Hash className="h-3 w-3" /> + Hashtag
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const val = stickerText.trim() || 'Iniciativë Qytetare';
+                              setLayerHistory((h) => pushLayerState(h, [...h.present, createStoryLayer({ kind: 'civic_badge', text: val, existingCount: h.present.length })]));
+                              setStickerText('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-amber-500/25 px-2.5 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-500/40"
+                          >
+                            ★ + Etiketë Qytetare
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const val = stickerText.trim() || 'A e mbështetni këtë ide?';
+                              setLayerHistory((h) => pushLayerState(h, [...h.present, createStoryLayer({ kind: 'poll', text: val, pollOptions: [pollOptA, pollOptB], existingCount: h.present.length })]));
+                              setStickerText('');
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/25 px-2.5 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/40"
+                          >
+                            + Sondazh ({pollOptA}/{pollOptB})
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            value={pollOptA}
+                            onChange={(e) => setPollOptA(e.target.value.slice(0, 30))}
+                            placeholder="Opsioni 1"
+                            className="h-7 rounded-lg border border-white/15 bg-white/10 px-2 text-[11px] text-white outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={pollOptB}
+                            onChange={(e) => setPollOptB(e.target.value.slice(0, 30))}
+                            placeholder="Opsioni 2"
+                            className="h-7 rounded-lg border border-white/15 bg-white/10 px-2 text-[11px] text-white outline-none"
+                          />
+                        </div>
                       </div>
                     )}
                     {tool === 'music' && (
@@ -1225,6 +1488,65 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             ) : (
               <img loading="lazy" decoding="async" src={activeStory.mediaUrl} alt="" className={`h-full w-full object-contain ${effectClass(activeStory.effect)}`} />
             )}
+            {Array.isArray(activeStory.layers) &&
+              activeStory.layers.map((layer) => (
+                <div
+                  key={layer.id}
+                  style={{ left: `${layer.x}%`, top: `${layer.y}%`, zIndex: 15 + (layer.zIndex ?? 0) }}
+                  className="absolute max-w-[82%] -translate-x-1/2 -translate-y-1/2"
+                >
+                  <div className="rounded-2xl border border-white/25 bg-black/70 px-3.5 py-2 text-center text-white shadow-xl backdrop-blur-md">
+                    {layer.kind === 'location' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-black">
+                        <MapPin className="h-3.5 w-3.5 text-rose-400" /> {layer.text}
+                      </span>
+                    )}
+                    {layer.kind === 'hashtag' && (
+                      <span className="inline-flex items-center gap-1 text-xs font-black text-sky-300">
+                        <Hash className="h-3.5 w-3.5" /> {layer.text.replace(/^#/, '')}
+                      </span>
+                    )}
+                    {layer.kind === 'civic_badge' && (
+                      <span className="text-xs font-black text-amber-300">★ {layer.text}</span>
+                    )}
+                    {layer.kind === 'poll' && (
+                      <div className="min-w-[175px] space-y-1.5 text-left">
+                        <div className="text-xs font-black text-white">{layer.text}</div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {(layer.pollOptions ?? ['Po', 'Jo']).map((opt, oi) => (
+                            <button
+                              key={oi}
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void replyToStoryApi(activeStory.id, `📊 Votova "${opt}" në sondazhin: ${layer.text}`)
+                                  .then(() => toast.success(`Vota "${opt}" u dërgua te autori.`))
+                                  .catch(() => toast.error('Kyçuni për të votuar.'));
+                              }}
+                              className="rounded-lg bg-white/20 px-2 py-1 text-center text-[11px] font-bold hover:bg-blue-600"
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {layer.kind === 'share_card' && (
+                      <a
+                        href={layer.shareMeta?.url || '/debati'}
+                        onClick={(e) => e.stopPropagation()}
+                        className="block min-w-[190px] space-y-1 text-left hover:opacity-90"
+                      >
+                        <div className="text-[10px] font-black uppercase tracking-wider text-sky-300">
+                          Shpërndarë nga Zëri{layer.shareMeta?.authorName ? ` · ${layer.shareMeta.authorName}` : ''}
+                        </div>
+                        <div className="line-clamp-2 text-xs font-bold text-white">{layer.text}</div>
+                      </a>
+                    )}
+                    {layer.kind === 'text' && <span className="text-sm font-black">{layer.text}</span>}
+                  </div>
+                </div>
+              ))}
             {activeStory.textOverlay && (
               <p
                 className="pointer-events-none absolute max-w-[85%] -translate-x-1/2 -translate-y-1/2 rounded-xl px-4 py-3 text-center font-black drop-shadow-lg"

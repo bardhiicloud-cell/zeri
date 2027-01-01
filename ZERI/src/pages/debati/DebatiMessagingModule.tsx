@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { db, uploadFileToStorage } from '../../lib/firebase';
+import { consumeSharePayloadRef } from '../../lib/storyLayers';
 import {
   blockUser,
   composerState,
@@ -99,7 +100,18 @@ export function DebatiMessagingModule({
   const [messages, setMessages] = useState<MsgDoc[]>([]);
   const [groupMessages, setGroupMessages] = useState<DebatiGroupChatMsg[]>([]);
   const [inboxTab, setInboxTab] = useState<'inbox' | 'groups' | 'requests'>('inbox');
-  const [msgText, setMsgText] = useState('');
+  const [msgText, setMsgText] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const params = new URLSearchParams(window.location.search);
+    const shareRefParam = params.get('shareRef');
+    if (!shareRefParam) return '';
+    params.delete('shareRef');
+    const qs = params.toString();
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+    const shared = consumeSharePayloadRef(shareRefParam);
+    if (!shared) return '';
+    return `${shared.title}\n${shared.url}`.trim();
+  });
   const [replyingTo, setReplyingTo] = useState<{ author: string; text: string } | null>(null);
   const [msgReactions, setMsgReactions] = useState<Record<string, string>>({});
   const [msgFile, setMsgFile] = useState<File | null>(null);
