@@ -12,6 +12,7 @@ import { collection, onSnapshot, addDoc, query, updateDoc, doc, where, limit } f
 import { auth, db, readPrivateHealthDocument, uploadPrivateHealthDocument } from '../lib/firebase.ts';
 import { isGuestFirebaseUser } from '../lib/guestSession';
 import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { probeImageReadable } from '../lib/mediaPipeline';
 import { submitHealthCaseViaApi } from '../lib/directSubmissions';
 import { useStore } from '../lib/store';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
@@ -327,6 +328,19 @@ export default function HealthRegistryPage() {
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Dokumenti është shumë i madh (maksimumi 10 MB).');
+      e.target.value = '';
+      return;
+    }
+    if (file.type.startsWith('image/')) {
+      const probe = await probeImageReadable(file);
+      if (!probe.ok) {
+        toast.error('Fotoja e dokumentit duket e dëmtuar ose e palexueshme.');
+        e.target.value = '';
+        return;
+      }
+    }
     setIsUploadingDocument(true);
     setDocumentVerified(false);
     try {

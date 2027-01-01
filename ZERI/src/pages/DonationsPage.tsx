@@ -17,6 +17,7 @@ import {
   type ContentVerificationResult,
   type MediaVerificationResult,
 } from '../lib/aiMediaScanner';
+import { probeImageReadable } from '../lib/mediaPipeline';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ExternalLink,
@@ -326,15 +327,18 @@ export default function DonationsPage() {
   const maintenancePortalUrl = safeExternalUrl(donationUrls.maintenance);
   const hasPortalLinks = charityPortalUrl !== '#' || maintenancePortalUrl !== '#';
 
-  const handleMediaChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-
+  const processDonationMedia = async (file: File) => {
     const isVideo = file.type.startsWith('video/');
     if (isVideo && file.size > 600 * 1024) {
       toast.error(dt('Videoja është shumë e madhe (maksimumi 600 KB).'));
       return;
+    }
+    if (!isVideo && file.type.startsWith('image/')) {
+      const probe = await probeImageReadable(file);
+      if (!probe.ok) {
+        toast.error(dt('Fotoja duket e dëmtuar ose e palexueshme. Zgjidhni një foto tjetër.'));
+        return;
+      }
     }
 
     setIsScanningMedia(true);
@@ -422,6 +426,13 @@ export default function DonationsPage() {
     } finally {
       setIsScanningMedia(false);
     }
+  };
+
+  const handleMediaChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await processDonationMedia(file);
   };
 
   const handleSubmitApplication = async (e: React.FormEvent) => {
@@ -1061,8 +1072,7 @@ export default function DonationsPage() {
                       e.stopPropagation();
                       const droppedFile = e.dataTransfer.files?.[0];
                       if (!droppedFile || isScanningMedia) return;
-                      const syntheticEvent = { target: { files: [droppedFile] } } as unknown as React.ChangeEvent<HTMLInputElement>;
-                      void handleMediaChange(syntheticEvent);
+                      void processDonationMedia(droppedFile);
                     }}
                   >
                     <label
