@@ -1233,9 +1233,9 @@ export default function DebatiShell() {
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2.5 text-left">
               {[
-                { id: 'home' as const, title: 'Postim / Sondazh', desc: 'Foto/video me muzikë, tekst ose votim', icon: Home },
-                { id: 'reels' as const, title: 'Reel 9:16', desc: 'Video vertikale deri 90 sekonda', icon: Clapperboard },
-                { id: 'stories' as const, title: 'Story 24h', desc: 'Moment ditor me tekst & efekte', icon: Film },
+                { id: 'home' as const, title: 'Postim / Story', desc: 'Foto/video me muzikë, Story 24h ose sondazh', icon: Home },
+                { id: 'reels' as const, title: 'Reel 9:16', desc: 'Kamera live (mbaje për regjistrim) ose galeria', icon: Clapperboard },
+                { id: 'messages' as const, title: 'Dërgo Mesazh', desc: 'Ndaj foto, video ose tekst privatisht', icon: MessageCircle },
                 { id: 'debates' as const, title: 'Debat PRO/KUNDËR', desc: 'Diskutim i strukturuar me burime', icon: Scale },
                 { id: 'groups' as const, title: 'Grup / Nën-Grup', desc: 'Komunitet qyteti, lagjeje ose interesi', icon: FolderTree },
                 { id: 'events' as const, title: 'Ngjarje Komunitare', desc: 'Takim fizik ose online me RSVP', icon: Calendar },

@@ -50,6 +50,7 @@ const NotFoundPage = React.lazy(() => import('./pages/NotFoundPage'));
 const ZeriQytetarPage = React.lazy(() => import('./pages/ZeriQytetarPage'));
 const CivicPulsePage = React.lazy(() => import('./pages/CivicPulsePage.tsx'));
 const ProfilePage = React.lazy(() => import('./pages/ProfilePage.tsx'));
+const ShareTargetPage = React.lazy(() => import('./pages/ShareTargetPage'));
 const DebatiShell = React.lazy(() => import('./pages/debati/DebatiShell'));
 const KosovaHubPage = React.lazy(() => import('./pages/heritage/KosovaHubPage'));
 const KosovaSectionPage = React.lazy(() => import('./pages/heritage/KosovaSectionPage'));
@@ -1031,7 +1032,8 @@ export default function App() {
               <Route path="lajmet" element={<LajmePage />} />
               <Route path="kontakte" element={<KontaktPage />} />
               <Route path="rreth-nesh" element={<RrethProjektitPage />} />
-              <Route path="*" element={<NotFoundPage />} />
+              <Route path="/share-target" element={<ShareTargetPage />} />
+            <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route path="/komuna-panel" element={<Navigate to="/komuna" replace />} />
             <Route path="/komuna" element={<MunicipalityPanelPage />} />
@@ -1048,6 +1050,7 @@ export default function App() {
               pane below the sidebar, which is the most common support ticket a
               platform with printed and shared links will generate.
             */}
+            <Route path="/share-target" element={<ShareTargetPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Routes>
             </Suspense>

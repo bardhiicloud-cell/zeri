@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import {
   Bookmark,
+  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -23,6 +24,7 @@ import {
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Send,
   Share2,
   ShieldCheck,
@@ -149,9 +151,118 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
   const [keepOriginalAudio, setKeepOriginalAudio] = useState(false);
   const [selectedFilterId, setSelectedFilterId] = useState<string>('none');
+  const [aiGeneratedLabel, setAiGeneratedLabel] = useState(false);
   const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [publishing, setPublishing] = useState(false);
+
+  // Live Camera Hold-to-Record (Instagram Reels Camera)
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraFacing, setCameraFacing] = useState<'user' | 'environment'>('environment');
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const cameraVideoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopLiveCamera = useCallback(() => {
+    if (recordIntervalRef.current) {
+      clearInterval(recordIntervalRef.current);
+      recordIntervalRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try { mediaRecorderRef.current.stop(); } catch { /* ignore */ }
+    }
+    mediaRecorderRef.current = null;
+    cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+    cameraStreamRef.current = null;
+    setIsRecording(false);
+    setCameraActive(false);
+    setRecordSeconds(0);
+  }, []);
+
+  const startLiveCamera = useCallback(async (facing: 'user' | 'environment' = cameraFacing) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast.error('Kamera live nuk mbështetet në këtë shfletues — zgjidhni video nga galeria.');
+      return;
+    }
+    try {
+      cameraStreamRef.current?.getTracks().forEach((t) => t.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 720 }, height: { ideal: 1280 } },
+        audio: true,
+      });
+      cameraStreamRef.current = stream;
+      setCameraActive(true);
+      window.setTimeout(() => {
+        if (cameraVideoRef.current) {
+          cameraVideoRef.current.srcObject = stream;
+          void cameraVideoRef.current.play().catch(() => {});
+        }
+      }, 40);
+    } catch {
+      toast.error('Nuk u dha leja për kamerën/mikrofonin. Mund të ngarkoni video nga galeria.');
+    }
+  }, [cameraFacing]);
+
+  const startHoldRecording = () => {
+    const stream = cameraStreamRef.current;
+    if (!stream || isRecording) return;
+    try {
+      recordedChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+        ? 'video/webm;codecs=vp9,opus'
+        : MediaRecorder.isTypeSupported('video/webm')
+          ? 'video/webm'
+          : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: recorder.mimeType || 'video/webm' });
+        if (blob.size > 0) {
+          const captured = new File([blob], `reel-${Date.now()}.webm`, { type: blob.type || 'video/webm' });
+          setVideoFile(captured);
+          toast.success('Videoja u regjistrua! Zgjidhni muzikën dhe kopertinën.');
+        }
+        stopLiveCamera();
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start(250);
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordIntervalRef.current = setInterval(() => {
+        setRecordSeconds((s) => {
+          if (s + 1 >= 60) {
+            try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
+            return 60;
+          }
+          return s + 1;
+        });
+      }, 1000);
+    } catch {
+      toast.error('Regjistrimi live dështoi në këtë pajisje.');
+    }
+  };
+
+  const stopHoldRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+      try { mediaRecorderRef.current.stop(); } catch { /* ignore */ }
+    }
+  };
+
+  useEffect(() => {
+    if (!uploadOpen) stopLiveCamera();
+  }, [uploadOpen, stopLiveCamera]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('create') === '1' && videosEnabled) {
+      if (identity) setUploadOpen(true);
+    }
+  }, [identity, videosEnabled]);
 
   // Report Reel Modal
   const [reportTarget, setReportTarget] = useState<Reel | null>(null);
@@ -1215,20 +1326,87 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       </div>
                     </div>
                   </>
-                ) : (
-                  <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center p-5 text-center text-slate-400 transition hover:text-white">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600/20 text-blue-400">
-                      <Upload className="h-7 w-7" />
-                    </span>
-                    <span className="mt-3 text-sm font-black text-white">Ngarko Video 9:16</span>
-                    <span className="mt-1 text-[11px] text-slate-400">MP4 / WebM · Deri 30 MB · Maks. 90 sekonda</span>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm"
-                      className="hidden"
-                      onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                ) : cameraActive ? (
+                  <div className="relative h-full w-full bg-black">
+                    <video
+                      ref={cameraVideoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`h-full w-full object-cover ${studioFilterCss}`}
                     />
-                  </label>
+                    <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent px-3 py-3 text-white">
+                      <span className="rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-black">
+                        {isRecording ? `● ${formatMediaTime(recordSeconds)} / 1:00` : 'Kamera 9:16'}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = cameraFacing === 'user' ? 'environment' : 'user';
+                            setCameraFacing(next);
+                            void startLiveCamera(next);
+                          }}
+                          aria-label="Kthe kamerën"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                        >
+                          <RefreshCw className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopLiveCamera}
+                          aria-label="Mbyll kamerën"
+                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="absolute inset-x-0 bottom-4 flex flex-col items-center gap-1.5">
+                      <button
+                        type="button"
+                        onPointerDown={startHoldRecording}
+                        onPointerUp={stopHoldRecording}
+                        onPointerLeave={stopHoldRecording}
+                        aria-label="Mbaje shtypur për të regjistruar Reel"
+                        className={`flex h-16 w-16 items-center justify-center rounded-full border-4 transition ${
+                          isRecording
+                            ? 'scale-110 border-rose-500 bg-rose-600/90 shadow-lg shadow-rose-500/50'
+                            : 'border-white bg-white/90 hover:scale-105'
+                        }`}
+                      >
+                        <span className={isRecording ? 'h-5 w-5 rounded bg-white' : 'h-12 w-12 rounded-full bg-white'} />
+                      </button>
+                      <span className="rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                        {isRecording ? 'Lësho për të ndalur' : 'Mbaje shtypur për regjistrim'}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-5 text-center text-slate-300">
+                    <button
+                      type="button"
+                      onClick={() => void startLiveCamera()}
+                      className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500"
+                    >
+                      <Camera className="h-4 w-4" />
+                      <span>Regjistro me Kamerë Live</span>
+                    </button>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">ose</span>
+                    <label className="flex cursor-pointer flex-col items-center text-slate-400 transition hover:text-white">
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-blue-400">
+                        <Upload className="h-6 w-6" />
+                      </span>
+                      <span className="mt-2 text-xs font-black text-white">Ngarko Video 9:16 nga Galeria</span>
+                      <span className="mt-0.5 text-[10.5px] text-slate-400">MP4 / WebM · Deri 30 MB · Maks. 90 sekonda</span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm"
+                        className="hidden"
+                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  </div>
                 )}
               </div>
 
@@ -1342,6 +1520,21 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                     />
                   </div>
                 </div>
+
+                <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] dark:border-slate-700 dark:bg-slate-950/60">
+                  <span>
+                    <strong className="text-slate-900 dark:text-white">Etiketa AI (Add AI Label)</strong>
+                    <span className="mt-0.5 block text-slate-500 dark:text-slate-400">
+                      Aktivizo nëse videoja ose audioja është gjeneruar apo modifikuar realisht me AI.
+                    </span>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={aiGeneratedLabel}
+                    onChange={(e) => setAiGeneratedLabel(e.target.checked)}
+                    className="mt-1 h-4 w-4 accent-blue-600"
+                  />
+                </label>
 
                 <label className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] dark:border-slate-700 dark:bg-slate-950/60">
                   <input
