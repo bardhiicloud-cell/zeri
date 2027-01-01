@@ -828,16 +828,21 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
     }
     const postRef = deps.db().collection('forumPosts').doc(postId);
     let liked = false;
+    let missing = false;
     let authorId = '';
     await deps.db().runTransaction(async (tx) => {
       const snap = await tx.get(postRef);
-      if (!snap.exists || snap.data()?.deletedAt) return;
+      if (!snap.exists || snap.data()?.deletedAt) {
+        missing = true;
+        return;
+      }
       authorId = String(snap.data()?.authorId ?? '');
       const cur = Array.isArray(snap.data()?.likes) ? (snap.data()!.likes as string[]) : [];
       liked = !cur.includes(ctx.uid);
       const next = liked ? [...cur, ctx.uid] : cur.filter((u) => u !== ctx.uid);
       tx.update(postRef, { likes: next });
     });
+    if (missing) return res.status(404).json({ error: 'Postimi nuk u gjet.' });
     if (liked && authorId && authorId !== ctx.uid) {
       await deps.db().collection('notifications').doc(`debati_like_${postId}_${ctx.uid}`).set({
         title: `${ctx.identity.name} pëlqeu postimin tuaj`,
@@ -866,14 +871,19 @@ export function registerDebatiPlatformRoutes(app: Express, deps: DebatiPlatformD
     }
     const postRef = deps.db().collection('forumPosts').doc(postId);
     let reposted = false;
+    let missing = false;
     await deps.db().runTransaction(async (tx) => {
       const snap = await tx.get(postRef);
-      if (!snap.exists || snap.data()?.deletedAt) return;
+      if (!snap.exists || snap.data()?.deletedAt) {
+        missing = true;
+        return;
+      }
       const cur = Array.isArray(snap.data()?.reposts) ? (snap.data()!.reposts as string[]) : [];
       reposted = !cur.includes(ctx.uid);
       const next = reposted ? [...cur, ctx.uid] : cur.filter((u) => u !== ctx.uid);
       tx.update(postRef, { reposts: next });
     });
+    if (missing) return res.status(404).json({ error: 'Postimi nuk u gjet.' });
     return res.json({ ok: true, reposted });
   });
 
