@@ -13,6 +13,7 @@ import AdminForumStories from './AdminForumStories.tsx';
 import AdminReelReports from './AdminReelReports.tsx';
 import AdminForumReports from './AdminForumReports.tsx';
 import { askConfirm } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
 
 export default function AdminForum() {
   const [posts, setPosts] = useState<any[]>([]);
@@ -52,10 +53,13 @@ export default function AdminForum() {
   const stateOf = (p: any) => DECISION_KINDS.forum.stateOf(p);
   const counts = { pending: 0, approved: 0, hidden: 0, all: posts.length };
   for (const p of posts) counts[stateOf(p) as 'pending' | 'approved' | 'hidden'] += 1;
+  const searchNeedle = normalizeSearch(search);
   const filteredPosts = posts.filter(p =>
     (view === 'all' || stateOf(p) === view) &&
-    (p.content?.toLowerCase().includes(search.toLowerCase()) ||
-     p.authorName?.toLowerCase().includes(search.toLowerCase()))
+    (!searchNeedle ||
+      normalizeSearch(p.content || '').includes(searchNeedle) ||
+      normalizeSearch(p.authorName || '').includes(searchNeedle) ||
+      normalizeSearch(p.municipality || '').includes(searchNeedle))
   );
 
   return (

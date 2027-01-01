@@ -19,6 +19,7 @@ import {
   SupportChatStatus,
 } from '../../lib/supportChat';
 import { askConfirm, askReason } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
 
 type QueueFilter = 'all' | SupportChatStatus;
 
@@ -121,7 +122,7 @@ export default function AdminSupportChats({ openChatId }: { openChatId?: string 
   }), [chats]);
 
   const visibleChats = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('sq');
+    const query = normalizeSearch(search);
     return chats
       // "Të gjitha" are the open ones; finished conversations live under their own filter (and are cleared by the owner).
       .filter((chat) => (queue === 'all' ? chat.status !== 'resolved' : chat.status === queue))
@@ -129,7 +130,7 @@ export default function AdminSupportChats({ openChatId }: { openChatId?: string 
         if (!query) return true;
         return [chat.userName, chat.userEmail, chat.id, chat.agentTrackId, chat.department]
           .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase('sq').includes(query));
+          .some((value) => normalizeSearch(String(value)).includes(query));
       })
       .sort((a, b) => {
         const statusPriority = SUPPORT_STATUS_ORDER.indexOf(a.status) - SUPPORT_STATUS_ORDER.indexOf(b.status);

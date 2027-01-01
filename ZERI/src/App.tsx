@@ -19,6 +19,7 @@ import DialogHost from './components/DialogHost';
 import { AppLayout } from './components/layout/AppLayout.tsx';
 import CookieConsentBanner from './components/CookieConsentBanner.tsx';
 const FloatingSupportBot = React.lazy(() => import('./components/FloatingSupportBot'));
+const ZeriSpotlight = React.lazy(() => import('./components/ZeriSpotlight'));
 const Dashboard = React.lazy(() => import('./pages/Dashboard.tsx'));
 const DetailedRegistryPage = React.lazy(() => import('./pages/DetailedRegistryPage.tsx'));
 const TrackIdPage = React.lazy(() => import('./pages/TrackIdPage'));
@@ -1052,6 +1053,7 @@ export default function App() {
             </Suspense>
           <Suspense fallback={null}>
             <FloatingSupportBot />
+            <ZeriSpotlight />
           </Suspense>
         </BrowserRouter>
         <CookieConsentBanner />

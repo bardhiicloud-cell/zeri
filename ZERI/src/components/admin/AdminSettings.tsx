@@ -6,6 +6,17 @@ import { db } from '../../lib/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 
+function isSafeSettingUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export default function AdminSettings() {
   const donationUrls = useStore(state => state.donationUrls);
   const updateDonationUrls = useStore(state => state.updateDonationUrls);
@@ -90,10 +101,18 @@ export default function AdminSettings() {
   };
 
   const handleSave = async () => {
+    if (!isSafeSettingUrl(charityUrl) || !isSafeSettingUrl(maintenanceUrl)) {
+      toast.error(dt('Lidhjet e donacioneve duhet të fillojnë me https:// ose http://.'));
+      return;
+    }
+    const cleanEmail = supportEmail.trim().slice(0, 160);
+    if (cleanEmail && !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(cleanEmail)) {
+      toast.error(dt('Adresa e email-it të mbështetjes nuk është e vlefshme.'));
+      return;
+    }
     setIsSaving(true);
     const boundedRetention = Math.min(3650, Math.max(7, Math.round(Number(logRetentionDays) || 90)));
     const cleanDirectorate = directorateName.trim().slice(0, 120) || 'Drejtoria Qendrore';
-    const cleanEmail = supportEmail.trim().slice(0, 160);
     try {
       await setDoc(doc(db, 'settings', 'general'), {
         showReels,
