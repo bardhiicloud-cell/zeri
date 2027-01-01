@@ -1032,7 +1032,7 @@ export default function App() {
               <Route path="lajmet" element={<LajmePage />} />
               <Route path="kontakte" element={<KontaktPage />} />
               <Route path="rreth-nesh" element={<RrethProjektitPage />} />
-              <Route path="/share-target" element={<ShareTargetPage />} />
+              <Route path="share-target" element={<ShareTargetPage />} />
             <Route path="*" element={<NotFoundPage />} />
             </Route>
             <Route path="/komuna-panel" element={<Navigate to="/komuna" replace />} />

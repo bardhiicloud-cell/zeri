@@ -700,7 +700,7 @@ service cloud.firestore {
                        request.resource.data.coverPath is string &&
                        request.resource.data.coverPath.matches('forum_reels/' + request.auth.uid + '/.+'))) &&
                     (!('audioTitle' in request.resource.data) ||
-                      (request.resource.data.audioTitle is string && request.resource.data.audioTitle.size() <= 120)) &&
+                      (request.resource.data.audioTitle is string && request.resource.data.audioTitle.size() <= 80)) &&
                     (!('audioUrl' in request.resource.data) ||
                       (request.resource.data.audioUrl is string && request.resource.data.audioUrl.size() <= 600)) &&
                     (!('audioArtwork' in request.resource.data) ||
