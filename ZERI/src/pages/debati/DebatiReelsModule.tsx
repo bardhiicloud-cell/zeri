@@ -21,6 +21,7 @@ import {
   Eye,
   Flag,
   Heart,
+  Image as ImageIcon,
   MessageCircle,
   Music2,
   Pause,
@@ -53,6 +54,8 @@ import {
   readVideoDuration,
   REEL_REPORT_REASONS,
   REELS_COLLECTION,
+  renderCoverImageBlob,
+  replacePublishedReelCover,
   reportReel,
   setReelLiked,
   toggleLike,
@@ -161,6 +164,15 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [customCoverFile, setCustomCoverFile] = useState<File | null>(null);
+  const [coverZoom, setCoverZoom] = useState(1);
+  const [coverOffsetY, setCoverOffsetY] = useState(0);
+  const [replaceCoverReel, setReplaceCoverReel] = useState<Reel | null>(null);
+  const [replaceCoverFile, setReplaceCoverFile] = useState<File | null>(null);
+  const [replaceCoverZoom, setReplaceCoverZoom] = useState(1);
+  const [replaceCoverOffsetY, setReplaceCoverOffsetY] = useState(0);
+  const [savingCover, setSavingCover] = useState(false);
   const [caption, setCaption] = useState('');
   const [audioTitle, setAudioTitle] = useState('');
   const [selectedMusic, setSelectedMusic] = useState<SelectedMusicTrack | null>(null);
@@ -1345,6 +1357,22 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
               >
                 {paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
               </button>
+              {identity && activeReel.authorId === identity.uid && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplaceCoverReel(activeReel);
+                    setReplaceCoverFile(null);
+                    setReplaceCoverZoom(1);
+                    setReplaceCoverOffsetY(0);
+                  }}
+                  title="Zëvendëso kopertinën e Reel-it"
+                  aria-label="Zëvendëso kopertinën e Reel-it"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-blue-200 bg-blue-50 text-blue-700 shadow-2xs hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-sky-300"
+                >
+                  <ImageIcon className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -2023,9 +2051,11 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                   {/* Centered 9:16 Cover Thumbnail with "Ndrysho kopertinën" */}
                   <div className="flex flex-col items-center">
                     <div className="relative aspect-[9/14] w-32 overflow-hidden rounded-2xl border border-slate-200 bg-black shadow-md dark:border-slate-800">
-                      {previewUrl && (
+                      {coverPreviewUrl ? (
+                        <img src={coverPreviewUrl} alt="Kopertina e zgjedhur" className="h-full w-full object-cover" />
+                      ) : previewUrl ? (
                         <video src={previewUrl} muted playsInline className={`h-full w-full object-cover ${studioFilterCss}`} />
-                      )}
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => setShowCoverEditor((v) => !v)}
@@ -2037,10 +2067,84 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                   </div>
 
                   {showCoverEditor && (
-                    <VideoCoverScrubber
-                      videoFile={videoFile}
-                      onCoverChange={(blob) => setCoverBlob(blob)}
-                    />
+                    <div className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-900/70">
+                      <VideoCoverScrubber
+                        videoFile={videoFile}
+                        onCoverChange={(blob) => {
+                          setCoverBlob(blob);
+                          setCustomCoverFile(null);
+                          if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+                          setCoverPreviewUrl(blob ? URL.createObjectURL(blob) : null);
+                        }}
+                      />
+                      <div className="border-t border-slate-200 pt-2.5 dark:border-slate-800">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-600 dark:bg-white dark:text-slate-950">
+                          <ImageIcon className="h-3.5 w-3.5" />
+                          Ngarko Kopertinë nga Galeria
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              setCustomCoverFile(f);
+                              setCoverZoom(1);
+                              setCoverOffsetY(0);
+                              void renderCoverImageBlob(f, { zoom: 1, offsetY: 0 }).then((b) => {
+                                setCoverBlob(b);
+                                if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+                                setCoverPreviewUrl(URL.createObjectURL(b));
+                              });
+                            }}
+                          />
+                        </label>
+                        {customCoverFile && (
+                          <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              Zmadhimi ({coverZoom.toFixed(1)}x)
+                              <input
+                                type="range"
+                                min={1}
+                                max={2.2}
+                                step={0.1}
+                                value={coverZoom}
+                                onChange={(e) => {
+                                  const z = Number(e.target.value);
+                                  setCoverZoom(z);
+                                  void renderCoverImageBlob(customCoverFile, { zoom: z, offsetY: coverOffsetY }).then((b) => {
+                                    setCoverBlob(b);
+                                    if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+                                    setCoverPreviewUrl(URL.createObjectURL(b));
+                                  });
+                                }}
+                                className="mt-1 w-full accent-blue-600"
+                              />
+                            </label>
+                            <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                              Pozicioni Y ({coverOffsetY}%)
+                              <input
+                                type="range"
+                                min={-40}
+                                max={40}
+                                step={2}
+                                value={coverOffsetY}
+                                onChange={(e) => {
+                                  const oy = Number(e.target.value);
+                                  setCoverOffsetY(oy);
+                                  void renderCoverImageBlob(customCoverFile, { zoom: coverZoom, offsetY: oy }).then((b) => {
+                                    setCoverBlob(b);
+                                    if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+                                    setCoverPreviewUrl(URL.createObjectURL(b));
+                                  });
+                                }}
+                                className="mt-1 w-full accent-blue-600"
+                              />
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   )}
 
                   {/* Caption + Quick #Hashtags */}
@@ -2141,6 +2245,126 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
               </div>
             )}
           </form>
+        </div>
+      )}
+
+      {/* P3: Post-Publish Cover Replacement Modal (Author Only) */}
+      {replaceCoverReel && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs"
+          onClick={() => !savingCover && setReplaceCoverReel(null)}
+        >
+          <div
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Zëvendëso Kopertinën e Reel-it</h3>
+              <button
+                type="button"
+                disabled={savingCover}
+                onClick={() => setReplaceCoverReel(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative aspect-[9/16] w-36 overflow-hidden rounded-2xl border border-slate-200 bg-black dark:border-slate-800">
+                {replaceCoverFile ? (
+                  <img
+                    src={URL.createObjectURL(replaceCoverFile)}
+                    alt="Kopertina e re"
+                    className="h-full w-full object-cover"
+                    style={{ transform: `scale(${replaceCoverZoom}) translateY(${replaceCoverOffsetY / 4}%)` }}
+                  />
+                ) : replaceCoverReel.coverUrl ? (
+                  <img src={replaceCoverReel.coverUrl} alt="Kopertina aktuale" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-[11px] text-white/60">Pa kopertinë</div>
+                )}
+              </div>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-600 dark:bg-white dark:text-slate-950">
+                <ImageIcon className="h-3.5 w-3.5" />
+                Zgjidh Foto të Re (9:16)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) setReplaceCoverFile(f);
+                  }}
+                />
+              </label>
+              {replaceCoverFile && (
+                <div className="grid w-full grid-cols-2 gap-3 text-xs">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300">
+                    Zmadhimi ({replaceCoverZoom.toFixed(1)}x)
+                    <input
+                      type="range"
+                      min={1}
+                      max={2.2}
+                      step={0.1}
+                      value={replaceCoverZoom}
+                      onChange={(e) => setReplaceCoverZoom(Number(e.target.value))}
+                      className="mt-1 w-full accent-blue-600"
+                    />
+                  </label>
+                  <label className="font-semibold text-slate-600 dark:text-slate-300">
+                    Pozicioni Y ({replaceCoverOffsetY}%)
+                    <input
+                      type="range"
+                      min={-40}
+                      max={40}
+                      step={2}
+                      value={replaceCoverOffsetY}
+                      onChange={(e) => setReplaceCoverOffsetY(Number(e.target.value))}
+                      className="mt-1 w-full accent-blue-600"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={savingCover}
+                onClick={() => setReplaceCoverReel(null)}
+                className="rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                Anulo
+              </button>
+              <button
+                type="button"
+                disabled={!replaceCoverFile || savingCover}
+                onClick={async () => {
+                  if (!replaceCoverFile || !replaceCoverReel) return;
+                  setSavingCover(true);
+                  try {
+                    const blob = await renderCoverImageBlob(replaceCoverFile, {
+                      zoom: replaceCoverZoom,
+                      offsetY: replaceCoverOffsetY,
+                    });
+                    const updated = await replacePublishedReelCover(replaceCoverReel.id, blob);
+                    setReels((prev) =>
+                      prev.map((r) => (r.id === replaceCoverReel.id ? { ...r, coverUrl: updated.coverUrl } : r)),
+                    );
+                    toast.success('Kopertina e Reel-it u përditësua.');
+                    setReplaceCoverReel(null);
+                  } catch (err) {
+                    toast.error((err as Error)?.message || 'Kopertina nuk u përditësua.');
+                  } finally {
+                    setSavingCover(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {savingCover ? 'Duke ruajtur...' : 'Ruaj Kopertinën'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

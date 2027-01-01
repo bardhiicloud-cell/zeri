@@ -16,6 +16,7 @@ import { registerDirectMessageRoutes } from '../../server/directMessages';
 import { registerForumPeopleRoutes } from '../../server/forumPeople';
 import { isPollLocked, parseIfMatchVersion, registerForumPostRoutes } from '../../server/forumPosts';
 import { registerForumReportRoutes } from '../../server/forumReports';
+import { registerForumReelRoutes } from '../../server/forumReels';
 import { registerStoryRoutes } from '../../server/storyViews';
 
 /* ───────────── Full In-Memory Firestore for HTTP Integration Tests ───────────── */
@@ -355,6 +356,7 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     registerDirectMessageRoutes(app, { db: () => fs, requireAuth });
     registerStoryRoutes(app, { db: () => fs, requireAuth });
     registerForumReportRoutes(app, { db: () => fs, requireAuth });
+    registerForumReelRoutes(app, { db: () => fs, requireAuth, removeFiles: async () => undefined });
 
     await new Promise<void>((resolve) => {
       server = app.listen(0, '127.0.0.1', () => {
@@ -1632,5 +1634,63 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
     expect(dList.json.drafts.some((d: { id: string }) => d.id === draftId)).toBe(true);
 
     expect((await api(`/api/v1/debati/drafts/${draftId}`, { method: 'DELETE', uid: 'mod_besa' })).status).toBe(200);
+  });
+
+  it('Phase P3: Post-publish Reel cover replacement enforces ownership, staff override, and safe cover URLs/paths', async () => {
+    await fs.collection('forumReels').doc('reel_p3_1').set({
+      authorId: 'cit_arta',
+      authorName: 'Arta Berisha',
+      mediaUrl: 'https://zeriqytetarve.com/reel.mp4',
+      mediaType: 'video',
+      coverUrl: 'https://zeriqytetarve.com/old-cover.jpg',
+      isHidden: false,
+      viewCount: 0,
+    });
+
+    // Invalid URL -> 400
+    expect((await api('/api/v1/forum/reels/reel_p3_1/cover', {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: { coverUrl: 'javascript:alert(1)' },
+    })).status).toBe(400);
+
+    // Missing reel -> 404
+    expect((await api('/api/v1/forum/reels/no_reel/cover', {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: { coverUrl: 'https://zeriqytetarve.com/c.jpg' },
+    })).status).toBe(404);
+
+    // Stranger -> 403
+    expect((await api('/api/v1/forum/reels/reel_p3_1/cover', {
+      method: 'PATCH',
+      uid: 'cit_driton',
+      body: { coverUrl: 'https://zeriqytetarve.com/c.jpg' },
+    })).status).toBe(403);
+
+    // Author -> 200 (safe coverPath stored)
+    const okAuthor = await api('/api/v1/forum/reels/reel_p3_1/cover', {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: {
+        coverUrl: 'https://zeriqytetarve.com/new-cover.jpg',
+        coverPath: 'forum_reels/cit_arta/reel_p3_1-cover.jpg',
+      },
+    });
+    expect(okAuthor.status).toBe(200);
+    expect(okAuthor.json.coverUrl).toBe('https://zeriqytetarve.com/new-cover.jpg');
+    expect(okAuthor.json.coverPath).toBe('forum_reels/cit_arta/reel_p3_1-cover.jpg');
+
+    // Staff override -> 200 (path traversal ignored -> coverPath null)
+    const okStaff = await api('/api/v1/forum/reels/reel_p3_1/cover', {
+      method: 'PATCH',
+      uid: 'admin_zeri',
+      body: {
+        coverUrl: 'http://127.0.0.1:9199/emulated-cover.jpg',
+        coverPath: 'forum_reels/cit_arta/../evil.jpg',
+      },
+    });
+    expect(okStaff.status).toBe(200);
+    expect(okStaff.json.coverPath).toBeNull();
   });
 });

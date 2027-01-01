@@ -5,6 +5,7 @@ vi.mock('../../src/lib/firebase', () => ({ auth: {}, db: {}, storage: {} }));
 const {
   REEL_CAPTION_MAX,
   REEL_MAX_BYTES,
+  computeCoverCropRect,
   extractHashtags,
   normalizeCaption,
   normalizeReelMime,
@@ -140,5 +141,20 @@ describe('toggleLike', () => {
   it('adds and removes only the given user', () => {
     expect(toggleLike(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggleLike(['a', 'b'], 'a')).toEqual(['b']);
+  });
+});
+
+describe('computeCoverCropRect (Phase P3 Cover Editor)', () => {
+  it('crops landscape and portrait sources to 9:16 with clamped zoom and pan offsets', () => {
+    const land = computeCoverCropRect({ srcWidth: 1920, srcHeight: 1080, zoom: 1, offsetX: 0, offsetY: 0 });
+    expect(land).toEqual({ sx: 656, sy: 0, sw: 608, sh: 1080 });
+
+    const port = computeCoverCropRect({ srcWidth: 720, srcHeight: 1600, zoom: 2, offsetX: 50, offsetY: -50 });
+    expect(port.sw).toBe(360);
+    expect(port.sh).toBe(640);
+    expect(port.sy).toBe(0);
+
+    const fallback = computeCoverCropRect({ srcWidth: 1080, srcHeight: 1920, zoom: Number.NaN, offsetX: Number.NaN, offsetY: Number.NaN });
+    expect(fallback).toEqual({ sx: 0, sy: 0, sw: 1080, sh: 1920 });
   });
 });

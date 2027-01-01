@@ -18,6 +18,7 @@ import {
 } from 'firebase/firestore';
 import type { UploadTask } from 'firebase/storage';
 import { auth, db, loadStorage } from './firebase';
+import { authHeaders } from './apiAuth';
 
 /**
  * Reels: short vertical videos that stay on the profile, unlike 24-hour
@@ -380,4 +381,104 @@ export async function publishReel(input: PublishReelInput): Promise<string> {
     if (coverRef) await deleteObject(coverRef).catch(() => undefined);
     throw error;
   }
+}
+
+/**
+ * Pure 9:16 cover crop math: given source dimensions, zoom (1..2.5) and
+ * normalized pan offsets (-50..50), returns the exact source crop rectangle.
+ */
+export function computeCoverCropRect(input: {
+  srcWidth: number;
+  srcHeight: number;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+  targetRatio?: number;
+}): { sx: number; sy: number; sw: number; sh: number } {
+  const srcW = Math.max(1, input.srcWidth);
+  const srcH = Math.max(1, input.srcHeight);
+  const targetRatio = input.targetRatio && input.targetRatio > 0 ? input.targetRatio : 9 / 16;
+  const zoom = Number.isFinite(input.zoom) ? Math.min(2.5, Math.max(1, Number(input.zoom))) : 1;
+  const offX = Number.isFinite(input.offsetX) ? Math.min(50, Math.max(-50, Number(input.offsetX))) : 0;
+  const offY = Number.isFinite(input.offsetY) ? Math.min(50, Math.max(-50, Number(input.offsetY))) : 0;
+
+  let baseW = srcW;
+  let baseH = srcH;
+  if (srcW / srcH > targetRatio) {
+    baseW = srcH * targetRatio;
+  } else {
+    baseH = srcW / targetRatio;
+  }
+
+  const sw = Math.max(1, baseW / zoom);
+  const sh = Math.max(1, baseH / zoom);
+  const maxShiftX = Math.max(0, (srcW - sw) / 2);
+  const maxShiftY = Math.max(0, (srcH - sh) / 2);
+  const sx = Math.max(0, Math.min(srcW - sw, (srcW - sw) / 2 + (offX / 50) * maxShiftX));
+  const sy = Math.max(0, Math.min(srcH - sh, (srcH - sh) / 2 + (offY / 50) * maxShiftY));
+  return { sx: Math.round(sx), sy: Math.round(sy), sw: Math.round(sw), sh: Math.round(sh) };
+}
+
+/** Bakes a custom cover image File with zoom/pan into a crisp 540x960 9:16 JPEG Blob. */
+export async function renderCoverImageBlob(
+  file: File,
+  opts: { zoom?: number; offsetX?: number; offsetY?: number } = {},
+): Promise<Blob> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Kopertina nuk mund të lexohej.'));
+      el.src = url;
+    });
+    const rect = computeCoverCropRect({
+      srcWidth: img.naturalWidth || 540,
+      srcHeight: img.naturalHeight || 960,
+      zoom: opts.zoom,
+      offsetX: opts.offsetX,
+      offsetY: opts.offsetY,
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 540;
+    canvas.height = 960;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(img, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, 540, 960);
+    }
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    if (!blob) throw new Error('Gjenerimi i kopertinës dështoi.');
+    return blob;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/** Uploads a new cover image for an already-published Reel and updates Firestore via the authoritative API. */
+export async function replacePublishedReelCover(
+  reelId: string,
+  coverBlob: Blob,
+): Promise<{ coverUrl: string; coverPath: string }> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Kyçuni me llogarinë tuaj për të ndryshuar kopertinën.');
+  if (coverBlob.size <= 0 || coverBlob.size > 4 * 1024 * 1024) {
+    throw new Error('Kopertina duhet të jetë nën 4 MB.');
+  }
+  const { storage, sdk } = await loadStorage();
+  const { getDownloadURL, ref, uploadBytes } = sdk;
+  const coverPath = `forum_reels/${uid}/${reelId}-cover-${Date.now()}.jpg`;
+  const coverRef = ref(storage, coverPath);
+  await uploadBytes(coverRef, coverBlob, { contentType: 'image/jpeg' });
+  const coverUrl = await getDownloadURL(coverRef);
+
+  const res = await fetch(`/api/v1/forum/reels/${encodeURIComponent(reelId)}/cover`, {
+    method: 'PATCH',
+    headers: await authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ coverUrl, coverPath }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(typeof payload?.error === 'string' ? payload.error : 'Kopertina nuk u përditësua.');
+  }
+  return { coverUrl, coverPath };
 }

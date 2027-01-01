@@ -19,6 +19,48 @@ export class ReelError extends Error {
 }
 
 const isSafeId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 128 && !v.includes('/');
+const isSafeCoverUrl = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !v.trim() || v.length > 2000) return false;
+  try {
+    const u = new URL(v.trim());
+    return u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname));
+  } catch {
+    return false;
+  }
+};
+
+/** Post-publish cover replacement: verifies ownership/staff and safe Storage path before updating Firestore. */
+export async function updateReelCover(
+  fs: Firestore,
+  input: { reelId: string; uid: string; staff: boolean; coverUrl: unknown; coverPath?: unknown },
+): Promise<{ coverUrl: string; coverPath: string | null }> {
+  if (!isSafeId(input.reelId) || !isSafeId(input.uid)) {
+    throw new ReelError('Kërkesa nuk është e vlefshme.', 400, 'bad_request');
+  }
+  if (!isSafeCoverUrl(input.coverUrl)) {
+    throw new ReelError('Adresa e kopertinës nuk është e vlefshme.', 400, 'bad_cover_url');
+  }
+  const ref = fs.collection('forumReels').doc(input.reelId);
+  const snap = await ref.get();
+  if (!snap.exists) throw new ReelError('Reel-i nuk u gjet.', 404, 'not_found');
+  const data = snap.data() as Record<string, unknown>;
+  const authorId = String(data.authorId ?? '');
+  if (authorId !== input.uid && !input.staff) {
+    throw new ReelError('Vetëm autori ose stafi mund ta ndryshojë kopertinën.', 403, 'forbidden');
+  }
+  const rawPath = typeof input.coverPath === 'string' ? input.coverPath.trim() : '';
+  const prefix = `forum_reels/${authorId}/`;
+  const coverPath = rawPath && rawPath.startsWith(prefix) && !rawPath.includes('..') && rawPath.length > prefix.length
+    ? rawPath.slice(0, 300)
+    : null;
+
+  await ref.update({
+    coverUrl: input.coverUrl.trim(),
+    ...(coverPath ? { coverPath } : {}),
+    coverUpdatedAt: FieldValue.serverTimestamp(),
+  });
+  return { coverUrl: input.coverUrl.trim(), coverPath };
+}
 
 /** Storage paths a reel owns. Only paths inside the author's own reel folder are ever deleted. */
 export function reelFilePaths(data: Record<string, unknown>, authorId: string): string[] {
@@ -100,5 +142,22 @@ export function registerForumReelRoutes(app: Express, deps: ForumReelDeps): void
     if (!allowView(uid)) return res.status(429).json({ error: 'Shumë kërkesa.', code: 'rate_limited' });
     try { return res.json(await recordReelView(deps.db(), { reelId: req.params.reelId, uid })); }
     catch (e) { return fail(res, e, 'view'); }
+  });
+
+  app.patch('/api/v1/forum/reels/:reelId/cover', deps.requireAuth, async (req: Request, res: Response) => {
+    const uid = req.user?.uid;
+    if (!uid) return res.status(401).json({ error: 'Unauthorized' });
+    try {
+      const claims = req.user?.claims ?? {};
+      const staff = STAFF_CLAIMS.some((c) => claims[c] === true);
+      const out = await updateReelCover(deps.db(), {
+        reelId: req.params.reelId,
+        uid,
+        staff,
+        coverUrl: req.body?.coverUrl,
+        coverPath: req.body?.coverPath,
+      });
+      return res.json({ ok: true, ...out });
+    } catch (e) { return fail(res, e, 'cover'); }
   });
 }
