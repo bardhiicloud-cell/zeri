@@ -913,7 +913,7 @@ export function DebatiFeedAndStories({
 
       {/* X / Threads Style Underline Feed Filter Bar */}
       {!savedOnlyMode ? (
-        <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200/90 bg-white px-2 pt-1 rounded-t-2xl dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-slate-200/90 bg-white px-2 pt-1 rounded-t-2xl dark:border-slate-800 dark:bg-slate-900">
           {FEED_TABS.map((tab) => (
             <button
               key={tab.id}

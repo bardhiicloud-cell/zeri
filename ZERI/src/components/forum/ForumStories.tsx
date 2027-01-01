@@ -537,9 +537,9 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
               }}
               title="Shto Story të re"
               aria-label="Shto Story të re"
-              className="absolute right-1.5 top-8 flex h-5 w-5 items-center justify-center rounded-full border-2 border-white bg-blue-600 text-white shadow-xs hover:bg-blue-700 dark:border-zinc-900"
+              className="absolute right-1.5 top-8 flex !h-5 !w-5 !min-h-0 !min-w-0 items-center justify-center rounded-full border-2 border-white bg-blue-600 p-0 text-white shadow-xs hover:bg-blue-700 dark:border-zinc-900"
             >
-              <Plus className="h-3 w-3" aria-hidden="true" />
+              <Plus className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
             <span className="w-full truncate text-[11px] font-semibold text-slate-600 dark:text-slate-300">
               {ownStories ? `Story im (${ownStories.length})` : 'Story im'}

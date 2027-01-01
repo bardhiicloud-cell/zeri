@@ -9,6 +9,8 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import {
+  ArrowLeft,
+  ArrowRight,
   Bookmark,
   Camera,
   Check,
@@ -25,17 +27,21 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Scissors,
   Send,
   Share2,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
+  Type,
   Upload,
   UserPlus,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
+import { UniversalShareSheet, type UniversalSharePayload } from '../../components/UniversalShareSheet';
 import toast from 'react-hot-toast';
 import { authHeaders } from '../../lib/apiAuth';
 import { db } from '../../lib/firebase';
@@ -141,8 +147,12 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
   const [commentText, setCommentText] = useState('');
   const [sendingComment, setSendingComment] = useState(false);
 
-  // Reel Studio 9:16 Modal
+  // Reel Studio 9:16 3-Step Full-Screen Modal (Capture -> Edit -> Publish)
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [studioStep, setStudioStep] = useState<'capture' | 'edit' | 'publish'>('capture');
+  const [editTool, setEditTool] = useState<'none' | 'music' | 'filters' | 'text' | 'trim'>('none');
+  const [showCoverEditor, setShowCoverEditor] = useState(false);
+  const [sharePayload, setSharePayload] = useState<UniversalSharePayload | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [coverBlob, setCoverBlob] = useState<Blob | null>(null);
@@ -723,6 +733,17 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
     toast.success('Kënga u ngarkua në Reel Studio — zgjidhni videon tuaj!');
   };
 
+  // Automatically advance to Step 2 (Editor) once a video is picked or recorded
+  useEffect(() => {
+    if (videoFile) {
+      setStudioStep((prev) => (prev === 'capture' ? 'edit' : prev));
+    } else {
+      setStudioStep('capture');
+      setEditTool('none');
+      setShowCoverEditor(false);
+    }
+  }, [videoFile]);
+
   const studioFilterCss = PHOTO_FILTERS.find((f) => f.id === selectedFilterId)?.css || '';
 
   return (
@@ -1000,18 +1021,16 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                   </span>
                 </button>
 
-                {/* Share */}
+                {/* Share -> Universal Share Sheet */}
                 <button
                   type="button"
-                  onClick={() => {
-                    const url = `${window.location.origin}/debati/reels?r=${activeReel.id}`;
-                    if (navigator.share) {
-                      void navigator.share({ title: activeReel.authorName, text: activeReel.caption, url }).catch(() => {});
-                    } else {
-                      void navigator.clipboard?.writeText(url);
-                      toast.success('Lidhja e Reel-it u kopjua.');
-                    }
-                  }}
+                  onClick={() =>
+                    setSharePayload({
+                      title: activeReel.caption || `Reel nga ${activeReel.authorName}`,
+                      text: activeReel.caption || undefined,
+                      url: `${window.location.origin}/debati/reels?r=${activeReel.id}`,
+                    })
+                  }
                   className="flex flex-col items-center gap-1"
                 >
                   <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/65">
@@ -1348,469 +1367,509 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
           )}
           <form
             onSubmit={handlePublishReel}
-            className="grid max-h-[92vh] w-full max-w-4xl gap-5 overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 text-xs shadow-2xl md:grid-cols-12 dark:border-slate-800 dark:bg-slate-900"
+            className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-black text-white shadow-2xl sm:h-[min(92dvh,760px)] sm:w-[420px] sm:rounded-[32px] sm:border sm:border-white/15"
           >
-            {/* Left Live 9:16 Phone Preview */}
-            <div className="flex flex-col items-center justify-center rounded-2xl bg-slate-950 p-3 md:col-span-5">
-              <div className="relative aspect-[9/16] max-h-[470px] w-full overflow-hidden rounded-[26px] border-4 border-slate-800 bg-black shadow-2xl">
-                {previewUrl ? (
+            {/* STEP 1 — CAPTURE / PICK VIDEO (Full-Screen 9:16 Dark Studio, Zero Form Clutter) */}
+            {studioStep === 'capture' && (
+              <div className="relative flex h-full w-full flex-col bg-black">
+                {cameraActive ? (
                   <>
-                    <video
-                      ref={studioVideoRef}
-                      src={previewUrl}
-                      controls
-                      playsInline
-                      loop
-                      muted={Boolean(selectedMusic?.previewUrl) && !keepOriginalAudio}
-                      onLoadedMetadata={(e) => {
-                        const dur = Number.isFinite(e.currentTarget.duration) ? Math.floor(e.currentTarget.duration) : 0;
-                        setStudioDuration(dur);
-                        setTrimStartSec(0);
-                        setTrimEndSec(dur);
-                      }}
-                      onTimeUpdate={(e) => {
-                        const v = e.currentTarget;
-                        if (trimEndSec > trimStartSec && v.currentTime >= trimEndSec) {
-                          v.currentTime = trimStartSec;
-                        }
-                      }}
-                      onPlay={(e) => {
-                        e.currentTarget.playbackRate = studioSpeed;
-                        if (e.currentTarget.currentTime < trimStartSec) {
-                          e.currentTarget.currentTime = trimStartSec;
-                        }
-                        const a = studioAudioRef.current;
-                        if (a && selectedMusic?.previewUrl) {
-                          a.currentTime = selectedMusic.startSec || 0;
-                          a.volume = Math.max(0.05, Math.min(1, selectedMusic.volume / 100));
-                          void a.play().catch(() => {});
-                        }
-                      }}
-                      onPause={() => studioAudioRef.current?.pause()}
-                      className={`h-full w-full object-cover ${studioFilterCss}`}
-                    />
-                    {studioOverlayText.trim() && (
-                      <div
-                        className={`pointer-events-none absolute inset-x-4 z-10 text-center ${
-                          studioOverlayPos === 'top'
-                            ? 'top-10'
-                            : studioOverlayPos === 'bottom'
-                              ? 'bottom-28'
-                              : 'top-1/2 -translate-y-1/2'
-                        }`}
-                      >
-                        <span
-                          className="inline-block rounded-xl bg-black/45 px-3 py-1.5 text-sm font-black tracking-tight shadow-lg backdrop-blur-xs"
-                          style={{ color: studioOverlayColor }}
-                        >
-                          {studioOverlayText}
-                        </span>
-                      </div>
-                    )}
-                    <div className="pointer-events-none absolute inset-x-0 bottom-12 bg-gradient-to-t from-black/85 via-black/35 to-transparent p-3.5 text-white">
-                      <div className="text-[11px] font-black">{identity?.name || 'Krijues'}</div>
-                      {caption && <p className="mt-0.5 line-clamp-2 text-[10.5px] text-white/90">{caption}</p>}
-                      <div className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-bold backdrop-blur">
-                        <Music2 className="h-3 w-3 shrink-0 animate-spin" style={{ animationDuration: '5s' }} />
-                        <span className="truncate">{audioTitle || 'Tingull Origjinal'}</span>
-                      </div>
-                    </div>
-                  </>
-                ) : cameraActive ? (
-                  <div className="relative h-full w-full bg-black">
                     <video
                       ref={cameraVideoRef}
                       autoPlay
                       playsInline
                       muted
-                      className={`h-full w-full object-cover ${studioFilterCss} ${touchUpActive ? 'brightness-105 contrast-95 saturate-110' : ''}`}
+                      className={`absolute inset-0 h-full w-full object-cover ${studioFilterCss} ${touchUpActive ? 'brightness-105 contrast-95 saturate-110' : ''}`}
                     />
-                    <div className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/75 to-transparent px-3 py-3 text-white">
-                      <span className="rounded-full bg-black/60 px-2.5 py-1 font-mono text-[11px] font-black">
-                        {isRecording ? `● ${formatMediaTime(recordSeconds)} / ${formatMediaTime(maxRecordLen)}` : `Kamera 9:16 · ${maxRecordLen}s`}
+                    <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-gradient-to-b from-black/80 to-transparent px-4 py-4">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopLiveCamera();
+                          setUploadOpen(false);
+                        }}
+                        aria-label="Mbyll"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 backdrop-blur hover:bg-black/75"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                      <span className="rounded-full bg-black/60 px-3 py-1 font-mono text-xs font-black backdrop-blur">
+                        {isRecording ? `● ${formatMediaTime(recordSeconds)} / ${formatMediaTime(maxRecordLen)}` : `Reel · ${maxRecordLen}s`}
                       </span>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const next = cameraFacing === 'user' ? 'environment' : 'user';
-                            setCameraFacing(next);
-                            void startLiveCamera(next);
-                          }}
-                          aria-label="Kthe kamerën"
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                        >
-                          <RefreshCw className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={stopLiveCamera}
-                          aria-label="Mbyll kamerën"
-                          className="flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = cameraFacing === 'user' ? 'environment' : 'user';
+                          setCameraFacing(next);
+                          void startLiveCamera(next);
+                        }}
+                        aria-label="Kthe kamerën"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 backdrop-blur hover:bg-black/75"
+                      >
+                        <RefreshCw className="h-5 w-5" />
+                      </button>
                     </div>
 
-                    {/* Right Instagram Reels Camera Tool Rail */}
-                    <div className="absolute right-2.5 top-14 z-10 flex flex-col items-end gap-2 text-white">
+                    {/* Right Camera Tool Rail */}
+                    <div className="absolute right-3 top-20 z-20 flex flex-col items-end gap-2.5">
                       <button
                         type="button"
                         onClick={() => setMaxRecordLen((prev) => (prev === 15 ? 30 : prev === 30 ? 60 : 15))}
-                        className="flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-[10px] font-black backdrop-blur hover:bg-black/75"
+                        className="flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] font-black backdrop-blur"
                       >
                         <span>Kohëzgjatja</span>
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/70 text-[9px]">{maxRecordLen}</span>
+                        <span className="flex h-5 w-5 items-center justify-center rounded-full border border-white/80 text-[10px]">{maxRecordLen}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setTeleprompterOpen((v) => !v)}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-black backdrop-blur ${teleprompterOpen ? 'bg-blue-600 text-white' : 'bg-black/55 text-white hover:bg-black/75'}`}
+                        className={`rounded-full px-3 py-1.5 text-[11px] font-black backdrop-blur ${teleprompterOpen ? 'bg-blue-600' : 'bg-black/55'}`}
                       >
                         Teleprompter
                       </button>
                       <button
                         type="button"
                         onClick={() => setTouchUpActive((v) => !v)}
-                        className={`rounded-full px-2.5 py-1 text-[10px] font-black backdrop-blur ${touchUpActive ? 'bg-fuchsia-600 text-white' : 'bg-black/55 text-white hover:bg-black/75'}`}
+                        className={`rounded-full px-3 py-1.5 text-[11px] font-black backdrop-blur ${touchUpActive ? 'bg-fuchsia-600' : 'bg-black/55'}`}
                       >
-                        Touch Up {touchUpActive ? 'ON' : ''}
+                        Touch Up
                       </button>
                     </div>
 
-                    {/* Live Teleprompter Overlay */}
                     {teleprompterOpen && (
-                      <div className="absolute inset-x-3 top-32 z-10 rounded-2xl bg-black/65 p-2.5 backdrop-blur">
+                      <div className="absolute inset-x-4 top-36 z-20 rounded-2xl bg-black/65 p-3 backdrop-blur">
                         <textarea
                           value={teleprompterText}
                           onChange={(e) => setTeleprompterText(e.target.value)}
                           rows={3}
-                          placeholder="Shkruani tekstin që doni ta lexoni gjatë regjistrimit..."
+                          placeholder="Shkruani tekstin për lexim gjatë regjistrimit..."
                           className="w-full resize-none bg-transparent text-center text-xs font-bold text-white placeholder:text-white/50 outline-none"
                         />
                       </div>
                     )}
-                    <div className="absolute inset-x-0 bottom-4 flex flex-col items-center gap-1.5">
+
+                    {/* Bottom Camera Shutter + Gallery Picker */}
+                    <div className="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between bg-gradient-to-t from-black/85 via-black/40 to-transparent px-6 pb-7 pt-10">
+                      <label className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl border border-white/30 bg-white/15 backdrop-blur hover:bg-white/25">
+                        <Upload className="h-5 w-5" />
+                        <input
+                          type="file"
+                          accept="video/mp4,video/webm,video/quicktime"
+                          className="hidden"
+                          onChange={(e) => {
+                            stopLiveCamera();
+                            setVideoFile(e.target.files?.[0] ?? null);
+                          }}
+                        />
+                      </label>
+
+                      <div className="flex flex-col items-center gap-1.5">
+                        <button
+                          type="button"
+                          onPointerDown={startHoldRecording}
+                          onPointerUp={stopHoldRecording}
+                          onPointerLeave={stopHoldRecording}
+                          aria-label="Mbaje shtypur për të regjistruar Reel"
+                          className={`flex h-20 w-20 items-center justify-center rounded-full border-4 transition ${
+                            isRecording
+                              ? 'scale-110 border-rose-500 bg-rose-600/90 shadow-lg shadow-rose-500/50'
+                              : 'border-white bg-white/90 hover:scale-105'
+                          }`}
+                        >
+                          <span className={isRecording ? 'h-6 w-6 rounded-md bg-white' : 'h-14 w-14 rounded-full bg-white'} />
+                        </button>
+                        <span className="text-[10.5px] font-bold text-white/85">
+                          {isRecording ? 'Lësho për të ndalur' : 'Mbaje shtypur'}
+                        </span>
+                      </div>
+
                       <button
                         type="button"
-                        onPointerDown={startHoldRecording}
-                        onPointerUp={stopHoldRecording}
-                        onPointerLeave={stopHoldRecording}
-                        aria-label="Mbaje shtypur për të regjistruar Reel"
-                        className={`flex h-16 w-16 items-center justify-center rounded-full border-4 transition ${
-                          isRecording
-                            ? 'scale-110 border-rose-500 bg-rose-600/90 shadow-lg shadow-rose-500/50'
-                            : 'border-white bg-white/90 hover:scale-105'
-                        }`}
+                        onClick={stopLiveCamera}
+                        className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/20 bg-black/50 text-[11px] font-bold text-white/80 backdrop-blur"
                       >
-                        <span className={isRecording ? 'h-5 w-5 rounded bg-white' : 'h-12 w-12 rounded-full bg-white'} />
+                        Mbyll
                       </button>
-                      <span className="rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                        {isRecording ? 'Lësho për të ndalur' : 'Mbaje shtypur për regjistrim'}
-                      </span>
                     </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-5 text-center text-slate-300">
-                    <button
-                      type="button"
-                      onClick={() => void startLiveCamera()}
-                      className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-5 py-2.5 text-xs font-black text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500"
-                    >
-                      <Camera className="h-4 w-4" />
-                      <span>Regjistro me Kamerë Live</span>
-                    </button>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">ose</span>
-                    <label className="flex cursor-pointer flex-col items-center text-slate-400 transition hover:text-white">
-                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-blue-400">
-                        <Upload className="h-6 w-6" />
-                      </span>
-                      <span className="mt-2 text-xs font-black text-white">Ngarko Video 9:16 nga Galeria</span>
-                      <span className="mt-0.5 text-[10.5px] text-slate-400">MP4 / WebM · Deri 30 MB · Maks. 90 sekonda</span>
-                      <input
-                        type="file"
-                        accept="video/mp4,video/webm"
-                        className="hidden"
-                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
-                      />
-                    </label>
+                  <div className="flex h-full flex-col justify-between p-5">
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          studioAudioRef.current?.pause();
+                          setUploadOpen(false);
+                        }}
+                        aria-label="Mbyll"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"
+                      >
+                        <X className="h-5 w-5" />
+                      </button>
+                      <span className="text-sm font-black tracking-tight">Krijo Reel 9:16</span>
+                      <span className="w-10" />
+                    </div>
+
+                    <div className="flex flex-col items-center justify-center gap-5 px-4 text-center">
+                      <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-gradient-to-tr from-blue-600 to-indigo-500 shadow-xl shadow-blue-600/30">
+                        <Clapperboard className="h-10 w-10 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-black tracking-tight">Zgjidh ose Regjistro Video</h3>
+                        <p className="mt-1.5 text-xs leading-relaxed text-white/65">
+                          Hap kamerën live me Teleprompter &amp; filtra, ose ngarko video nga galeria e pajisjes për ta edituar me muzikë, tekst dhe kopertinë.
+                        </p>
+                      </div>
+
+                      <div className="flex w-full flex-col gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => void startLiveCamera()}
+                          className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-blue-600 py-3.5 text-sm font-black text-white shadow-lg shadow-blue-600/30 transition hover:bg-blue-500"
+                        >
+                          <Camera className="h-5 w-5" />
+                          <span>Regjistro me Kamerë Live</span>
+                        </button>
+                        <label className="flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-white/20 bg-white/10 py-3.5 text-sm font-black text-white transition hover:bg-white/20">
+                          <Upload className="h-5 w-5 text-sky-400" />
+                          <span>Zgjidh nga Galeria / Skedarët</span>
+                          <input
+                            type="file"
+                            accept="video/mp4,video/webm,video/quicktime"
+                            className="hidden"
+                            onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <p className="text-center text-[11px] text-white/45">
+                      MP4 / WebM / MOV · Deri 30 MB · Maks. 90 sekonda
+                    </p>
                   </div>
                 )}
               </div>
+            )}
 
-              {/* Quick Video Filters, Playback Speed & Text Overlay Controls */}
-              {previewUrl && (
-                <div className="mt-3 w-full space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-center gap-1">
-                    <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-blue-400" />
-                    {PHOTO_FILTERS.map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setSelectedFilterId(f.id)}
-                        className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
-                          selectedFilterId === f.id
-                            ? 'bg-blue-600 text-white'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="flex items-center justify-center gap-1">
-                    <span className="mr-1 text-[10px] font-bold text-slate-400">Shpejtësia:</span>
-                    {([0.5, 1, 1.5, 2] as const).map((spd) => (
-                      <button
-                        key={spd}
-                        type="button"
-                        onClick={() => {
-                          setStudioSpeed(spd);
-                          if (studioVideoRef.current) studioVideoRef.current.playbackRate = spd;
-                        }}
-                        className={`rounded-lg px-2 py-0.5 text-[10.5px] font-black transition ${
-                          studioSpeed === spd ? 'bg-white text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                      >
-                        {spd}x
-                      </button>
-                    ))}
-                  </div>
-                  {studioDuration > 2 && (
-                    <div className="rounded-xl bg-slate-900/90 p-2 text-left ring-1 ring-white/10">
-                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-300">
-                        <span>Prit Videon (Timeline)</span>
-                        <span className="font-mono text-sky-400">
-                          {formatMediaTime(trimStartSec)} – {formatMediaTime(trimEndSec || studioDuration)}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 grid grid-cols-2 gap-2">
-                        <label className="text-[9.5px] text-slate-400">
-                          Fillimi ({trimStartSec}s)
-                          <input
-                            type="range"
-                            min={0}
-                            max={Math.max(0, (trimEndSec || studioDuration) - 1)}
-                            value={trimStartSec}
-                            onChange={(e) => {
-                              const next = Number(e.target.value);
-                              setTrimStartSec(next);
-                              if (studioVideoRef.current) studioVideoRef.current.currentTime = next;
-                            }}
-                            className="mt-0.5 w-full accent-blue-500"
-                          />
-                        </label>
-                        <label className="text-[9.5px] text-slate-400">
-                          Fundi ({trimEndSec || studioDuration}s)
-                          <input
-                            type="range"
-                            min={Math.min(studioDuration, trimStartSec + 1)}
-                            max={studioDuration}
-                            value={trimEndSec || studioDuration}
-                            onChange={(e) => setTrimEndSec(Number(e.target.value))}
-                            className="mt-0.5 w-full accent-blue-500"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  )}
-                  <div className="rounded-xl bg-slate-900/90 p-2 text-left ring-1 ring-white/10">
-                    <input
-                      type="text"
-                      value={studioOverlayText}
-                      onChange={(e) => setStudioOverlayText(e.target.value.slice(0, 70))}
-                      placeholder="Shto tekst titulli mbi video (Aa)..."
-                      className="w-full rounded-lg bg-slate-800 px-2.5 py-1.5 text-[11px] font-semibold text-white placeholder:text-slate-400 outline-none focus:ring-1 focus:ring-blue-500"
-                    />
-                    <div className="mt-1.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        {['#ffffff', '#fbbf24', '#38bdf8', '#fb7185', '#34d399'].map((clr) => (
-                          <button
-                            key={clr}
-                            type="button"
-                            aria-label={`Ngjyra ${clr}`}
-                            onClick={() => setStudioOverlayColor(clr)}
-                            className={`h-4 w-4 rounded-full border ${studioOverlayColor === clr ? 'scale-125 border-white' : 'border-white/30'}`}
-                            style={{ backgroundColor: clr }}
-                          />
-                        ))}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        {([['top', 'Lart'], ['center', 'Qendër'], ['bottom', 'Poshtë']] as const).map(([pos, lbl]) => (
-                          <button
-                            key={pos}
-                            type="button"
-                            onClick={() => setStudioOverlayPos(pos)}
-                            className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold ${studioOverlayPos === pos ? 'bg-blue-600 text-white' : 'bg-slate-800 text-slate-300'}`}
-                          >
-                            {lbl}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-center gap-3 text-center">
-                    {selectedMusic?.previewUrl && (
-                      <button
-                        type="button"
-                        onClick={() => setKeepOriginalAudio((v) => !v)}
-                        className={`rounded-lg px-2.5 py-1 text-[10.5px] font-bold transition ${
-                          keepOriginalAudio
-                            ? 'bg-emerald-600 text-white'
-                            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                        }`}
-                      >
-                        Zëri origjinal: {keepOriginalAudio ? 'AKTIV' : 'PA ZË'}
-                      </button>
-                    )}
-                    <label className="cursor-pointer text-[11px] font-bold text-blue-400 hover:underline">
-                      Ndërro videon
-                      <input
-                        type="file"
-                        accept="video/mp4,video/webm"
-                        className="hidden"
-                        onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
-            </div>
+            {/* STEP 2 — FULL-SCREEN 9:16 INSTAGRAM / TIKTOK EDITOR */}
+            {studioStep === 'edit' && previewUrl && (
+              <div className="relative flex h-full w-full flex-col bg-black">
+                <video
+                  ref={studioVideoRef}
+                  src={previewUrl}
+                  autoPlay
+                  playsInline
+                  loop
+                  muted={Boolean(selectedMusic?.previewUrl) && !keepOriginalAudio}
+                  onLoadedMetadata={(e) => {
+                    const dur = Number.isFinite(e.currentTarget.duration) ? Math.floor(e.currentTarget.duration) : 0;
+                    setStudioDuration(dur);
+                    setTrimStartSec(0);
+                    setTrimEndSec(dur);
+                  }}
+                  onTimeUpdate={(e) => {
+                    const v = e.currentTarget;
+                    if (trimEndSec > trimStartSec && v.currentTime >= trimEndSec) {
+                      v.currentTime = trimStartSec;
+                    }
+                  }}
+                  onPlay={(e) => {
+                    e.currentTarget.playbackRate = studioSpeed;
+                    if (e.currentTarget.currentTime < trimStartSec) {
+                      e.currentTarget.currentTime = trimStartSec;
+                    }
+                    const a = studioAudioRef.current;
+                    if (a && selectedMusic?.previewUrl) {
+                      a.currentTime = selectedMusic.startSec || 0;
+                      a.volume = Math.max(0.05, Math.min(1, selectedMusic.volume / 100));
+                      void a.play().catch(() => {});
+                    }
+                  }}
+                  onPause={() => studioAudioRef.current?.pause()}
+                  className={`absolute inset-0 h-full w-full object-cover ${studioFilterCss}`}
+                />
 
-            {/* Right Metadata, TikTok Music Search (Zero URL) & Copyright Form */}
-            <div className="flex flex-col justify-between space-y-3 md:col-span-7">
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-base font-black text-slate-900 dark:text-white">Reel Studio 9:16</h3>
-                    <p className="text-[11px] text-slate-500">Regjistro live ose ngarko video, shto muzikë me emër dhe publiko Reel 9:16</p>
+                {studioOverlayText.trim() && (
+                  <div
+                    className={`pointer-events-none absolute inset-x-6 z-10 text-center ${
+                      studioOverlayPos === 'top'
+                        ? 'top-20'
+                        : studioOverlayPos === 'bottom'
+                          ? 'bottom-32'
+                          : 'top-1/2 -translate-y-1/2'
+                    }`}
+                  >
+                    <span
+                      className="inline-block rounded-2xl bg-black/50 px-3.5 py-2 text-base font-black tracking-tight shadow-lg backdrop-blur-xs"
+                      style={{ color: studioOverlayColor }}
+                    >
+                      {studioOverlayText}
+                    </span>
                   </div>
+                )}
+
+                {/* Top Floating Editor Bar: Back | Audio Pill | Next */}
+                <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-2 bg-gradient-to-b from-black/80 to-transparent px-3.5 py-3.5">
                   <button
                     type="button"
                     onClick={() => {
                       studioAudioRef.current?.pause();
-                      setUploadOpen(false);
+                      setVideoFile(null);
+                      setStudioStep('capture');
                     }}
-                    className="rounded-xl p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    aria-label="Ndrysho videon"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-black/50 backdrop-blur hover:bg-black/75"
                   >
-                    <X className="h-5 w-5 text-slate-400" />
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditTool((t) => (t === 'music' ? 'none' : 'music'))}
+                    className="flex min-w-0 max-w-[54%] items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold backdrop-blur hover:bg-black/80"
+                  >
+                    <Music2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                    <span className="truncate">{audioTitle || 'Shto muzikë'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditTool('none');
+                      setStudioStep('publish');
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blue-600 px-4 py-2 text-xs font-black text-white shadow-lg shadow-blue-600/30 hover:bg-blue-500"
+                  >
+                    <span>Vazhdo</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 </div>
 
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-200">Përshkrimi &amp; #Hashtags</label>
-                  <textarea
-                    value={caption}
-                    onChange={(e) => setCaption(e.target.value)}
-                    maxLength={300}
-                    rows={2}
-                    placeholder="Shkruani përshkrimin e videos dhe #etiketat (p.sh. #Prishtina #Kosova)..."
-                    className="mt-1 w-full rounded-xl border border-slate-200 p-2.5 dark:border-slate-700 dark:bg-slate-950"
-                  />
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    {['#Prishtina', '#Kosova', '#DebatiQytetar', '#LagjjaIme'].map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() => setCaption((prev) => (prev.includes(tag) ? prev : `${prev.trim()} ${tag}`.trim().slice(0, 300)))}
-                        className="rounded-lg bg-slate-100 px-2 py-0.5 text-[10.5px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300"
-                      >
-                        {tag}
-                      </button>
-                    ))}
+                {/* Right Floating Vertical Instagram/TikTok Editor Rail */}
+                <div className="absolute right-3 top-20 z-20 flex flex-col items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setEditTool((t) => (t === 'text' ? 'none' : 'text'))}
+                    className="flex flex-col items-center gap-0.5"
+                  >
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${editTool === 'text' ? 'bg-white text-black' : 'bg-black/55 text-white'}`}>
+                      <Type className="h-5 w-5" />
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">Tekst</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditTool((t) => (t === 'music' ? 'none' : 'music'))}
+                    className="flex flex-col items-center gap-0.5"
+                  >
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${editTool === 'music' ? 'bg-white text-black' : 'bg-black/55 text-white'}`}>
+                      <Music2 className="h-5 w-5" />
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">Muzikë</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditTool((t) => (t === 'filters' ? 'none' : 'filters'))}
+                    className="flex flex-col items-center gap-0.5"
+                  >
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${editTool === 'filters' ? 'bg-white text-black' : 'bg-black/55 text-white'}`}>
+                      <Sparkles className="h-5 w-5" />
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">Filtra</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setEditTool((t) => (t === 'trim' ? 'none' : 'trim'))}
+                    className="flex flex-col items-center gap-0.5"
+                  >
+                    <span className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${editTool === 'trim' ? 'bg-white text-black' : 'bg-black/55 text-white'}`}>
+                      <Scissors className="h-5 w-5" />
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">Prit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = studioSpeed === 1 ? 1.5 : studioSpeed === 1.5 ? 2 : studioSpeed === 2 ? 0.5 : 1;
+                      setStudioSpeed(next);
+                      if (studioVideoRef.current) studioVideoRef.current.playbackRate = next;
+                    }}
+                    className="flex flex-col items-center gap-0.5"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center rounded-full bg-black/55 text-xs font-black backdrop-blur">
+                      {studioSpeed}x
+                    </span>
+                    <span className="text-[10px] font-bold drop-shadow">Shpejtësi</span>
+                  </button>
+
+                  {selectedMusic?.previewUrl && (
                     <button
                       type="button"
-                      onClick={() => setReelAudience((a) => (a === 'public' ? 'followers' : 'public'))}
-                      className="ml-auto rounded-lg border border-slate-200 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                      onClick={() => setKeepOriginalAudio((v) => !v)}
+                      className="flex flex-col items-center gap-0.5"
                     >
-                      Audienca: {reelAudience === 'public' ? 'Publike' : 'Ndjekësit'}
+                      <span className={`flex h-10 w-10 items-center justify-center rounded-full backdrop-blur ${keepOriginalAudio ? 'bg-emerald-600' : 'bg-black/55'}`}>
+                        {keepOriginalAudio ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}
+                      </span>
+                      <span className="text-[10px] font-bold drop-shadow">Origjinal</span>
                     </button>
-                  </div>
+                  )}
                 </div>
 
-                <VideoCoverScrubber
-                  videoFile={videoFile}
-                  onCoverChange={(blob) => setCoverBlob(blob)}
-                />
+                {/* Collapsible Bottom Tool Sheet (Only Shown When Tool Selected) */}
+                {editTool !== 'none' && (
+                  <div className="absolute inset-x-0 bottom-0 z-30 max-h-[55%] overflow-y-auto rounded-t-3xl border-t border-white/15 bg-zinc-950/95 p-4 text-xs backdrop-blur-xl">
+                    <div className="mb-3 flex items-center justify-between">
+                      <span className="text-xs font-black uppercase tracking-wider text-white/90">
+                        {editTool === 'music' ? 'Muzika & Tingujt' : editTool === 'filters' ? 'Filtrat e Videos' : editTool === 'text' ? 'Teksti mbi Video' : 'Prit Videon (Timeline)'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditTool('none')}
+                        className="rounded-full bg-white/15 px-3 py-1 text-[11px] font-black text-white"
+                      >
+                        Gati
+                      </button>
+                    </div>
 
-                <div>
-                  <label className="font-bold text-slate-700 dark:text-slate-200">
-                    Muzika &amp; Tingujt (Kërko me Emër Kënge · Zero URL)
-                  </label>
-                  <div className="mt-1.5">
-                    <AudioAndMusicPicker
-                      audioCredit={audioTitle}
-                      onAudioCreditChange={setAudioTitle}
-                      onMusicTrackSelected={(track) => {
-                        setSelectedMusic(track);
-                        if (studioAudioRef.current && track?.previewUrl) {
-                          studioAudioRef.current.currentTime = track.startSec || 0;
-                          studioAudioRef.current.volume = Math.max(0.05, Math.min(1, track.volume / 100));
-                        }
-                      }}
-                      showYoutubeTab={false}
-                      communitySounds={reels.slice(0, 6).map((r) => ({
-                        id: `reel_${r.id}`,
-                        title: r.audioTitle || `Tingull origjinal — ${r.authorName}`,
-                        artist: `@${r.authorName.toLowerCase().replace(/\s+/g, '')}`,
-                        previewUrl: r.audioUrl || undefined,
-                      }))}
-                    />
-                  </div>
-                </div>
+                    {editTool === 'filters' && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {PHOTO_FILTERS.map((f) => (
+                          <button
+                            key={f.id}
+                            type="button"
+                            onClick={() => setSelectedFilterId(f.id)}
+                            className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+                              selectedFilterId === f.id ? 'bg-blue-600 text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                            }`}
+                          >
+                            {f.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-                <label className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] dark:border-slate-700 dark:bg-slate-950/60">
-                  <span>
-                    <strong className="text-slate-900 dark:text-white">Etiketa AI (Add AI Label)</strong>
-                    <span className="mt-0.5 block text-slate-500 dark:text-slate-400">
-                      Aktivizo nëse videoja ose audioja është gjeneruar apo modifikuar realisht me AI.
-                    </span>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={aiGeneratedLabel}
-                    onChange={(e) => setAiGeneratedLabel(e.target.checked)}
-                    className="mt-1 h-4 w-4 accent-blue-600"
-                  />
-                </label>
+                    {editTool === 'text' && (
+                      <div className="space-y-3">
+                        <input
+                          type="text"
+                          value={studioOverlayText}
+                          onChange={(e) => setStudioOverlayText(e.target.value.slice(0, 70))}
+                          placeholder="Shkruaj tekstin mbi video..."
+                          className="w-full rounded-xl bg-white/10 px-3 py-2.5 text-sm font-bold text-white placeholder:text-white/45 outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {['#ffffff', '#fbbf24', '#38bdf8', '#fb7185', '#34d399'].map((clr) => (
+                              <button
+                                key={clr}
+                                type="button"
+                                aria-label={`Ngjyra ${clr}`}
+                                onClick={() => setStudioOverlayColor(clr)}
+                                className={`h-6 w-6 rounded-full border-2 ${studioOverlayColor === clr ? 'scale-115 border-white' : 'border-white/30'}`}
+                                style={{ backgroundColor: clr }}
+                              />
+                            ))}
+                          </div>
+                          <div className="flex gap-1">
+                            {([['top', 'Lart'], ['center', 'Qendër'], ['bottom', 'Poshtë']] as const).map(([pos, lbl]) => (
+                              <button
+                                key={pos}
+                                type="button"
+                                onClick={() => setStudioOverlayPos(pos)}
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-bold ${studioOverlayPos === pos ? 'bg-blue-600 text-white' : 'bg-white/10 text-white/80'}`}
+                              >
+                                {lbl}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
-                <label className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] dark:border-slate-700 dark:bg-slate-950/60">
-                  <input
-                    type="checkbox"
-                    checked={copyrightConfirmed}
-                    onChange={(e) => setCopyrightConfirmed(e.target.checked)}
-                    className="mt-0.5 accent-blue-600"
-                  />
-                  <span>
-                    <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-blue-600" />
-                    <strong>Deklaratë Copyright:</strong> Konfirmoj se kam të drejtat ligjore ose licencën për videon dhe audion e përdorur.
-                  </span>
-                </label>
+                    {editTool === 'trim' && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between text-xs font-bold">
+                          <span>Kufijtë e videos</span>
+                          <span className="font-mono text-sky-400">
+                            {formatMediaTime(trimStartSec)} – {formatMediaTime(trimEndSec || studioDuration)}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <label className="text-[11px] text-white/70">
+                            Fillimi ({trimStartSec}s)
+                            <input
+                              type="range"
+                              min={0}
+                              max={Math.max(0, (trimEndSec || studioDuration) - 1)}
+                              value={trimStartSec}
+                              onChange={(e) => {
+                                const next = Number(e.target.value);
+                                setTrimStartSec(next);
+                                if (studioVideoRef.current) studioVideoRef.current.currentTime = next;
+                              }}
+                              className="mt-1 w-full accent-blue-500"
+                            />
+                          </label>
+                          <label className="text-[11px] text-white/70">
+                            Fundi ({trimEndSec || studioDuration}s)
+                            <input
+                              type="range"
+                              min={Math.min(studioDuration, trimStartSec + 1)}
+                              max={Math.max(1, studioDuration)}
+                              value={trimEndSec || studioDuration}
+                              onChange={(e) => setTrimEndSec(Number(e.target.value))}
+                              className="mt-1 w-full accent-blue-500"
+                            />
+                          </label>
+                        </div>
+                      </div>
+                    )}
 
-                {publishing && (
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
-                    <div className="h-full bg-blue-600 transition-all" style={{ width: `${uploadProgress}%` }} />
+                    {editTool === 'music' && (
+                      <div className="rounded-2xl bg-white p-2 text-slate-900 dark:bg-slate-900 dark:text-white">
+                        <AudioAndMusicPicker
+                          audioCredit={audioTitle}
+                          onAudioCreditChange={setAudioTitle}
+                          onMusicTrackSelected={(track) => {
+                            setSelectedMusic(track);
+                            if (studioAudioRef.current && track?.previewUrl) {
+                              studioAudioRef.current.currentTime = track.startSec || 0;
+                              studioAudioRef.current.volume = Math.max(0.05, Math.min(1, track.volume / 100));
+                            }
+                          }}
+                          showYoutubeTab={false}
+                          communitySounds={reels.slice(0, 6).map((r) => ({
+                            id: `reel_${r.id}`,
+                            title: r.audioTitle || `Tingull origjinal — ${r.authorName}`,
+                            artist: `@${r.authorName.toLowerCase().replace(/\s+/g, '')}`,
+                            previewUrl: r.audioUrl || undefined,
+                          }))}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
+            )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.setItem('debati_reel_draft_v1', JSON.stringify({ caption, audioTitle, aiGeneratedLabel, reelAudience, savedAt: Date.now() }));
-                      toast.success('Drafti i Reel-it u ruajt në pajisjen tuaj.');
-                    } catch {
-                      toast.error('Nuk u ruajt dot drafti.');
-                    }
-                  }}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 font-bold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                >
-                  Ruaj draft
-                </button>
-                <div className="flex items-center gap-2">
+            {/* STEP 3 — CLEAN INSTAGRAM "REEL I RI" PUBLISH SHEET */}
+            {studioStep === 'publish' && (
+              <div className="flex h-full flex-col bg-white text-slate-900 dark:bg-slate-950 dark:text-white">
+                <div className="flex items-center justify-between border-b border-slate-200/80 px-4 py-3 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setStudioStep('edit')}
+                    aria-label="Kthehu te editori"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    <ArrowLeft className="h-5 w-5" />
+                  </button>
+                  <span className="text-sm font-black">Reel i ri</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -1818,23 +1877,143 @@ export function DebatiReelsModule({ identity, videosEnabled, onRequireAuth }: Pr
                       stopLiveCamera();
                       setUploadOpen(false);
                     }}
-                    className="rounded-xl px-4 py-2 font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                    aria-label="Mbyll"
+                    className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
-                    Anulo
+                    <X className="h-5 w-5 text-slate-500" />
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-4 overflow-y-auto p-4 text-xs">
+                  {/* Centered 9:16 Cover Thumbnail with "Ndrysho kopertinën" */}
+                  <div className="flex flex-col items-center">
+                    <div className="relative aspect-[9/14] w-32 overflow-hidden rounded-2xl border border-slate-200 bg-black shadow-md dark:border-slate-800">
+                      {previewUrl && (
+                        <video src={previewUrl} muted playsInline className={`h-full w-full object-cover ${studioFilterCss}`} />
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowCoverEditor((v) => !v)}
+                        className="absolute inset-x-2 bottom-2 rounded-lg bg-black/75 py-1.5 text-center text-[10.5px] font-black text-white backdrop-blur hover:bg-black"
+                      >
+                        Ndrysho kopertinën
+                      </button>
+                    </div>
+                  </div>
+
+                  {showCoverEditor && (
+                    <VideoCoverScrubber
+                      videoFile={videoFile}
+                      onCoverChange={(blob) => setCoverBlob(blob)}
+                    />
+                  )}
+
+                  {/* Caption + Quick #Hashtags */}
+                  <div>
+                    <textarea
+                      value={caption}
+                      onChange={(e) => setCaption(e.target.value)}
+                      maxLength={300}
+                      rows={3}
+                      placeholder="Shkruaj një përshkrim..."
+                      className="w-full resize-none rounded-2xl border border-slate-200 bg-slate-50/70 p-3 text-sm outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900"
+                    />
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {['#Prishtina', '#Kosova', '#DebatiQytetar', '#LagjjaIme'].map((tag) => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => setCaption((prev) => (prev.includes(tag) ? prev : `${prev.trim()} ${tag}`.trim().slice(0, 300)))}
+                          className="rounded-xl bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {tag}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Clean Instagram-Style Option Rows */}
+                  <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200/80 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between px-3.5 py-3">
+                      <span className="font-bold text-slate-800 dark:text-slate-200">Audienca</span>
+                      <button
+                        type="button"
+                        onClick={() => setReelAudience((a) => (a === 'public' ? 'followers' : 'public'))}
+                        className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                      >
+                        {reelAudience === 'public' ? 'Publike' : 'Ndjekësit'}
+                      </button>
+                    </div>
+
+                    <label className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3">
+                      <span>
+                        <span className="block font-bold text-slate-800 dark:text-slate-200">Etiketa AI (Add AI Label)</span>
+                        <span className="text-[10.5px] text-slate-500">E detyrueshme për video të gjeneruara me AI</span>
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={aiGeneratedLabel}
+                        onChange={(e) => setAiGeneratedLabel(e.target.checked)}
+                        className="h-4 w-4 accent-blue-600"
+                      />
+                    </label>
+
+                    <label className="flex cursor-pointer items-start gap-2.5 px-3.5 py-3">
+                      <input
+                        type="checkbox"
+                        checked={copyrightConfirmed}
+                        onChange={(e) => setCopyrightConfirmed(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 accent-blue-600"
+                      />
+                      <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                        <ShieldCheck className="mr-1 inline h-3.5 w-3.5 text-blue-600" />
+                        <strong className="text-slate-900 dark:text-white">Deklaratë Copyright:</strong> Konfirmoj të drejtat e videos dhe audios.
+                      </span>
+                    </label>
+                  </div>
+
+                  {publishing && (
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+                      <div className="h-full bg-blue-600 transition-all" style={{ width: `${uploadProgress}%` }} />
+                    </div>
+                  )}
+                </div>
+
+                {/* Sticky Bottom Action Bar: Save Draft | Publish */}
+                <div className="grid grid-cols-2 gap-2.5 border-t border-slate-200/80 p-3.5 dark:border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.setItem('debati_reel_draft_v1', JSON.stringify({ caption, audioTitle, aiGeneratedLabel, reelAudience, savedAt: Date.now() }));
+                        toast.success('Drafti i Reel-it u ruajt.');
+                      } catch {
+                        toast.error('Nuk u ruajt dot drafti.');
+                      }
+                    }}
+                    className="rounded-2xl bg-slate-100 py-3 text-xs font-black text-slate-800 hover:bg-slate-200 dark:bg-slate-800 dark:text-white"
+                  >
+                    Ruaj draft
                   </button>
                   <button
                     type="submit"
                     disabled={publishing}
-                    className="rounded-xl bg-blue-600 px-5 py-2 font-bold text-white shadow-xs hover:bg-blue-700 disabled:opacity-50"
+                    className="rounded-2xl bg-blue-600 py-3 text-xs font-black text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
                   >
-                    {publishing ? `Duke ngarkuar ${uploadProgress}%...` : 'Publiko Reel-in'}
+                    {publishing ? `${uploadProgress}%...` : 'Publiko'}
                   </button>
                 </div>
               </div>
-            </div>
+            )}
           </form>
         </div>
       )}
+
+      <UniversalShareSheet
+        open={Boolean(sharePayload)}
+        payload={sharePayload}
+        onClose={() => setSharePayload(null)}
+      />
 
       {/* Report Reel Modal */}
       {reportTarget && (
