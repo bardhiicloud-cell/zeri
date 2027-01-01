@@ -825,6 +825,7 @@ app.get('/api/public/ads', async (_req, res) => {
 
 /** Categories used by the report form. */
 app.get('/api/public/categories', async (_req, res) => {
+  if (adminUnavailable(res)) return;
   try {
     const categories = await cachedCollection<Record<string, unknown>>('categories', {
       ttlMs: 600_000,
@@ -2386,7 +2387,7 @@ registerForumPeopleRoutes(app, { requireAuth, db });
 registerForumReportRoutes(app, { requireAuth, db });
 registerModerationRoutes(app, { requireAuth, db, authAdmin, actingUser, audit });
 registerSupportDeskRoutes(app, { requireAuth, db, authAdmin, actingUser, audit });
-startSuspensionSweep(db);
+if (hasAdminCredentials) startSuspensionSweep(db);
 registerScheduledPostRoutes(app, { requireAuth, db });
 registerStoryRoutes(app, { requireAuth, db });
 registerForumReelRoutes(app, {

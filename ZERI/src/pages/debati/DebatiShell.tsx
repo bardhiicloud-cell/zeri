@@ -1252,7 +1252,7 @@ export default function DebatiShell() {
                   className="mt-2 flex w-full items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-sky-300"
                 >
                   <ShieldCheck className="h-4 w-4 shrink-0" />
-                  <span>ADMIN DEBATI · Open Dashboard</span>
+                  <span>Hap Panelin Admin të Debatit</span>
                 </button>
               )}
             </div>
@@ -1273,7 +1273,7 @@ export default function DebatiShell() {
         </div>
       )}
 
-      {/* Unified Quick-Create Launcher Modal (Mobile-Safe, Zero Clipping) */}
+      {/* Unified Quick-Create Studio Launcher Modal (Opens Exact Target Studio Directly) */}
       {createSheetOpen && (
         <div
           onClick={() => setCreateSheetOpen(false)}
@@ -1281,41 +1281,64 @@ export default function DebatiShell() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="max-h-[78dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[82dvh] w-full max-w-md overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">Krijo në Debatin Qytetar</h3>
-              <button type="button" onClick={() => setCreateSheetOpen(false)}>
-                <X className="h-5 w-5 text-slate-400" />
+              <div>
+                <h3 className="text-base font-black tracking-tight text-slate-900 dark:text-white">Studio e Krijimit · Debati</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">Zgjidh formatin për të hapur menjëherë studion përkatëse</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Mbyll"
+                onClick={() => setCreateSheetOpen(false)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+              >
+                <X className="h-5 w-5" />
               </button>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2.5 text-left">
               {[
-                { id: 'home' as const, title: 'Postim / Story', desc: 'Foto/video me muzikë, Story 24h ose sondazh', icon: Home },
-                { id: 'reels' as const, title: 'Reel 9:16', desc: 'Kamera live (mbaje për regjistrim) ose galeria', icon: Clapperboard },
-                { id: 'messages' as const, title: 'Dërgo Mesazh', desc: 'Ndaj foto, video ose tekst privatisht', icon: MessageCircle },
-                { id: 'debates' as const, title: 'Debat PRO/KUNDËR', desc: 'Diskutim i strukturuar me burime', icon: Scale },
-                { id: 'groups' as const, title: 'Grup / Nën-Grup', desc: 'Komunitet qyteti, lagjeje ose interesi', icon: FolderTree },
-                { id: 'events' as const, title: 'Ngjarje Komunitare', desc: 'Takim fizik ose online me RSVP', icon: Calendar },
+                { key: 'post', path: '/debati?create=post', title: 'Postim i Ri', desc: 'Tekst, galeri fotosh me filtra, video ose sondazh', icon: Home },
+                { key: 'story', path: '/debati?create=story', title: 'Story 24h', desc: 'Foto, video, Story me tekst (Aa) dhe muzikë', icon: Film },
+                { key: 'reel', path: '/debati/reels?create=1', title: 'Reel 9:16', desc: 'Kamerë live, muzikë me emër, filtra & kopertinë', icon: Clapperboard },
+                { key: 'group', path: '/debati/groups?create=1', title: 'Grup / Komunitet', desc: 'Hap komunitet qyteti, lagjeje ose interesi', icon: FolderTree },
+                { key: 'debate', path: '/debati/debates?create=1', title: 'Debat PRO/KUNDËR', desc: 'Përballje argumentesh të strukturuara me vota', icon: Scale },
+                { key: 'event', path: '/debati/events?create=1', title: 'Ngjarje Komunitare', desc: 'Organizo takim fizik ose online me RSVP', icon: Calendar },
               ].map((card) => {
                 const Icon = card.icon;
                 return (
                   <button
-                    key={card.id}
+                    key={card.key}
                     type="button"
                     onClick={() => {
                       setCreateSheetOpen(false);
-                      goSection(card.id);
+                      if (!bootstrap.identity) {
+                        requireAuth();
+                        return;
+                      }
+                      navigate(card.path);
+                      window.setTimeout(() => {
+                        window.dispatchEvent(new CustomEvent('debati:open-composer', { detail: { kind: card.key } }));
+                      }, 80);
                     }}
-                    className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-950/60"
+                    className="rounded-2xl border border-slate-200/90 bg-slate-50/70 p-3.5 text-left transition hover:border-blue-500 hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-950/60 dark:hover:border-blue-500/60"
                   >
-                    <Icon className="h-5 w-5 text-blue-600" />
+                    <Icon className="h-5 w-5 text-blue-600 dark:text-sky-400" />
                     <div className="mt-2 text-xs font-bold text-slate-900 dark:text-white">{card.title}</div>
-                    <div className="mt-0.5 text-[11px] text-slate-500">{card.desc}</div>
+                    <div className="mt-0.5 text-[11px] leading-snug text-slate-500 dark:text-slate-400">{card.desc}</div>
                   </button>
                 );
               })}
             </div>
+            <Link
+              to="/raporto"
+              onClick={() => setCreateSheetOpen(false)}
+              className="mt-3 flex items-center justify-between rounded-2xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs font-bold text-blue-800 transition hover:bg-blue-100/80 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-sky-300"
+            >
+              <span>Raporto Problem Komunal (me Track ID zyrtar)</span>
+              <span>→</span>
+            </Link>
           </div>
         </div>
       )}

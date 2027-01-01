@@ -43,4 +43,20 @@ describe('resolveCivicIntent (Zëri 1-Klik)', () => {
     expect(resolveCivicIntent('')).toBeNull();
     expect(resolveCivicIntent('a')).toBeNull();
   });
+
+  it('handles health, emergency, donation, report, destinations, and fallback search without municipality', () => {
+    expect(resolveCivicIntent('mungojnë barna në qkmf')).toMatchObject({ kind: 'health', to: '/shendetesia' });
+    expect(resolveCivicIntent('emergjenca 112 policia')).toMatchObject({ kind: 'emergency', to: '/numrat-institucionet' });
+    expect(resolveCivicIntent('donacion humanitar për familje')).toMatchObject({ kind: 'donation', to: '/donacione' });
+    expect(resolveCivicIntent('gropë në rrugë të dëmtuar')).toMatchObject({ kind: 'report' });
+    expect(resolveCivicIntent('një situatë shumë urgjente në Prizren sot')).toMatchObject({ kind: 'report', municipality: 'Prizren' });
+    expect(resolveCivicIntent('sondazhet aktive')).toMatchObject({ kind: 'destination', to: '/sondazhet' });
+    expect(resolveCivicIntent('propozo ide të re')).toMatchObject({ kind: 'destination', to: '/idea' });
+    expect(resolveCivicIntent('harta interaktive')).toMatchObject({ kind: 'destination', to: '/harta' });
+    expect(resolveCivicIntent('harta në Ferizaj')).toMatchObject({ kind: 'destination', to: '/harta?municipality=Ferizaj' });
+    expect(resolveCivicIntent('lajme zyrtare')).toMatchObject({ kind: 'destination', to: '/lajme' });
+    expect(resolveCivicIntent('debati qytetar')).toMatchObject({ kind: 'destination', to: '/debati' });
+    expect(resolveCivicIntent('dokumentar kulturor kosovar')).toMatchObject({ kind: 'search' });
+    expect(resolveCivicIntent('Fushë Kosovë')).toMatchObject({ kind: 'municipality', municipality: 'Fushë Kosovë' });
+  });
 });

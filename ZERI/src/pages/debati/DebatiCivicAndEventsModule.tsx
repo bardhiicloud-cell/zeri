@@ -90,6 +90,34 @@ export function DebatiCivicAndEventsModule({
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('create') === '1') {
+      params.delete('create');
+      const qs = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      if (!identity) {
+        onRequireAuth();
+      } else if (mode === 'debates') {
+        setDebateModalOpen(true);
+      } else if (eventsEnabled) {
+        setEventModalOpen(true);
+      }
+    }
+    const onOpenEvt = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind === 'debate' && mode === 'debates') {
+        if (!identity) onRequireAuth();
+        else setDebateModalOpen(true);
+      } else if (kind === 'event' && mode === 'events' && eventsEnabled) {
+        if (!identity) onRequireAuth();
+        else setEventModalOpen(true);
+      }
+    };
+    window.addEventListener('debati:open-composer', onOpenEvt);
+    return () => window.removeEventListener('debati:open-composer', onOpenEvt);
+  }, [mode, identity, eventsEnabled, onRequireAuth]);
+
   const handleCreateDebate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!identity) return onRequireAuth();
@@ -191,10 +219,22 @@ export function DebatiCivicAndEventsModule({
         </div>
 
         {events.length === 0 ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
-            <Calendar className="mx-auto h-9 w-9 text-blue-600/60" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+            <Calendar className="mx-auto h-9 w-9 text-blue-600/70" />
             <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-white">Ende nuk ka ngjarje të planifikuara</h3>
-            <p className="mt-1 text-xs text-slate-500">Organizoni takimin ose aktivitetin e parë në komunën tuaj.</p>
+            <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+              Organizoni dëgjimin buxhetor, aksionin vullnetar ose takimin e parë të lagjes në komunën tuaj.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (!identity) return onRequireAuth();
+                setEventModalOpen(true);
+              }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" /> Krijo Ngjarjen e Parë
+            </button>
           </div>
         ) : (
           <div className="grid gap-3.5 sm:grid-cols-2">
@@ -591,12 +631,44 @@ export function DebatiCivicAndEventsModule({
       ) : (
         <div className="space-y-3">
           {filteredDebates.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900">
-              <Scale className="mx-auto h-9 w-9 text-blue-600/60" />
+            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
+              <Scale className="mx-auto h-9 w-9 text-blue-600/70" />
               <h3 className="mt-3 text-sm font-bold text-slate-900 dark:text-white">Nisni debatin e parë të strukturuar</h3>
-              <p className="mt-1 text-xs text-slate-500">
-                 Shtroni një çështje me interes publik dhe ftoni qytetarët të sjellin argumente PRO dhe KUNDËR.
+              <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
+                Shtroni një çështje me interes publik ose zgjidhni një nga temat e gatshme për të hapur votimin PRO / KUNDËR.
               </p>
+              <div className="mx-auto mt-4 grid max-w-lg gap-2 text-left">
+                {[
+                  { q: 'A duhet të jetë transporti publik urban falas për studentët dhe pensionistët?', cat: 'Infrastrukturë' },
+                  { q: 'Si duhet të ndahet buxheti i investimeve kapitale ndërmjet qendrës dhe fshatrave?', cat: 'Ekonomi' },
+                  { q: 'A duhet kufizuar qarkullimi i veturave në qendrat e qyteteve gjatë fundjavës?', cat: 'Mjedis' },
+                ].map((tpl) => (
+                  <button
+                    key={tpl.q}
+                    type="button"
+                    onClick={() => {
+                      if (!identity) return onRequireAuth();
+                      setQuestion(tpl.q);
+                      setDebateCat(tpl.cat);
+                      setDebateModalOpen(true);
+                    }}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-blue-400 hover:bg-blue-50/50 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-200"
+                  >
+                    <span className="line-clamp-1">{tpl.q}</span>
+                    <span className="shrink-0 text-[11px] font-bold text-blue-600 dark:text-sky-400">Hap →</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!identity) return onRequireAuth();
+                  setDebateModalOpen(true);
+                }}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4" /> Hap Debat me Temën Tënde
+              </button>
             </div>
           ) : (
             filteredDebates.map((d) => (

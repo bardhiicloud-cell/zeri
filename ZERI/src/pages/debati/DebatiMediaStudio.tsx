@@ -161,6 +161,167 @@ export const PHOTO_RATIOS = [
   { id: 'wide', label: '16:9', cls: 'aspect-video object-cover' },
 ] as const;
 
+const CANVAS_FILTER_MAP: Record<string, string> = {
+  none: 'none',
+  warm: 'sepia(22%) saturate(125%) brightness(105%)',
+  cinema: 'contrast(115%) saturate(110%) brightness(95%)',
+  crisp: 'contrast(110%) saturate(125%)',
+  bw: 'grayscale(100%) contrast(115%)',
+};
+
+const RATIO_VALUE_MAP: Record<string, number | null> = {
+  auto: null,
+  square: 1,
+  portrait: 4 / 5,
+  wide: 16 / 9,
+};
+
+/**
+ * Bakes selected Photo Studio filter & aspect ratio into an actual JPEG File
+ * before uploading so published posts preserve visual edits (and large raw photos
+ * are cleanly bounded to <= 1920px). GIFs and unedited small photos stay untouched.
+ */
+export async function bakePhotoWithFilterAndRatio(
+  file: File,
+  filterId: string,
+  ratioId: string,
+): Promise<File> {
+  const mime = (file.type || '').split(';')[0].trim().toLowerCase();
+  if (mime === 'image/gif') return file;
+  const hasFilter = filterId && filterId !== 'none' && Boolean(CANVAS_FILTER_MAP[filterId]);
+  const targetRatio = RATIO_VALUE_MAP[ratioId] ?? null;
+  if (!hasFilter && !targetRatio && file.size <= 2_500_000) {
+    return file;
+  }
+  return new Promise<File>((resolve) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      try {
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) {
+          resolve(file);
+          return;
+        }
+        let sx = 0;
+        let sy = 0;
+        let sw = srcW;
+        let sh = srcH;
+        if (targetRatio) {
+          const currentRatio = srcW / srcH;
+          if (currentRatio > targetRatio) {
+            sw = Math.round(srcH * targetRatio);
+            sx = Math.round((srcW - sw) / 2);
+          } else if (currentRatio < targetRatio) {
+            sh = Math.round(srcW / targetRatio);
+            sy = Math.round((srcH - sh) / 2);
+          }
+        }
+        const maxDim = 1920;
+        const scale = Math.min(1, maxDim / Math.max(sw, sh));
+        const outW = Math.max(1, Math.round(sw * scale));
+        const outH = Math.max(1, Math.round(sh * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        if (hasFilter) {
+          ctx.filter = CANVAS_FILTER_MAP[filterId] || 'none';
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob || blob.size === 0) {
+              resolve(file);
+              return;
+            }
+            const cleanBase = file.name.replace(/\.[^.]+$/, '') || 'photo';
+            resolve(new File([blob], `${cleanBase}.jpg`, { type: 'image/jpeg' }));
+          },
+          'image/jpeg',
+          0.9,
+        );
+      } catch {
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}
+
+/** Extracts an automatic 540px JPEG cover frame at ~0.5s when the creator hasn't picked a custom cover. */
+export function extractDefaultVideoCover(videoFile: File): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(videoFile);
+    const v = document.createElement('video');
+    let settled = false;
+    const finish = (blob: Blob | null) => {
+      if (settled) return;
+      settled = true;
+      v.onloadeddata = null;
+      v.onseeked = null;
+      v.onerror = null;
+      URL.revokeObjectURL(url);
+      v.removeAttribute('src');
+      resolve(blob);
+    };
+    const timer = setTimeout(() => finish(null), 2500);
+    const snap = () => {
+      clearTimeout(timer);
+      try {
+        if (!v.videoWidth || !v.videoHeight) {
+          finish(null);
+          return;
+        }
+        const scale = Math.min(1, 540 / v.videoWidth);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(v.videoWidth * scale));
+        canvas.height = Math.max(1, Math.round(v.videoHeight * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          finish(null);
+          return;
+        }
+        ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((b) => finish(b), 'image/jpeg', 0.85);
+      } catch {
+        finish(null);
+      }
+    };
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.onloadeddata = () => {
+      const target = Number.isFinite(v.duration) && v.duration > 1 ? 0.4 : 0;
+      if (target > 0) {
+        v.onseeked = snap;
+        try {
+          v.currentTime = target;
+        } catch {
+          snap();
+        }
+      } else {
+        snap();
+      }
+    };
+    v.onerror = () => {
+      clearTimeout(timer);
+      finish(null);
+    };
+    v.src = url;
+  });
+}
+
 export function PhotoQuickToolbar({
   filterId,
   ratioId,

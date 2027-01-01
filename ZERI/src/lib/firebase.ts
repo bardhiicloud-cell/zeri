@@ -246,10 +246,11 @@ export const uploadFileToStorage = async (
 ): Promise<string> => {
   if (!file) throw new Error("Asnjë fajll nuk u dha.");
 
-  const isImage = ALLOWED_IMAGE_TYPES.has(file.type);
-  const isVideo = ALLOWED_VIDEO_TYPES.has(file.type);
-  const isDocument = ALLOWED_DOCUMENT_TYPES.has(file.type);
-  const isAudio = ALLOWED_AUDIO_TYPES.has(file.type);
+  const normalizedType = (file.type || '').split(';')[0].trim().toLowerCase();
+  const isImage = ALLOWED_IMAGE_TYPES.has(normalizedType);
+  const isVideo = ALLOWED_VIDEO_TYPES.has(normalizedType);
+  const isDocument = ALLOWED_DOCUMENT_TYPES.has(normalizedType);
+  const isAudio = ALLOWED_AUDIO_TYPES.has(normalizedType);
 
   // Documents and audio are report evidence only; avatars and health uploads
   // keep their narrower whitelists.
@@ -300,7 +301,7 @@ export const uploadFileToStorage = async (
   });
   const storageRef = storageSdkApi.ref(storage, fullPath);
 
-  const uploadTask = storageSdkApi.uploadBytesResumable(storageRef, file, { contentType: file.type });
+  const uploadTask = storageSdkApi.uploadBytesResumable(storageRef, file, { contentType: normalizedType || file.type });
 
   /*
    * Firebase Storage retries a failing transfer for up to ten minutes by itself, so

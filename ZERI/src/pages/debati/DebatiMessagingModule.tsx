@@ -400,21 +400,22 @@ export function DebatiMessagingModule({
       {/* Left Conversations List */}
       <div className="flex flex-col border-b border-slate-200 md:col-span-5 md:border-b-0 md:border-r dark:border-slate-800">
         <div className="space-y-2.5 p-3.5">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-base font-black text-slate-900 dark:text-white">Mesazhet</h2>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                <ShieldCheck className="h-3 w-3" /> Biseda private · Privatësia menaxhohet te Cilësimet
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <h2 className="text-base font-black tracking-tight text-slate-900 dark:text-white">Mesazhet</h2>
+              <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span className="truncate">Biseda private &amp; grupe</span>
               </span>
             </div>
             <button
               type="button"
               onClick={() => setNewChatOpen((v) => !v)}
-              title="Mesazh i ri"
+              title="Bisedë e re"
               className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
             >
               <MessageSquarePlus className="h-4 w-4 shrink-0" />
-              <span>E re</span>
+              <span>Bisedë e re</span>
             </button>
           </div>
 
@@ -471,7 +472,7 @@ export function DebatiMessagingModule({
                 inboxTab === 'inbox' ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-white' : 'text-slate-500'
               }`}
             >
-              Mesazhet
+              Bisedat 1:1
             </button>
             <button
               type="button"

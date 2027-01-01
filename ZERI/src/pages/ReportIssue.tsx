@@ -600,7 +600,17 @@ export default function ReportIssue() {
    * typed. It is removed once the report is stored (confirmSubmission).
    */
   const draftRestored = useRef(false);
+  const [offlineMemo, setOfflineMemo] = useState<{ muni?: string; title?: string; body?: string; savedAt?: string } | null>(null);
   useEffect(() => {
+    try {
+      const memoRaw = localStorage.getItem('zeri_offline_report_memo_v1');
+      if (memoRaw) {
+        const parsedMemo = JSON.parse(memoRaw);
+        if (parsedMemo && (parsedMemo.title || parsedMemo.body)) {
+          setOfflineMemo(parsedMemo);
+        }
+      }
+    } catch { /* ignore */ }
     try {
       const raw = localStorage.getItem('reportDraft');
       const draft = raw ? JSON.parse(raw) : null;
@@ -1436,6 +1446,45 @@ export default function ReportIssue() {
             title={dt('Raporto një problem')}
             subtitle={dt('Përshkruani problemin, shënoni vendndodhjen dhe shtoni foto. Do të merrni një Track-ID për ta ndjekur raportin.')} />
           <CitizenRightsStrip context="report" />
+          {offlineMemo && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/80 px-4 py-3 text-xs dark:border-blue-500/30 dark:bg-blue-500/10">
+              <div className="min-w-0">
+                <span className="font-extrabold text-blue-900 dark:text-sky-200">
+                  {dt('Shënim Privat i Ruajtur Jashtë Linje')}
+                  {offlineMemo.savedAt ? ` (${offlineMemo.savedAt})` : ''}:
+                </span>{' '}
+                <span className="text-slate-700 dark:text-slate-300">
+                  {offlineMemo.title || offlineMemo.body?.slice(0, 80)}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (offlineMemo.title) setTitle(offlineMemo.title.slice(0, 140));
+                    if (offlineMemo.body) setDescription(offlineMemo.body.slice(0, 3000));
+                    if (offlineMemo.muni) setMunicipality(offlineMemo.muni);
+                    try { localStorage.removeItem('zeri_offline_report_memo_v1'); } catch { /* ignore */ }
+                    setOfflineMemo(null);
+                    toast.success(dt('Shënimi privat offline u importua në raportim!'));
+                  }}
+                  className="rounded-xl bg-blue-600 px-3 py-1.5 font-bold text-white hover:bg-blue-700"
+                >
+                  {dt('Importo në Raport')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { localStorage.removeItem('zeri_offline_report_memo_v1'); } catch { /* ignore */ }
+                    setOfflineMemo(null);
+                  }}
+                  className="rounded-xl px-2.5 py-1.5 font-semibold text-slate-500 hover:bg-white/70 dark:text-slate-400"
+                >
+                  {dt('Fshi')}
+                </button>
+              </div>
+            </div>
+          )}
           <AdBanner
             position="top"
             slotIndex={0}

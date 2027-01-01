@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ACTIONS, DEFAULT_PRIORITY_RULES, QUEUE_TEXT, REPORT_QUEUES, REPORT_STAGES, availableReportActions, decideReportAction,
+  ACTIONS, DEFAULT_PRIORITY_RULES, QUEUE_TEXT, REPORT_QUEUES, REPORT_STAGES, availableReportActions, completenessChecks, decideReportAction,
   normalizePriorityRules, pickAssignee, plannedTasks, priorityOf, queueOfStatus, rankCandidates, workflowRoleOf,
   type AssignmentFacts, type Candidate, type ReportActor, type ReportFacts,
 } from '../../src/lib/reportWorkflow';
@@ -257,5 +257,27 @@ describe('choosing who does the work', () => {
 
   it('returns nobody when nobody is eligible (the task then waits for a manager)', () => {
     expect(pickAssignee([person({ disabled: true })], { kind: 'review' })).toBeNull();
+  });
+
+  it('covers parseAssignees, completenessChecks, and decideReportAction denial guards', () => {
+    expect(completenessChecks({}).every(c => !c.ok)).toBe(true);
+    expect(completenessChecks({ location: { municipality: 'Pejë', address: 'Rr. Mbretëresha' }, description: 'Përshkrim i detajuar për raportim publik', media: ['x.jpg'], category: 'Rrugë' }).every(c => c.ok)).toBe(true);
+
+    expect(decide(SUPER, report('Pending Review'), 'non_existent_action')).toMatchObject({ outcome: 'deny', code: 'UNKNOWN_ACTION' });
+    expect(decide(SUPER, report('Approved'), 'assign', { expectedStatus: 'Pending Review', assignees: [{ type: 'agent', uid: 'u_ana' }] })).toMatchObject({ outcome: 'deny', code: 'STALE' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: 'not-array' })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [null] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [{ type: 'unknown' }] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [{ type: 'agent', uid: 'bad id!' }] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [{ type: 'municipality', municipality: '' }] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEES_REQUIRED' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [{ type: 'municipality', municipality: 'Prizren' }] })).toMatchObject({ outcome: 'deny', code: 'ASSIGNEE_INVALID' });
+    expect(decide(SUPER, report('Approved'), 'assign', { assignees: [{ type: 'agent', uid: 'u_ana' }, { type: 'agent', uid: 'u_ana' }, { type: 'municipality', municipality: 'Prishtinë' }] })).toMatchObject({ outcome: 'allow' });
+    expect(decide(SUPER, report('Pending Review'), 'reject_report', { reason: 'x'.repeat(2005) })).toMatchObject({ outcome: 'deny', code: 'TEXT_TOO_LONG' });
+    expect(decide(SUPER, report('Approved'), 'approve_report')).toMatchObject({ outcome: 'deny', code: 'WRONG_STAGE' });
+    expect(decide(SUPER, report('Assigned', []), 'start_process')).toMatchObject({ outcome: 'deny', code: 'ASSIGNEES_REQUIRED' });
+    expect(decide(AGENT, report('In Progress', [agentA('submitted')]), 'submit_resolution', { note: 'U rregullua plotësisht.' })).toMatchObject({ outcome: 'deny', code: 'ALREADY_SUBMITTED' });
+    expect(decide(SUPER, report('In Progress', [agentA('active')]), 'return_to_work', { reason: 'Nuk është kompletuar.' })).toMatchObject({ outcome: 'deny', code: 'NOTHING_SUBMITTED' });
+    expect(decide(AGENT2, report('Assigned', [agentA()]), 'start_process')).toMatchObject({ outcome: 'deny', code: 'NOT_ASSIGNEE' });
   });
 });

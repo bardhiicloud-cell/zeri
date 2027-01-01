@@ -540,8 +540,30 @@ export async function createDebatiPost(input: {
   if (!res.unavailable) throw new Error(res.error || 'Veprimi dështoi.');
 
   // Fallback direct Firestore write satisfying `match /forumPosts/{postId}` rules
-  const uid = auth.currentUser?.uid;
-  const identity = projectStoreUserToDebatiIdentity(input.currentUser);
+  const fbUser = auth.currentUser;
+  const uid = fbUser && !fbUser.isAnonymous ? fbUser.uid : null;
+  const identity =
+    projectStoreUserToDebatiIdentity(input.currentUser) ??
+    (uid
+      ? {
+          uid,
+          name: fbUser?.displayName || fbUser?.email?.split('@')[0] || 'Qytetar',
+          username:
+            (fbUser?.displayName || fbUser?.email?.split('@')[0] || 'qytetar')
+              .normalize('NFD')
+              .replace(/[\u0300-\u036f]/g, '')
+              .toLowerCase()
+              .replace(/[^a-z0-9]+/g, '')
+              .slice(0, 18) || `qytetar_${uid.slice(0, 6).toLowerCase()}`,
+          avatar: fbUser?.photoURL || '',
+          bio: '',
+          municipality: input.municipality || 'Kosovë',
+          isVerified: false,
+          zeriRole: 'citizen',
+          points: 0,
+          badges: [],
+        }
+      : null);
   if (!uid || !identity) throw new Error('Kyçuni në llogarinë tuaj Zëri për të publikuar.');
 
   const docRef = await addDoc(collection(db, 'forumPosts'), {

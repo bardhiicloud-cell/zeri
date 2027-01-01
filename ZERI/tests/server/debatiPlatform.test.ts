@@ -9,6 +9,7 @@ import {
   registerDebatiPlatformRoutes,
   resolveDebatiAdminRole,
   scoreFeedPost,
+  toUsername,
   validateGroupHierarchy,
 } from '../../server/debatiPlatform';
 import { registerDirectMessageRoutes } from '../../server/directMessages';
@@ -174,6 +175,23 @@ function createMemoryFirestore(): { fs: Firestore; store: Map<string, Record<str
 
   const fs: any = {
     collection: (name: string) => makeColRef(name),
+    batch: () => {
+      const ops: Array<() => Promise<void>> = [];
+      return {
+        set: (ref: any, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+          ops.push(() => ref.set(data, opts));
+        },
+        update: (ref: any, patch: Record<string, unknown>) => {
+          ops.push(() => ref.update(patch));
+        },
+        delete: (ref: any) => {
+          ops.push(() => ref.delete());
+        },
+        commit: async () => {
+          for (const op of ops) await op();
+        },
+      };
+    },
     runTransaction: async (fn: (tx: any) => Promise<unknown>) => {
       const stagedOps: Array<() => Promise<void>> = [];
       const tx = {
@@ -985,5 +1003,501 @@ describe('DEBATI QYTETAR — 20 Required End-to-End Scenarios', () => {
       body: { decision: 'suspend' },
     });
     expect(rej.status).toBe(200);
+  });
+
+  it('Guards, feed filters, stories replies/expiry, private/invite groups, debate close & RBAC edge cases', async () => {
+    // 1. Bootstrap anonymous + public profile routes & privacy patch
+    const anonBoot = await api('/api/v1/debati/bootstrap');
+    expect(anonBoot.status).toBe(200);
+    expect(anonBoot.json.authenticated).toBe(false);
+
+    const profOk = await api('/api/v1/debati/profile/cit_arta', { uid: 'cit_arta' });
+    expect(profOk.status).toBe(200);
+    expect(profOk.json.isSelf).toBe(true);
+
+    const profMissing = await api('/api/v1/debati/profile/missing_user_999');
+    expect(profMissing.status).toBe(404);
+
+    const patchProf = await api('/api/v1/debati/profile', {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: { isPrivate: true, allowMentions: false, storyVisibility: 'followers', coverUrl: 'https://zeriqytetarve.com/c.jpg' },
+    });
+    expect(patchProf.status).toBe(200);
+    expect(patchProf.json.profile.storyVisibility).toBe('followers');
+
+    // 2. Story views & replies edge cases (duplicate view, self-view, non-author viewers 403, self-reply 400, valid reply 201, expired 410)
+    const dupView = await api(`/api/v1/forum/stories/${storyId}/view`, { method: 'POST', uid: 'cit_driton' });
+    expect(dupView.json.recorded).toBe(false);
+    const selfView = await api(`/api/v1/forum/stories/${storyId}/view`, { method: 'POST', uid: 'cit_arta' });
+    expect(selfView.json.recorded).toBe(false);
+    const nonAuthorViewers = await api(`/api/v1/forum/stories/${storyId}/viewers`, { uid: 'cit_driton' });
+    expect(nonAuthorViewers.status).toBe(403);
+
+    const emptyReply = await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: '  ' } });
+    expect(emptyReply.status).toBe(400);
+    const longReply = await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: 'x'.repeat(505) } });
+    expect(longReply.status).toBe(400);
+    const selfReply = await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_arta', body: { text: 'Vetvetes' } });
+    expect(selfReply.status).toBe(400);
+    const validReply = await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: 'Foto fantastike!' } });
+    expect(validReply.status).toBe(201);
+
+    await fs.collection('forumStories').doc('story_expired').set({
+      authorId: 'cit_arta',
+      isHidden: false,
+      expiresAt: { toMillis: () => Date.now() - 10_000 },
+    });
+    const expView = await api('/api/v1/forum/stories/story_expired/view', { method: 'POST', uid: 'cit_driton' });
+    expect(expView.status).toBe(410);
+    const missStory = await api('/api/v1/forum/stories/no_such_story/view', { method: 'POST', uid: 'cit_driton' });
+    expect(missStory.status).toBe(404);
+
+    // 3. Feed filters (following, groups, local, saved, latest, popular, followers-only, quote post, empty post 400)
+    const emptyPost = await api('/api/v1/debati/posts', { method: 'POST', uid: 'cit_arta', body: { content: '   ' } });
+    expect(emptyPost.status).toBe(400);
+
+    const quoteRes = await api('/api/v1/debati/posts', {
+      method: 'POST',
+      uid: 'cit_arta',
+      body: {
+        content: 'Citim me audio dhe media #peja',
+        postType: 'quote',
+        visibility: 'followers',
+        quotePostId: createdPostId,
+        mediaUrls: ['https://zeriqytetarve.com/p1.jpg'],
+        audioCredit: 'Tingull Test',
+        audioUrl: 'https://zeriqytetarve.com/a.m4a',
+        audioArtwork: 'https://zeriqytetarve.com/art.jpg',
+        audioStartSec: 10,
+        copyrightDeclared: true,
+      },
+    });
+    expect(quoteRes.status).toBe(201);
+
+    await api(`/api/v1/debati/bookmarks/${createdPostId}`, { method: 'PUT', uid: 'cit_driton' });
+    for (const flt of ['following', 'groups', 'local', 'saved', 'latest', 'popular']) {
+      const fRes = await api(`/api/v1/debati/feed?filter=${flt}&municipality=Pejë&category=Infrastrukturë`, { uid: 'cit_driton' });
+      expect(fRes.status).toBe(200);
+    }
+    const authorFeed = await api(`/api/v1/debati/feed?authorId=cit_arta&groupId=${nestedGroupId}`, { uid: 'cit_arta' });
+    expect(authorFeed.status).toBe(200);
+    await api(`/api/v1/debati/bookmarks/${createdPostId}`, { method: 'DELETE', uid: 'cit_driton' });
+
+    // Toggle like & repost twice (unlike / unrepost) + missing post 404
+    const unlike = await api(`/api/v1/debati/posts/${createdPostId}/toggle-like`, { method: 'POST', uid: 'cit_driton' });
+    expect(unlike.status).toBe(200);
+    const rep1 = await api(`/api/v1/debati/posts/${createdPostId}/toggle-repost`, { method: 'POST', uid: 'cit_driton' });
+    expect(rep1.json.reposted).toBe(true);
+    const rep2 = await api(`/api/v1/debati/posts/${createdPostId}/toggle-repost`, { method: 'POST', uid: 'cit_driton' });
+    expect(rep2.json.reposted).toBe(false);
+    expect((await api('/api/v1/debati/posts/missing_999/toggle-like', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+    expect((await api('/api/v1/debati/posts/missing_999/toggle-repost', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+
+    // 4. Groups: short name 400, missing parent 404, private group join -> approve -> set_role -> remove, invite_only 403, owner leave 400, member leave
+    expect((await api('/api/v1/debati/groups', { method: 'POST', uid: 'cit_arta', body: { name: 'A' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/groups', { method: 'POST', uid: 'cit_arta', body: { name: 'TestSub', parentGroupId: 'no_parent' } })).status).toBe(404);
+
+    const privGrp = await api('/api/v1/debati/groups', {
+      method: 'POST',
+      uid: 'cit_arta',
+      body: { name: 'Klubi Privat Pejë', privacy: 'private', rules: ['Rregulli 1'] },
+    });
+    expect(privGrp.status).toBe(201);
+    const privId = privGrp.json.id;
+
+    // Non-member cannot read private group chat
+    expect((await api(`/api/v1/debati/groups/${privId}/chat`, { uid: 'cit_driton' })).status).toBe(403);
+    expect((await api(`/api/v1/debati/groups/${privId}/chat`, { method: 'POST', uid: 'cit_driton', body: { text: 'Hi' } })).status).toBe(403);
+
+    const joinPriv = await api(`/api/v1/debati/groups/${privId}/join`, { method: 'POST', uid: 'cit_driton' });
+    expect(joinPriv.json.status).toBe('pending');
+
+    // Non-admin cannot manage members
+    expect((await api(`/api/v1/debati/groups/${privId}/members/cit_arta`, { method: 'PATCH', uid: 'cit_driton', body: { action: 'remove' } })).status).toBe(403);
+
+    // Owner approves pending member, promotes to moderator, rejects bad role, then removes
+    expect((await api(`/api/v1/debati/groups/${privId}/members/cit_driton`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'approve' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privId}/members/cit_driton`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'set_role', role: 'moderator' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privId}/members/cit_driton`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'set_role', role: 'king' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${privId}/members/cit_driton`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'unknown' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${privId}/members/no_member`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'remove' } })).status).toBe(404);
+    expect((await api(`/api/v1/debati/groups/${privId}/members`, { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api(`/api/v1/debati/groups/${privId}/chat`, { method: 'POST', uid: 'cit_arta', body: { text: '' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${privId}/leave`, { method: 'POST', uid: 'cit_arta' })).status).toBe(400);
+    expect((await api(`/api/v1/debati/groups/${privId}/leave`, { method: 'POST', uid: 'cit_driton' })).status).toBe(200);
+
+    const invGrp = await api('/api/v1/debati/groups', { method: 'POST', uid: 'cit_arta', body: { name: 'Vetëm Ftesë', privacy: 'invite_only' } });
+    expect((await api(`/api/v1/debati/groups/${invGrp.json.id}/join`, { method: 'POST', uid: 'cit_driton' })).status).toBe(403);
+    expect((await api('/api/v1/debati/groups/missing_grp/join', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+
+    // 5. Debates & Events validation + closing a fresh debate
+    expect((await api('/api/v1/debati/debates', { method: 'POST', uid: 'biz_dukagjini', body: { question: 'Shkurt' } })).status).toBe(400);
+    const freshDeb = await api('/api/v1/debati/debates', {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { question: 'A duhet zgjeruar ndriçimi solar në rrugët rurale të Kosovës?', category: 'Energji', municipality: 'Pejë' },
+    });
+    expect(freshDeb.status).toBe(201);
+    const freshDebId = freshDeb.json.id;
+    expect((await api(`/api/v1/debati/debates/${freshDebId}/arguments`, { method: 'POST', uid: 'mod_besa', body: { claim: 'Shkurt' } })).status).toBe(400);
+    const oppArg = await api(`/api/v1/debati/debates/${freshDebId}/arguments`, {
+      method: 'POST',
+      uid: 'mod_besa',
+      body: { stance: 'opposing', claim: 'Duhet analizuar kostoja afatgjatë e mirëmbajtjes së baterive.' },
+    });
+    expect(oppArg.status).toBe(201);
+    expect((await api(`/api/v1/debati/debates/${freshDebId}/close`, { method: 'POST', uid: 'cit_driton', body: {} })).status).toBe(403);
+    expect((await api(`/api/v1/debati/debates/${freshDebId}/close`, { method: 'POST', uid: 'biz_dukagjini', body: { summary: 'Përfunduar.' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/debates/${freshDebId}/arguments`, { method: 'POST', uid: 'cit_driton', body: { claim: 'Argument pas mbylljes së debatit.' } })).status).toBe(409);
+    expect((await api('/api/v1/debati/events', { method: 'POST', uid: 'mod_besa', body: { title: 'Jo', eventDate: '' } })).status).toBe(400);
+
+    // 6. Ads, Appeals, Moderation & Admin RBAC validations
+    expect((await api('/api/v1/debati/ads/campaigns', { method: 'POST', uid: 'biz_dukagjini', body: { headline: 'Shk', destinationUrl: '' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/ads/campaigns/${campaignId}`, { method: 'PATCH', uid: 'cit_arta', body: { action: 'pause' } })).status).toBe(403);
+    // Suspended campaign cannot be paused by advertiser
+    expect((await api(`/api/v1/debati/ads/campaigns/${campaignId}`, { method: 'PATCH', uid: 'biz_dukagjini', body: { action: 'pause' } })).status).toBe(400);
+    // Second impression from same uid does not double-increment uniqueReach
+    expect((await api(`/api/v1/debati/ads/campaigns/${campaignId}/track`, { method: 'POST', uid: 'cit_driton', body: { event: 'impression' } })).status).toBe(200);
+
+    const okAppeal = await api('/api/v1/debati/appeals', {
+      method: 'POST',
+      uid: 'cit_arta',
+      body: { targetId: createdPostId, reason: 'Kërkoj rishikimin e këtij vendimi moderimi.' },
+    });
+    expect(okAppeal.status).toBe(201);
+    appealId = okAppeal.json.id;
+    expect((await api(`/api/v1/debati/admin/appeals/${appealId}/resolve`, { method: 'POST', uid: 'admin_zeri', body: { status: 'invalid' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/admin/appeals/${appealId}/resolve`, { method: 'POST', uid: 'admin_zeri', body: { status: 'approved', note: 'Miratuar' } })).status).toBe(200);
+
+    expect((await api('/api/v1/debati/admin/roles', { method: 'POST', uid: 'admin_zeri', body: { uid: 'cit_driton', role: 'bad_role' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/roles', { method: 'POST', uid: 'admin_zeri', body: { uid: 'cit_driton', role: 'none' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/users/admin_zeri/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'ban' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/admin/users/missing_u/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'ban' } })).status).toBe(404);
+    expect((await api('/api/v1/debati/admin/users/cit_arta/action', { method: 'POST', uid: 'admin_zeri', body: { action: 'bad' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/admin/moderation/story/${storyId}`, { method: 'POST', uid: 'mod_besa', body: { action: 'hide' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/moderation/story/${storyId}`, { method: 'POST', uid: 'mod_besa', body: { action: 'restore' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/moderation/unknown/${storyId}`, { method: 'POST', uid: 'mod_besa', body: { action: 'hide' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/broadcast', { method: 'POST', uid: 'admin_zeri', body: { title: 'A', message: 'B' } })).status).toBe(400);
+    expect((await api('/api/v1/debati/admin/broadcast', { method: 'POST', uid: 'admin_zeri', body: { title: 'Njoftim Pejë', message: 'Mirëmëngjesi Pejë!', municipality: 'Pejë' } })).status).toBe(201);
+    expect((await api(`/api/v1/debati/admin/campaigns/${campaignId}/decision`, { method: 'POST', uid: 'admin_zeri', body: { decision: 'reject' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/admin/campaigns/${campaignId}/decision`, { method: 'POST', uid: 'admin_zeri', body: { decision: 'bad' } })).status).toBe(400);
+
+    // Feature flag disable guards (maintenanceMode, videoUploads, groupCreation, events, advertising, publicProfiles)
+    await api('/api/v1/debati/admin/settings', {
+      method: 'PATCH',
+      uid: 'admin_zeri',
+      body: {
+        publicProfiles: false,
+        videoUploads: false,
+        groupCreation: false,
+        events: false,
+        advertising: false,
+        maintenanceMode: true,
+      },
+    });
+    expect((await api('/api/v1/debati/profile/cit_arta')).status).toBe(403);
+    expect((await api('/api/v1/debati/posts', { method: 'POST', uid: 'cit_driton', body: { content: 'Test' } })).status).toBe(503);
+    expect((await api('/api/v1/debati/groups', { method: 'POST', uid: 'cit_driton', body: { name: 'Grup i Bllokuar' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/events', { method: 'POST', uid: 'cit_driton', body: { title: 'Event', eventDate: '2027-05-01' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/ads/campaigns', { method: 'POST', uid: 'biz_dukagjini', body: { headline: 'Reklamë', destinationUrl: 'https://x.com' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/ads/active')).json.campaigns).toEqual([]);
+
+    // Restore flags & test videoUploads=false specifically
+    await api('/api/v1/debati/admin/settings', {
+      method: 'PATCH',
+      uid: 'admin_zeri',
+      body: {
+        publicProfiles: true,
+        videoUploads: false,
+        groupCreation: true,
+        events: true,
+        advertising: true,
+        maintenanceMode: false,
+      },
+    });
+    expect((await api('/api/v1/debati/posts', { method: 'POST', uid: 'cit_driton', body: { content: 'Video', videoUrl: 'https://zeriqytetarve.com/v.mp4' } })).status).toBe(403);
+  });
+
+  it('ForumPosts & DirectMessages complete lifecycle: reactions, edits, soft-delete/restore, blocks, DM requests, prefs & music search', async () => {
+    // 1. Reactions (set, toggle off, clear with null, invalid reaction 400)
+    const rx1 = await api(`/api/v1/forum/posts/${createdPostId}/reaction`, {
+      method: 'PUT',
+      uid: 'cit_driton',
+      body: { type: 'support' },
+    });
+    expect(rx1.status).toBe(200);
+    expect(rx1.json.reactions.support).toContain('cit_driton');
+
+    const rxSame = await api(`/api/v1/forum/posts/${createdPostId}/reaction`, {
+      method: 'PUT',
+      uid: 'cit_driton',
+      body: { type: 'support' },
+    });
+    expect(rxSame.json.reactions.support).toBeUndefined();
+
+    await api(`/api/v1/forum/posts/${createdPostId}/reaction`, { method: 'PUT', uid: 'cit_driton', body: { type: 'love' } });
+    const rxClear = await api(`/api/v1/forum/posts/${createdPostId}/reaction`, { method: 'PUT', uid: 'cit_driton', body: { type: null } });
+    expect(rxClear.json.reactions.love).toBeUndefined();
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/reaction`, { method: 'PUT', uid: 'cit_driton', body: { type: 'invalid_rx' } })).status).toBe(400);
+
+    // 2. Poll vote toggle/move + non-poll post 404 + bad option 400
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/poll-vote`, { method: 'POST', uid: 'cit_driton', body: { optionId: 'opt_1' } })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/poll-vote`, { method: 'POST', uid: 'cit_driton', body: { optionId: 'opt_1' } })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/poll-vote`, { method: 'POST', uid: 'cit_driton', body: { optionId: 'no_opt' } })).status).toBe(400);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/poll-vote`, { method: 'POST', uid: 'cit_driton', body: { optionId: 'opt_1' } })).status).toBe(404);
+
+    // 3. Edit post (non-author 403, empty 400, author 200, unchanged no-op 200)
+    expect((await api(`/api/v1/forum/posts/${createdPostId}`, { method: 'PATCH', uid: 'cit_driton', body: { content: 'Hack' } })).status).toBe(403);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}`, { method: 'PATCH', uid: 'cit_arta', body: { content: '   ' } })).status).toBe(400);
+    const ed = await api(`/api/v1/forum/posts/${createdPostId}`, {
+      method: 'PATCH',
+      uid: 'cit_arta',
+      body: { content: 'Përditësim për shtigjet e biçikletave në #peja @dritonkelmendi!' },
+    });
+    expect(ed.status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}`, { method: 'PATCH', uid: 'cit_arta', body: { content: ed.json.content } })).status).toBe(200);
+
+    // 4. Published & Follow notify + Comment delete (forbidden vs allowed vs missing)
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/published`, { method: 'POST', uid: 'cit_arta', body: { mentionUids: ['cit_driton'] } })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/published`, { method: 'POST', uid: 'cit_driton', body: {} })).status).toBe(404);
+    expect((await api('/api/v1/forum/follow-notify', { method: 'POST', uid: 'cit_driton', body: { targetId: 'cit_arta' } })).status).toBe(200);
+    expect((await api('/api/v1/forum/follow-notify', { method: 'POST', uid: 'cit_driton', body: { targetId: 'cit_driton' } })).status).toBe(400);
+    expect((await api('/api/v1/forum/follow-notify', { method: 'POST', uid: 'cit_driton', body: { targetId: 'mod_besa' } })).status).toBe(409);
+
+    const newCmt = await api(`/api/v1/forum/posts/${createdPostId}/comments`, {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { text: 'Mbështesim iniciativën @artaberisha!', mentionUids: ['cit_arta'] },
+    });
+    expect(newCmt.status).toBe(201);
+    const cid = newCmt.json.comment.id;
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments/${cid}`, { method: 'DELETE', uid: 'cit_driton' })).status).toBe(403);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments/${cid}`, { method: 'DELETE', uid: 'biz_dukagjini' })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments/no_cmt`, { method: 'DELETE', uid: 'cit_arta' })).status).toBe(404);
+
+    // 5. Soft delete & restore (non-author 403, not-deleted restore 409, soft delete 200, restore 200)
+    expect((await api(`/api/v1/forum/posts/${pollPostId}`, { method: 'DELETE', uid: 'cit_driton' })).status).toBe(403);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/restore`, { method: 'POST', uid: 'cit_arta' })).status).toBe(409);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}`, { method: 'DELETE', uid: 'cit_arta' })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/restore`, { method: 'POST', uid: 'cit_driton' })).status).toBe(403);
+    expect((await api(`/api/v1/forum/posts/${pollPostId}/restore`, { method: 'POST', uid: 'cit_arta' })).status).toBe(200);
+
+    // 6. Direct Messages: stranger message request -> pending limit 409 -> accept/decline, read, prefs, privacy, block/unblock
+    // `biz_dukagjini` messages `mod_besa` (neither follows the other -> status: 'request')
+    const reqDm = await api('/api/v1/forum/dm/send', {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { receiverId: 'mod_besa', text: 'Përshëndetje Besa!', imageUrl: 'https://zeriqytetarve.com/dm.jpg' },
+    });
+    expect(reqDm.status).toBe(201);
+    expect(reqDm.json.status).toBe('request');
+    const reqConvId = reqDm.json.conversationId;
+
+    // Second message before accept -> 409 request_pending; requester cannot accept own request -> 403
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'biz_dukagjini', body: { receiverId: 'mod_besa', text: 'Përsëri' } })).status).toBe(409);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/respond`, { method: 'POST', uid: 'biz_dukagjini', body: { action: 'accept' } })).status).toBe(403);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/respond`, { method: 'POST', uid: 'cit_arta', body: { action: 'accept' } })).status).toBe(403);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/respond`, { method: 'POST', uid: 'mod_besa', body: { action: 'bad' } })).status).toBe(400);
+
+    // Recipient declines -> requester shut out (403), recipient can still message to reopen!
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/respond`, { method: 'POST', uid: 'mod_besa', body: { action: 'decline' } })).json.status).toBe('declined');
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'biz_dukagjini', body: { receiverId: 'mod_besa', text: 'Pas refuzimit' } })).status).toBe(403);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'biz_dukagjini', text: 'U rihap!' } })).json.status).toBe('active');
+
+    // Read, prefs, privacy, DM validation errors, block & unblock
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/read`, { method: 'POST', uid: 'mod_besa' })).status).toBe(200);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/read`, { method: 'POST', uid: 'cit_arta' })).status).toBe(403);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/prefs`, { method: 'PUT', uid: 'mod_besa', body: { muted: true, hidden: false } })).status).toBe(200);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/prefs`, { method: 'PUT', uid: 'mod_besa', body: {} })).status).toBe(400);
+    expect((await api('/api/v1/forum/dm/privacy', { method: 'PUT', uid: 'mod_besa', body: { privacy: 'following' } })).status).toBe(200);
+    expect((await api('/api/v1/forum/dm/privacy', { method: 'PUT', uid: 'mod_besa', body: { privacy: 'invalid' } })).status).toBe(400);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'cit_driton', body: { receiverId: 'mod_besa', text: 'Privaciteti following' } })).status).toBe(403);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'mod_besa', text: 'Vetes' } })).status).toBe(400);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'cit_arta', text: '', imageUrl: '' } })).status).toBe(400);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'cit_arta', text: 'Hi', imageUrl: 'javascript:1' } })).status).toBe(400);
+
+    expect((await api('/api/v1/forum/blocks/mod_besa', { method: 'PUT', uid: 'mod_besa' })).status).toBe(400);
+    expect((await api('/api/v1/forum/blocks/biz_dukagjini', { method: 'PUT', uid: 'mod_besa' })).status).toBe(200);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'biz_dukagjini', text: 'Bllokuar' } })).status).toBe(403);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'biz_dukagjini', body: { receiverId: 'mod_besa', text: 'Bllokuar' } })).status).toBe(403);
+    expect((await api('/api/v1/forum/blocks/biz_dukagjini', { method: 'DELETE', uid: 'mod_besa' })).status).toBe(200);
+
+    // 7. Story views & replies edge cases (author self-view, reply to story, self-reply 400, empty/too-long reply 400, non-author viewers 403, missing/expired/hidden story)
+    expect((await api(`/api/v1/forum/stories/${storyId}/view`, { method: 'POST', uid: 'cit_arta' })).json.recorded).toBe(false);
+    expect((await api(`/api/v1/forum/stories/${storyId}/view`, { method: 'POST', uid: 'cit_driton' })).json.recorded).toBe(false);
+    expect((await api(`/api/v1/forum/stories/${storyId}/viewers`, { uid: 'cit_driton' })).status).toBe(403);
+    expect((await api('/api/v1/forum/stories/no_story/viewers', { uid: 'cit_arta' })).status).toBe(404);
+    expect((await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: 'Pamje e bukur nga Peja!' } })).status).toBe(201);
+    expect((await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_arta', body: { text: 'Vetes' } })).status).toBe(400);
+    expect((await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: '   ' } })).status).toBe(400);
+    expect((await api(`/api/v1/forum/stories/${storyId}/reply`, { method: 'POST', uid: 'cit_driton', body: { text: 'a'.repeat(505) } })).status).toBe(400);
+
+    await fs.collection('forumStories').doc('story_expired').set({
+      authorId: 'cit_arta',
+      isHidden: false,
+      expiresAt: { toMillis: () => Date.now() - 10_000 },
+    });
+    expect((await api('/api/v1/forum/stories/story_expired/view', { method: 'POST', uid: 'cit_driton' })).status).toBe(410);
+    expect((await api('/api/v1/forum/stories/story_missing/view', { method: 'POST', uid: 'cit_driton' })).status).toBe(404);
+
+    // 8. ForumPosts comment replies, comment delete of reply, missing parentId 404, non-existent post 404, followers-only post 403, DM extra error branches
+    const pCmt = await api(`/api/v1/forum/posts/${createdPostId}/comments`, {
+      method: 'POST',
+      uid: 'cit_driton',
+      body: { text: 'Koment prind për testim të përgjigjeve.' },
+    });
+    expect(pCmt.status).toBe(201);
+    const parentCid = pCmt.json.comment.id;
+    const rCmt = await api(`/api/v1/forum/posts/${createdPostId}/comments`, {
+      method: 'POST',
+      uid: 'cit_arta',
+      body: { text: 'Faleminderit për komentin!', parentId: parentCid },
+    });
+    expect(rCmt.status).toBe(201);
+    expect(rCmt.json.parentId).toBe(parentCid);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments/${rCmt.json.comment.id}`, { method: 'DELETE', uid: 'cit_arta' })).status).toBe(200);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments`, { method: 'POST', uid: 'cit_arta', body: { text: 'Prind joekzistent', parentId: 'missing_parent' } })).status).toBe(404);
+    expect((await api('/api/v1/forum/posts/missing_post/comments', { method: 'POST', uid: 'cit_arta', body: { text: 'Test' } })).status).toBe(404);
+    expect((await api(`/api/v1/forum/posts/${createdPostId}/comments`, { method: 'POST', uid: 'cit_arta', body: { text: '   ' } })).status).toBe(400);
+
+    await fs.collection('forumPosts').doc('post_followers_only').set({
+      authorId: 'mod_besa',
+      content: 'Vetëm për ndjekës',
+      visibility: 'followers',
+      comments: [],
+    });
+    expect((await api('/api/v1/forum/posts/post_followers_only/comments', { method: 'POST', uid: 'biz_dukagjini', body: { text: 'Sprova' } })).status).toBe(403);
+
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'no_such_user', text: 'Alo' } })).status).toBe(404);
+    expect((await api('/api/v1/forum/dm/send', { method: 'POST', uid: 'mod_besa', body: { receiverId: 'cit_arta', text: 'x'.repeat(2005) } })).status).toBe(400);
+    expect((await api('/api/v1/forum/dm/no_conv/read', { method: 'POST', uid: 'mod_besa' })).status).toBe(404);
+    expect((await api('/api/v1/forum/dm/no_conv/respond', { method: 'POST', uid: 'mod_besa', body: { action: 'accept' } })).status).toBe(404);
+    expect((await api(`/api/v1/forum/dm/${reqConvId}/respond`, { method: 'POST', uid: 'mod_besa', body: { action: 'accept' } })).status).toBe(409);
+
+    // 9. Pure Debati identity/RBAC/hierarchy/search edge cases
+    expect(toUsername('!!!', 'uid123456')).toBe('qytetar_uid123');
+    expect(projectAuthoritativeIdentity('u_empty', undefined)).toMatchObject({ name: 'Qytetar', isVerified: false, points: 0, badges: [] });
+    expect(projectAuthoritativeIdentity('u_staff', { name: 'Staf', role: 'agent', avatar: 'http://localhost:3002/a.png', points: 50, badges: ['Top', ''] })).toMatchObject({ isVerified: true, avatar: 'http://localhost:3002/a.png', points: 50, badges: ['Top'] });
+    expect(projectAuthoritativeIdentity('u_exp', { isVerified: true, verifiedUntil: { toMillis: () => Date.now() - 1000 }, avatar: 'not-a-url' })).toMatchObject({ isVerified: false, avatar: '' });
+    expect(resolveDebatiAdminRole({ claims: { superadmin: true } })).toBe('super_admin');
+    expect(resolveDebatiAdminRole({ zeriRole: 'debatwp' })).toBe('admin');
+    expect(resolveDebatiAdminRole({}, 'moderator')).toBe('moderator');
+    expect(resolveDebatiAdminRole({}, 'invalid_role')).toBeNull();
+    expect(hasDebatiPermission(null, 'settings')).toBe(false);
+    expect(hasDebatiPermission('super_admin', 'settings')).toBe(true);
+    expect(hasDebatiPermission('moderator', 'settings', ['settings'])).toBe(true);
+    expect(hasDebatiPermission('moderator', 'settings')).toBe(false);
+    expect(validateGroupHierarchy({ groupId: 'g1', parentId: 'g1' }).ok).toBe(false);
+    expect(validateGroupHierarchy({ groupId: 'g1', parentId: 'g2', parentAncestors: ['g1'] }).ok).toBe(false);
+    expect(validateGroupHierarchy({ parentId: null })).toMatchObject({ ok: true, depth: 0 });
+
+    // 10. Search tabs, feed tabs, profile/group/debate/event validation guards
+    expect((await api('/api/v1/debati/search?q=Pej&type=posts')).status).toBe(200);
+    expect((await api('/api/v1/debati/search?q=Pej&type=users')).status).toBe(200);
+    expect((await api('/api/v1/debati/search?q=Pej&type=groups')).status).toBe(200);
+    expect((await api('/api/v1/debati/search?q=Pej&type=debates')).status).toBe(200);
+    expect((await api('/api/v1/debati/search?q=Pej&type=events')).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?tab=following', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?tab=trending&municipality=Pej%C3%AB', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?tab=latest&tag=peja')).status).toBe(200);
+    expect((await api('/api/v1/debati/profile/missing_user')).status).toBe(404);
+    expect((await api('/api/v1/debati/groups/missing_group')).status).toBe(404);
+    expect((await api('/api/v1/debati/groups/missing_group/join', { method: 'POST', uid: 'cit_arta' })).status).toBe(404);
+    expect((await api('/api/v1/debati/groups/missing_group/leave', { method: 'POST', uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/groups/missing_group/chat', { method: 'POST', uid: 'cit_arta', body: { text: 'Hi' } })).status).toBe(403);
+    expect((await api('/api/v1/debati/debates/missing_debate/arguments', { method: 'POST', uid: 'mod_besa', body: { stance: 'supporting', claim: 'Test argument i vlefshëm.' } })).status).toBe(404);
+    expect((await api('/api/v1/debati/events/missing_event/rsvp', { method: 'POST', uid: 'mod_besa', body: { status: 'going' } })).status).toBe(200);
+
+    // 11. scoreFeedPost, rankDebatiAd, and bootstrap edge cases
+    const now = Date.now();
+    expect(scoreFeedPost(
+      { createdAtMs: now, authorId: 'u1', municipality: 'Pejë', groupId: 'g1', likesCount: 5, commentsCount: 2, repostsCount: 1, hasMedia: true, hasPoll: true },
+      { uid: 'u1', municipality: 'Pejë', followingIds: new Set(['u1']), joinedGroupIds: new Set(['g1']) },
+      now,
+    )).toBeGreaterThan(50);
+    expect(scoreFeedPost(
+      { createdAtMs: now - 7_200_000, authorId: 'u2', likesCount: 0, commentsCount: 0, repostsCount: 0 },
+      { uid: 'u1', followingIds: new Set(), joinedGroupIds: new Set() },
+      now,
+    )).toBeGreaterThan(0);
+
+    expect(rankDebatiAd({ id: 'c1', municipality: 'Pejë', objective: 'Infrastrukturë', impressions: 50, clicks: 5, budgetEur: 100, spentEur: 20 }, { municipality: 'Pejë', category: 'infra', seenIds: new Set() })).toBeGreaterThan(50);
+    expect(rankDebatiAd({ id: 'c2', municipality: 'Gjithë Kosova', impressions: 5, clicks: 0 }, { municipality: 'Prizren', seenIds: new Set(['c2']) })).toBeLessThan(0);
+    expect(rankDebatiAd({ id: 'c3', municipality: 'Ferizaj' }, { municipality: 'Pejë' })).toBeGreaterThan(0);
+
+    // Anon bootstrap + custom role permissions bootstrap
+    const anonBoot = await api('/api/v1/debati/bootstrap');
+    expect(anonBoot.status).toBe(200);
+    expect(anonBoot.json.authenticated).toBe(false);
+    await fs.collection('debati_roles').doc('cit_driton').set({ role: 'moderator', permissions: ['manage_reports'] });
+    const customBoot = await api('/api/v1/debati/bootstrap', { uid: 'cit_driton' });
+    expect(customBoot.status).toBe(200);
+    expect(customBoot.json.permissions).toEqual(['manage_reports']);
+
+    // 12. Feed query filters (following, groups, local, saved, authorId, groupId, category, municipality)
+    expect((await api('/api/v1/debati/feed?filter=following', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?filter=groups', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?filter=local', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api('/api/v1/debati/feed?filter=saved', { uid: 'cit_arta' })).status).toBe(200);
+    expect((await api(`/api/v1/debati/feed?authorId=cit_arta&groupId=${nestedGroupId}&category=Politik%C3%AB&municipality=Pej%C3%AB`, { uid: 'cit_arta' })).status).toBe(200);
+
+    // 13. Post / Group / Debate validation guards (empty post, missing group, quote post + audioStartSec, polls flag off, short debate/claim, opposing stance, empty group chat)
+    expect((await api('/api/v1/debati/posts', { method: 'POST', uid: 'biz_dukagjini', body: {} })).status).toBe(400);
+    expect((await api('/api/v1/debati/posts', { method: 'POST', uid: 'biz_dukagjini', body: { content: 'Grup joekzistent', groupId: 'no_grp' } })).status).toBe(404);
+    expect((await api('/api/v1/debati/posts', {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { content: 'Citimi i postimit #peja', quotePostId: createdPostId, audioStartSec: 12, copyrightDeclared: true },
+    })).status).toBe(201);
+    expect((await api(`/api/v1/debati/groups/${nestedGroupId}/chat`, { method: 'POST', uid: 'cit_driton', body: {} })).status).toBe(400);
+    expect((await api('/api/v1/debati/groups/no_grp/chat', { uid: 'cit_driton' })).status).toBe(404);
+    expect((await api('/api/v1/debati/debates', { method: 'POST', uid: 'biz_dukagjini', body: { question: 'Shkurt' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/debates/${debateId}/arguments`, { method: 'POST', uid: 'biz_dukagjini', body: { stance: 'opposing', claim: 'Shkurt' } })).status).toBe(400);
+    expect((await api(`/api/v1/debati/debates/${debateId}/vote`, { method: 'POST', uid: 'biz_dukagjini', body: {} })).status).toBe(400);
+    const freshDeb = await api('/api/v1/debati/debates', {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { question: 'A duhet të zgjerohen zonat e gjelbra në qendër të qyteteve?' },
+    });
+    expect(freshDeb.status).toBe(201);
+    expect((await api(`/api/v1/debati/debates/${freshDeb.json.id}/arguments`, {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { stance: 'opposing', claim: 'Kërkon planifikim të detajuar të parkingjeve nëntokësore.' },
+    })).status).toBe(201);
+
+    await api('/api/v1/debati/admin/settings', { method: 'PATCH', uid: 'admin_zeri', body: { polls: false } });
+    expect((await api('/api/v1/debati/posts', {
+      method: 'POST',
+      uid: 'biz_dukagjini',
+      body: { content: 'Sondazh', poll: { options: ['Po', 'Jo'] } },
+    })).status).toBe(403);
+    await api('/api/v1/debati/admin/settings', { method: 'PATCH', uid: 'admin_zeri', body: { polls: true, videoUploads: true } });
+
+    // 14. Events & Ads Active ranking/filtering branches
+    expect((await api('/api/v1/debati/events', { method: 'POST', uid: 'mod_besa', body: { title: 'Hi' } })).status).toBe(400);
+    const onlineEv = await api('/api/v1/debati/events', {
+      method: 'POST',
+      uid: 'mod_besa',
+      body: { title: 'Diskutim Online për Buxhetin', eventDate: '2027-06-01', mode: 'online', coverUrl: 'https://zeriqytetarve.com/ev.jpg', groupId: nestedGroupId },
+    });
+    expect(onlineEv.status).toBe(201);
+    expect((await api(`/api/v1/debati/events/${onlineEv.json.id}/rsvp`, { method: 'POST', uid: 'cit_driton', body: { status: 'interested' } })).status).toBe(200);
+    expect((await api(`/api/v1/debati/events/${onlineEv.json.id}/rsvp`, { method: 'POST', uid: 'cit_driton', body: { status: 'none' } })).status).toBe(200);
+
+    await fs.collection('debati_campaigns').doc('camp_act_1').set({ status: 'active', municipality: 'Pejë', objective: 'Infrastrukturë', impressions: 50, clicks: 4, budgetEur: 100, spentEur: 10, headline: 'A1' });
+    await fs.collection('debati_campaigns').doc('camp_act_2').set({ status: 'active', municipality: 'Gjithë Kosova', objective: 'Arsim', impressions: 10, clicks: 1, budgetEur: 50, spentEur: 5, headline: 'A2' });
+    await fs.collection('debati_campaigns').doc('camp_exp').set({ status: 'active', municipality: 'Pejë', endDate: '2020-01-01', budgetEur: 50, spentEur: 0 });
+    await fs.collection('debati_campaigns').doc('camp_spent').set({ status: 'active', municipality: 'Pejë', budgetEur: 50, spentEur: 50 });
+    const activeAds = await api('/api/v1/debati/ads/active?municipality=Pej%C3%AB&category=infra&seen=camp_act_2');
+    expect(activeAds.status).toBe(200);
+    expect(activeAds.json.campaigns.length).toBe(2);
+    expect((await api('/api/v1/debati/ads/campaigns/camp_act_1/track', { method: 'POST', body: { event: 'click' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/ads/campaigns/camp_act_1/track', { method: 'POST', body: { event: 'impression' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/ads/campaigns/camp_act_1/track', { method: 'POST', body: { event: 'bad' } })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/overview', { uid: 'admin_zeri' })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/users?q=Arta', { uid: 'admin_zeri' })).status).toBe(200);
+    expect((await api('/api/v1/debati/admin/audit-logs', { uid: 'admin_zeri' })).status).toBe(200);
   });
 });

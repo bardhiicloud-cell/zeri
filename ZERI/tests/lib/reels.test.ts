@@ -7,6 +7,7 @@ const {
   REEL_MAX_BYTES,
   extractHashtags,
   normalizeCaption,
+  normalizeReelMime,
   toReel,
   toggleLike,
   validateReelDuration,
@@ -14,9 +15,13 @@ const {
 } = await import('../../src/lib/reels');
 
 describe('validateReelFile', () => {
-  it('accepts MP4 and WebM within the storage limit', () => {
+  it('accepts MP4 and WebM within the storage limit (including MediaRecorder codec parameters)', () => {
+    expect(normalizeReelMime('video/webm;codecs=vp9,opus')).toBe('video/webm');
+    expect(normalizeReelMime(null)).toBe('');
     expect(validateReelFile({ type: 'video/mp4', size: 5_000_000 })).toBeNull();
     expect(validateReelFile({ type: 'video/webm', size: REEL_MAX_BYTES })).toBeNull();
+    expect(validateReelFile({ type: 'video/webm;codecs=vp9,opus', size: 1_000_000 })).toBeNull();
+    expect(validateReelFile({ type: 'VIDEO/MP4; codecs="avc1.42E01E"', size: 1_000_000 })).toBeNull();
   });
 
   it('rejects formats storage.rules would refuse', () => {
@@ -99,9 +104,35 @@ describe('toReel', () => {
     expect(toReel('r', { ...base, authorAvatar: 'javascript:1' })?.authorAvatar).toBeNull();
   });
 
-  it('fills safe defaults for malformed fields', () => {
+  it('fills safe defaults for malformed fields and preserves valid studio audio/filter metadata', () => {
     const reel = toReel('r', { ...base, authorName: ' ', likedBy: 'x', hashtags: [1, 'b'], createdAt: null });
     expect(reel).toMatchObject({ authorName: 'Qytetar', likedBy: [], hashtags: ['b'], createdAtMs: null });
+
+    const rich = toReel('r2', {
+      ...base,
+      authorAvatar: 'https://example.com/a.jpg',
+      coverUrl: 'https://example.com/c.jpg',
+      audioTitle: '  Era Istrefi — Bonbon  ',
+      audioUrl: 'https://example.com/bonbon.m4a',
+      audioArtwork: 'https://example.com/art.jpg',
+      audioStartSec: 12,
+      audioVolume: 75,
+      filterCss: 'contrast-115 saturate-110',
+      durationSec: 18.5,
+      viewCount: 42.9,
+    });
+    expect(rich).toMatchObject({
+      authorAvatar: 'https://example.com/a.jpg',
+      coverUrl: 'https://example.com/c.jpg',
+      audioTitle: 'Era Istrefi — Bonbon',
+      audioUrl: 'https://example.com/bonbon.m4a',
+      audioArtwork: 'https://example.com/art.jpg',
+      audioStartSec: 12,
+      audioVolume: 75,
+      filterCss: 'contrast-115 saturate-110',
+      durationSec: 18.5,
+      viewCount: 42,
+    });
   });
 });
 

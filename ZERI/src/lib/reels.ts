@@ -66,10 +66,16 @@ export interface Reel {
   createdAtMs: number | null;
 }
 
+/** Strips codec parameters such as `video/webm;codecs=vp9,opus` -> `video/webm`. */
+export function normalizeReelMime(raw: string | null | undefined): string {
+  return (raw ?? '').split(';')[0].trim().toLowerCase();
+}
+
 /** Returns an Albanian error message, or null when the file can be uploaded. */
 export function validateReelFile(file: { type: string; size: number } | null | undefined): string | null {
   if (!file) return 'Zgjidhni një video.';
-  if (!(REEL_ALLOWED_TYPES as readonly string[]).includes(file.type)) {
+  const normalizedMime = normalizeReelMime(file.type);
+  if (!(REEL_ALLOWED_TYPES as readonly string[]).includes(normalizedMime)) {
     return `Formati "${file.type || 'i panjohur'}" nuk lejohet. Lejohen vetëm video MP4 ose WebM.`;
   }
   if (file.size <= 0) return 'Fajlli është bosh.';
@@ -216,20 +222,49 @@ export async function reportReel(reelId: string, reason: ReelReportReason, detai
   }
 }
 
-/** Reads duration from the file's metadata without uploading it. */
+/** Reads duration from the file's metadata without uploading it (resolves WebM MediaRecorder Infinity durations). */
 export function readVideoDuration(file: Blob): Promise<number> {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(file);
     const video = document.createElement('video');
+    let settled = false;
     const done = (value: number) => {
+      if (settled) return;
+      settled = true;
+      video.ontimeupdate = null;
+      video.onloadedmetadata = null;
+      video.onerror = null;
       URL.revokeObjectURL(url);
       video.removeAttribute('src');
       resolve(value);
     };
+    const safetyTimer = setTimeout(() => {
+      done(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Number.NaN);
+    }, 3500);
+    const finish = (val: number) => {
+      clearTimeout(safetyTimer);
+      done(val);
+    };
     video.preload = 'metadata';
     video.muted = true;
-    video.onloadedmetadata = () => done(video.duration);
-    video.onerror = () => done(Number.NaN);
+    video.onloadedmetadata = () => {
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        finish(video.duration);
+        return;
+      }
+      // MediaRecorder WebM blobs often report Infinity until seeking past the end
+      video.ontimeupdate = () => {
+        video.ontimeupdate = null;
+        video.currentTime = 0;
+        finish(Number.isFinite(video.duration) && video.duration > 0 ? video.duration : Number.NaN);
+      };
+      try {
+        video.currentTime = 1e101;
+      } catch {
+        finish(Number.NaN);
+      }
+    };
+    video.onerror = () => finish(Number.NaN);
     video.src = url;
   });
 }
@@ -274,7 +309,8 @@ export async function publishReel(input: PublishReelInput): Promise<string> {
   const path = `forum_reels/${uid}/${Date.now()}_${safeName}`;
   const { sdk: { ref, uploadBytes, uploadBytesResumable, getDownloadURL, deleteObject }, storage } = await loadStorage();
   const objectRef = ref(storage, path);
-  const task = uploadBytesResumable(objectRef, input.file, { contentType: input.file.type });
+  const normalizedContentType = normalizeReelMime(input.file.type) || 'video/mp4';
+  const task = uploadBytesResumable(objectRef, input.file, { contentType: normalizedContentType });
   input.onTask?.(task);
 
   await new Promise<void>((resolve, reject) => {

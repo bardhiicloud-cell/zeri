@@ -96,13 +96,25 @@ describe('report photo routes', () => {
   it('refuses non-images, oversize files and malformed ids', async () => {
     const { base, close } = await serve();
     try {
-      const post = (data: string) => fetch(`${base}/api/v1/report-photos`, {
+      const post = (data: unknown) => fetch(`${base}/api/v1/report-photos`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data }),
       });
+      expect((await post('')).status).toBe(400);
+      expect((await post('data:image/jpeg;base64,')).status).toBe(400);
       expect((await post(Buffer.from('<svg/>').toString('base64'))).status).toBe(400);
       expect((await post(Buffer.alloc(MAX_PHOTO_BYTES + 1, 0xff).toString('base64'))).status).toBe(413);
       expect((await fetch(`${base}/api/v1/report-photos/../x`)).status).toBe(404);
       expect((await fetch(`${base}/api/v1/report-photos/${'a'.repeat(24)}`)).status).toBe(404);
+
+      // WebP & PNG MIME sniffing + passthrough metadata stripping
+      const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.from([1, 2, 3])]);
+      expect(sniffImageMime(webp)).toBe('image/webp');
+      expect(stripImageMetadata(webp, 'image/webp')).toBe(webp);
+      expect(stripImageMetadata(Buffer.from([1, 2]), 'image/jpeg')).toHaveLength(2);
+      expect(stripImageMetadata(Buffer.from([1, 2]), 'image/png')).toHaveLength(2);
+      // JPEG with APP0 (kept) + standalone RST0 (0xD0)
+      const app0 = Buffer.from([0xff, 0xd8, 0xff, 0xd0, 0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46, 0xff, 0xd9]);
+      expect(stripImageMetadata(app0, 'image/jpeg').length).toBe(app0.length);
     } finally { close(); }
   });
 });

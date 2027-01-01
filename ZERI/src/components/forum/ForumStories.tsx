@@ -79,6 +79,40 @@ interface StoryMusicItem {
 
 const STORY_QUICK_CHIPS = ['Dua Lipa', 'Era Istrefi', 'Tayna', 'Noizy', 'Dafina Zeqiri', 'MC Kresha'] as const;
 const STORY_QUICK_EMOJIS = ['❤️', '🔥', '👏', '😂', '😮', '🙌'] as const;
+const STORY_VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+const TEXT_STORY_GRADIENTS: ReadonlyArray<{ id: string; label: string; stops: [string, string, string] }> = [
+  { id: 'zeri', label: 'Zëri Blu', stops: ['#0f172a', '#1d4ed8', '#0284c7'] },
+  { id: 'sunset', label: 'Perëndim', stops: ['#7c2d12', '#e11d48', '#f59e0b'] },
+  { id: 'emerald', label: 'Smerald', stops: ['#064e3b', '#059669', '#0d9488'] },
+  { id: 'royal', label: 'Vjollcë', stops: ['#312e81', '#7c3aed', '#db2777'] },
+  { id: 'noir', label: 'Natë', stops: ['#09090b', '#18181b', '#27272a'] },
+];
+
+function generateGradientStoryFile(gradientIndex: number): Promise<File> {
+  const preset = TEXT_STORY_GRADIENTS[gradientIndex % TEXT_STORY_GRADIENTS.length] ?? TEXT_STORY_GRADIENTS[0];
+  return new Promise((resolve) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 1280;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+      grad.addColorStop(0, preset.stops[0]);
+      grad.addColorStop(0.52, preset.stops[1]);
+      grad.addColorStop(1, preset.stops[2]);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    canvas.toBlob(
+      (blob) => {
+        const safeBlob = blob ?? new Blob([''], { type: 'image/jpeg' });
+        resolve(new File([safeBlob], `text-story-${preset.id}-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+      },
+      'image/jpeg',
+      0.9,
+    );
+  });
+}
 
 interface ForumStoriesProps {
   currentUser: User | null;
@@ -122,6 +156,8 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
   const [isDropping, setIsDropping] = useState(false);
   const [editingText, setEditingText] = useState(false);
   const [tool, setTool] = useState<'filters' | 'text' | 'music'>('filters');
+  const [isTextStoryMode, setIsTextStoryMode] = useState(false);
+  const [textGradientIdx, setTextGradientIdx] = useState(0);
   const [storyVisibility, setStoryVisibility] = useState<'public' | 'followers'>('public');
   const [musicQuery, setMusicQuery] = useState('');
   const [musicResults, setMusicResults] = useState<StoryMusicItem[]>([]);
@@ -372,23 +408,73 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     }
   };
 
-  /** Validates at pick time, so a too-large file is refused before any editing. */
+  /** Validates at pick time, normalizing codec parameters and allowing up to 30 MB for videos. */
   const pickFile = (file: File | null) => {
     if (!file) return;
-    if (!/^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm))$/.test(file.type)) {
-      toast.error('Formati nuk mbështetet. Zgjidhni JPG, PNG, WebP, GIF, MP4 ose WebM.');
+    const cleanMime = (file.type || '').split(';')[0].trim().toLowerCase();
+    const isImg = /^image\/(jpeg|png|webp|gif)$/.test(cleanMime);
+    const isVid = /^video\/(mp4|webm|quicktime)$/.test(cleanMime);
+    if (!isImg && !isVid) {
+      toast.error('Formati nuk mbështetet. Zgjidhni foto (JPG, PNG, WebP, GIF) ose video (MP4, WebM, MOV).');
       return;
     }
-    if (file.size > MAX_UPLOAD_BYTES.reports) {
-      toast.error('Media duhet të jetë më e vogël se 10 MB.');
+    const maxAllowed = isVid ? STORY_VIDEO_MAX_BYTES : MAX_UPLOAD_BYTES.reports;
+    if (file.size > maxAllowed) {
+      toast.error(isVid ? 'Videoja për Story duhet të jetë më e vogël se 30 MB.' : 'Fotografia duhet të jetë më e vogël se 10 MB.');
       return;
     }
-    setSelectedFile(file);
+    const normalized =
+      file.type === cleanMime
+        ? file
+        : new File([file], file.name, { type: cleanMime, lastModified: file.lastModified });
+    setIsTextStoryMode(false);
+    setSelectedFile(normalized);
     setTool('filters');
   };
 
+  const startTextStory = async (nextGradientIdx = 0) => {
+    const bgFile = await generateGradientStoryFile(nextGradientIdx);
+    setIsTextStoryMode(true);
+    setTextGradientIdx(nextGradientIdx);
+    setSelectedFile(bgFile);
+    setEffect('natural');
+    setOverlayPos({ x: 50, y: 50 });
+    setOverlaySize(24);
+    setOverlayColor('#ffffff');
+    setTool('text');
+    setEditingText(true);
+  };
+
+  const canCreateStory = () => {
+    const fb = auth.currentUser;
+    if (fb && !fb.isAnonymous) return true;
+    return Boolean(currentUser && currentUser.role !== 'guest');
+  };
+
+  useEffect(() => {
+    if (!isActive) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('create') === 'story') {
+      params.delete('create');
+      const qs = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      if (canCreateStory()) setIsComposerOpen(true);
+      else onRequireAuth();
+    }
+    const onOpenEvt = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind !== 'story') return;
+      if (canCreateStory()) setIsComposerOpen(true);
+      else onRequireAuth();
+    };
+    window.addEventListener('debati:open-composer', onOpenEvt);
+    return () => window.removeEventListener('debati:open-composer', onOpenEvt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isActive, currentUser?.id, currentUser?.role]);
+
   const resetComposer = () => {
     setEditingText(false);
+    setIsTextStoryMode(false);
     setTool('filters');
     setIsComposerOpen(false);
     setSelectedFile(null);
@@ -401,33 +487,43 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
     setMusicQuery('');
     setStoryVisibility('public');
     if (fileInputRef.current) fileInputRef.current.value = '';
+    if (cameraInputRef.current) cameraInputRef.current.value = '';
   };
 
   const publishStory = async () => {
-    if (!currentUser || !auth.currentUser || currentUser.role === 'guest') {
+    const fbUser = auth.currentUser;
+    if (!fbUser || fbUser.isAnonymous || (currentUser && currentUser.role === 'guest')) {
       onRequireAuth();
       return;
     }
     if (!selectedFile) {
-      toast.error('Zgjidhni një fotografi ose video për story-n.');
+      toast.error('Zgjidhni një fotografi, video ose shkruani Story me tekst.');
       return;
     }
-    if (selectedFile.size > MAX_UPLOAD_BYTES.reports) {
-      toast.error('Media duhet të jetë më e vogël se 10 MB.');
+    if (isTextStoryMode && !textOverlay.trim()) {
+      toast.error('Shkruani tekstin e Story-t para publikimit.');
+      setEditingText(true);
+      return;
+    }
+    const isVid = selectedFile.type.startsWith('video/');
+    if (selectedFile.size > (isVid ? STORY_VIDEO_MAX_BYTES : MAX_UPLOAD_BYTES.reports)) {
+      toast.error(isVid ? 'Videoja duhet të jetë nën 30 MB.' : 'Fotografia duhet të jetë nën 10 MB.');
       return;
     }
 
     setIsPublishing(true);
     try {
       const mediaUrl = await uploadFileToStorage(selectedFile, 'reports', {
-        scope: `story-${auth.currentUser.uid}`,
+        scope: `story-${fbUser.uid}`,
       });
+      const resolvedName = (currentUser?.name || fbUser.displayName || fbUser.email?.split('@')[0] || 'Qytetar').slice(0, 120);
+      const resolvedAvatar = currentUser?.avatar || fbUser.photoURL || '';
       await addDoc(collection(db, 'forumStories'), {
-        authorId: auth.currentUser.uid,
-        authorName: currentUser.name,
-        authorAvatar: currentUser.avatar || '',
+        authorId: fbUser.uid,
+        authorName: resolvedName,
+        authorAvatar: resolvedAvatar,
         mediaUrl,
-        mediaType: selectedFile.type.startsWith('video/') ? 'video' : 'image',
+        mediaType: isVid ? 'video' : 'image',
         textOverlay: textOverlay.trim().slice(0, 180),
         effect,
         overlayX: Math.round(overlayPos.x),
@@ -437,7 +533,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
         visibility: storyVisibility,
         ...(selectedStoryMusic
           ? {
-              audioTitle: `${selectedStoryMusic.title} — ${selectedStoryMusic.artist}`.slice(0, 120),
+              audioTitle: `${selectedStoryMusic.title} — ${selectedStoryMusic.artist}`.slice(0, 80),
               audioUrl: selectedStoryMusic.previewUrl.slice(0, 600),
               audioArtwork: (selectedStoryMusic.artwork || '').slice(0, 600),
               audioStartSec: 0,
@@ -453,7 +549,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
       resetComposer();
     } catch (error) {
       console.error('Story nuk u publikua:', error);
-      toast.error('Story nuk u publikua. Kontrolloni lidhjen dhe provoni përsëri.');
+      toast.error((error as Error)?.message || 'Story nuk u publikua. Kontrolloni lidhjen dhe provoni përsëri.');
     } finally {
       setIsPublishing(false);
     }
@@ -525,7 +621,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                   openStory(ownStories);
                   return;
                 }
-                if (!currentUser || currentUser.role === 'guest') {
+                if (!canCreateStory()) {
                   onRequireAuth();
                   return;
                 }
@@ -553,7 +649,7 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
             <button
               type="button"
               onClick={() => {
-                if (!currentUser || currentUser.role === 'guest') {
+                if (!canCreateStory()) {
                   onRequireAuth();
                   return;
                 }
@@ -578,14 +674,14 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm"
+            accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
             className="hidden"
             onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
           />
           <input
             ref={cameraInputRef}
             type="file"
-            accept="image/*,video/*"
+            accept="image/jpeg,image/png,image/webp,video/mp4"
             capture="environment"
             className="hidden"
             onChange={(event) => pickFile(event.target.files?.[0] ?? null)}
@@ -618,21 +714,17 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                   </button>
                 </header>
 
-                {/* 3 Quick Mode Cards matching Instagram Story Picker */}
+                {/* 3 Quick Mode Cards matching Instagram Story Picker (Text Story Aa, Effects, Live Camera) */}
                 <div className="grid grid-cols-3 gap-2.5 px-4 pt-4">
                   <button
                     type="button"
-                    onClick={() => {
-                      setTextOverlay('Shto tënden: Si është lagjja jote sot? 🏙️');
-                      setTool('text');
-                      fileInputRef.current?.click();
-                    }}
+                    onClick={() => void startTextStory(0)}
                     className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white/10 px-2 py-3.5 text-center transition hover:bg-white/15"
                   >
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-tr from-blue-500 to-indigo-500 text-white">
-                      <Plus className="h-4 w-4" />
+                      <Type className="h-4 w-4" />
                     </span>
-                    <span className="text-[11px] font-bold text-white">{dt('Shto tënden')}</span>
+                    <span className="text-[11px] font-bold text-white">{dt('Tekst (Aa)')}</span>
                   </button>
                   <button
                     type="button"
@@ -757,6 +849,23 @@ export function ForumStories({ currentUser, followedUserIds, onRequireAuth, isAc
                     >
                       <Sparkles className="h-5 w-5" />
                     </button>
+                    {isTextStoryMode && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = (textGradientIdx + 1) % TEXT_STORY_GRADIENTS.length;
+                          void generateGradientStoryFile(next).then((f) => {
+                            setTextGradientIdx(next);
+                            setSelectedFile(f);
+                          });
+                        }}
+                        title="Ndrysho sfondin gradient"
+                        aria-label="Ndrysho sfondin gradient"
+                        className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-white/70 bg-gradient-to-tr from-blue-600 via-fuchsia-500 to-amber-400 text-[10px] font-black text-white shadow"
+                      >
+                        BG
+                      </button>
+                    )}
                   </div>
                 )}
 

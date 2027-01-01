@@ -1,10 +1,10 @@
 import http from 'node:http';
 import express from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { registerPublicSubmissionRoutes, validateDonationApplication, validateFeedback, validateIdea } from '../../server/publicSubmissions';
+import { registerPublicSubmissionRoutes, validateAdInquiry, validateDonationApplication, validateFeedback, validateIdea, validatePollProposal } from '../../server/publicSubmissions';
 
 describe('ideas and feedback', () => {
-  const rows: Record<string, any[]> = { platformIdeas: [], platformFeedback: [], donationCauses: [] };
+  const rows: Record<string, any[]> = { platformIdeas: [], platformFeedback: [], donationCauses: [], donationPrivate: [], pollProposals: [], adRequests: [] };
   let server: http.Server;
   let base = '';
   beforeAll(async () => {
@@ -62,5 +62,74 @@ describe('ideas and feedback', () => {
     expect(rows.donationCauses[0].mediaType).toBe('image');
     expect((await post('/api/v1/public/donation-applications', { ...app, title: 'x' })).status).toBe(400);
     expect(rows.donationCauses.length).toBe(1);
+
+    // Applicant PII split into donationPrivate
+    const withPii = await post('/api/v1/public/donation-applications', {
+      ...app,
+      applicantName: 'Filan Fisteku',
+      applicantPhone: '+38344123456',
+      applicantEmail: 'filan@example.com',
+    });
+    expect(withPii.status).toBe(201);
+    expect(rows.donationPrivate.length).toBe(1);
+    expect(rows.donationCauses[1].applicantPhone).toBeUndefined();
+  });
+
+  it('handles poll proposals, ad inquiries, honeypots and bot-speed guards', async () => {
+    // Honeypot & too-fast guards across endpoints
+    expect((await post('/api/v1/public/ideas', { ...idea, website: 'http://bot.test' })).status).toBe(202);
+    expect((await post('/api/v1/public/ideas', { ...idea, formLoadedAt: Date.now() })).status).toBe(400);
+    expect((await post('/api/v1/public/feedback', { rating: 5, feedback: 'Shumë mirë!', website: 'bot' })).status).toBe(202);
+    expect((await post('/api/v1/public/donation-applications', { ...app, website: 'bot' })).status).toBe(202);
+    expect((await post('/api/v1/public/poll-proposals', { website: 'bot' })).status).toBe(202);
+    expect((await post('/api/v1/public/ad-inquiries', { website: 'bot' })).status).toBe(202);
+
+    // Poll proposal validation & creation
+    expect((await post('/api/v1/public/poll-proposals', { question: 'Jo' })).status).toBe(400);
+    const pollOk = await post('/api/v1/public/poll-proposals', {
+      question: 'Cili investim komunal duhet të ketë përparësi këtë vit?',
+      description: 'Votim publik për buxhetin participativ të komunës.',
+      category: 'Infrastrukturë',
+      municipality: 'Prishtinë',
+      options: ['Transporti publik', 'Ndriçimi rrugor', 'Parqet urbane'],
+    });
+    expect(pollOk.status).toBe(201);
+    expect(rows.pollProposals.length).toBe(1);
+
+    // Ad inquiry validation & creation
+    expect(validateAdInquiry({ name: '', phone: '12', email: 'bad', destinationUrl: 'javascript:1' }).ok).toBe(false);
+    expect((await post('/api/v1/public/ad-inquiries', { name: 'A', phone: '1' })).status).toBe(400);
+    const adOk = await post('/api/v1/public/ad-inquiries', {
+      businessName: 'Kafeteri Dardania',
+      phone: '+38349111222',
+      email: 'info@dardania.ks',
+      targetMunicipality: 'Prishtinë',
+      packageId: '2_weeks',
+      packageName: '2 Javë',
+      packagePrice: '90 €',
+      destinationUrl: 'https://dardania.ks',
+      position: 'Krye Faqes',
+      notes: 'Fushata verore.',
+    }, { authorization: 'Bearer good' });
+    expect(adOk.status).toBe(201);
+    expect(rows.adRequests.length).toBe(1);
+    expect(rows.adRequests[0].userId).toBe('uid-1');
+
+    // Extra validation & too-fast branches
+    expect(validateIdea(null).ok).toBe(false);
+    expect(validateFeedback(null).ok).toBe(false);
+    expect(validateFeedback({ rating: 6, feedback: 'short' }).ok).toBe(false);
+    expect(validateFeedback({ rating: 5, feedback: 'Shumë mirë, faleminderit për shërbimin!' }).ok).toBe(true);
+    expect((await post('/api/v1/public/feedback', { rating: 5, feedback: 'Shumë mirë, faleminderit!', formLoadedAt: Date.now() })).status).toBe(400);
+    expect((await post('/api/v1/public/donation-applications', { ...app, formLoadedAt: Date.now() })).status).toBe(400);
+    expect((await post('/api/v1/public/poll-proposals', { question: 'Pyetje e vlefshme për sondazh?', options: ['Po', 'Jo'], formLoadedAt: Date.now() })).status).toBe(400);
+    expect((await post('/api/v1/public/ad-inquiries', { businessName: 'Test', phone: '+38344111222', email: 'a@b.co', formLoadedAt: Date.now() })).status).toBe(400);
+    expect(validateDonationApplication(null).ok).toBe(false);
+    expect(validateDonationApplication({ ...app, description: 'short', mediaUrl: '' }).ok).toBe(false);
+    expect(validateDonationApplication({ ...app, urgency: 'bad_urg' }).ok).toBe(false);
+    expect(validatePollProposal(null).ok).toBe(false);
+    expect(validatePollProposal({ question: 'Shkurt?', options: ['A'] }).ok).toBe(false);
+    expect(validatePollProposal({ question: 'Pyetje e vlefshme për votim publik?', options: ['Një', 'Dy', 'Tre'] }).ok).toBe(true);
+    expect(validatePollProposal({ question: 'Pyetje e vlefshme për votim publik?', options: ['A', 'B', 'C', 'D', 'E', 'F', 'G'] }).ok).toBe(false);
   });
 });

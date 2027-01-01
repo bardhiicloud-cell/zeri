@@ -64,6 +64,7 @@ import { DebatiAvatar, DebatiVerifiedTick, formatRelativeSq, SponsoredTag } from
 import { UniversalShareSheet, type UniversalSharePayload } from '../../components/UniversalShareSheet';
 import {
   AudioAndMusicPicker,
+  bakePhotoWithFilterAndRatio,
   PHOTO_FILTERS,
   PHOTO_RATIOS,
   PhotoQuickToolbar,
@@ -118,7 +119,13 @@ export function DebatiFeedAndStories({
   const [loading, setLoading] = useState(true);
 
   // Composer state
-  const [content, setContent] = useState('');
+  const [content, setContent] = useState(() => {
+    try {
+      return localStorage.getItem('debati_post_draft_v1') || '';
+    } catch {
+      return '';
+    }
+  });
   const [postType, setPostType] = useState<'text' | 'photo' | 'video' | 'link' | 'poll' | 'question' | 'discussion'>('text');
   const [category, setCategory] = useState<string>('Komunitete Lokale');
   const [municipality, setMunicipality] = useState<string>(identity?.municipality || 'Gjithë Kosova');
@@ -192,7 +199,28 @@ export function DebatiFeedAndStories({
 
   const imgInputRef = useRef<HTMLInputElement>(null);
   const vidInputRef = useRef<HTMLInputElement>(null);
+  const composerTextareaRef = useRef<HTMLTextAreaElement>(null);
   const viewedIdsRef = useRef<Set<string>>(new Set());
+
+  // Persist post draft automatically so accidental navigation never loses typed thoughts
+  useEffect(() => {
+    try {
+      if (content.trim()) {
+        localStorage.setItem('debati_post_draft_v1', content);
+      } else {
+        localStorage.removeItem('debati_post_draft_v1');
+      }
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [content]);
+
+  const focusPostComposer = useCallback(() => {
+    window.setTimeout(() => {
+      composerTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      composerTextareaRef.current?.focus();
+    }, 60);
+  }, []);
 
   useEffect(() => {
     setActiveFilter(savedOnlyMode ? 'saved' : 'for_you');
@@ -207,6 +235,7 @@ export function DebatiFeedAndStories({
       const link = params.get('link');
       const muni = params.get('muni');
       const postId = params.get('post');
+      const createKind = params.get('create');
       if (discuss) {
         setContent((prev) => prev || `Diskutim mbi lajmin: "${discuss}"\nÇfarë mendoni?`);
         if (link) setLinkUrl(link);
@@ -214,6 +243,14 @@ export function DebatiFeedAndStories({
           setMunicipality(muni);
           setLocationAttached(true);
         }
+        focusPostComposer();
+      }
+      if (createKind === 'post') {
+        params.delete('create');
+        const qs = params.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+        if (!identity) onRequireAuth();
+        else focusPostComposer();
       }
       if (postId) {
         setOpenCommentsId(postId);
@@ -221,7 +258,18 @@ export function DebatiFeedAndStories({
     } catch {
       // ignore malformed URL params
     }
-  }, []);
+  }, [focusPostComposer, identity, onRequireAuth]);
+
+  useEffect(() => {
+    const onOpenEvt = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind !== 'post') return;
+      if (!identity) onRequireAuth();
+      else focusPostComposer();
+    };
+    window.addEventListener('debati:open-composer', onOpenEvt);
+    return () => window.removeEventListener('debati:open-composer', onOpenEvt);
+  }, [focusPostComposer, identity, onRequireAuth]);
 
   const loadFeed = useCallback(async () => {
     setLoading(true);
@@ -286,6 +334,11 @@ export function DebatiFeedAndStories({
                   ? 'quote'
                   : postType;
 
+      const processedPhotos =
+        mediaFiles.length > 0
+          ? await Promise.all(mediaFiles.map((f) => bakePhotoWithFilterAndRatio(f, photoFilter, photoRatio)))
+          : [];
+
       await createDebatiPost({
         content,
         postType: computedType,
@@ -293,7 +346,7 @@ export function DebatiFeedAndStories({
         municipality,
         visibility: selectedGroupId ? 'group' : visibility,
         groupId: selectedGroupId || null,
-        mediaFiles,
+        mediaFiles: processedPhotos,
         videoFile,
         linkUrl: linkUrl.trim() || undefined,
         youtubeUrl: youtubeUrl.trim() || undefined,
@@ -308,7 +361,14 @@ export function DebatiFeedAndStories({
         currentUser,
       });
       setContent('');
+      try {
+        localStorage.removeItem('debati_post_draft_v1');
+      } catch {
+        // ignore
+      }
       setMediaFiles([]);
+      setPhotoFilter('none');
+      setPhotoRatio('auto');
       setVideoFile(null);
       setLinkUrl('');
       setShowYoutubeMusic(false);
@@ -502,6 +562,7 @@ export function DebatiFeedAndStories({
               )}
 
               <textarea
+                ref={composerTextareaRef}
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 rows={2}
@@ -796,12 +857,24 @@ export function DebatiFeedAndStories({
                   <input
                     ref={imgInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
                     multiple
                     className="hidden"
                     onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []).slice(0, 6);
-                      setMediaFiles((prev) => [...prev, ...files].slice(0, 6));
+                      const picked = Array.from(e.target.files ?? []);
+                      const valid = picked.filter((f) => {
+                        const mime = (f.type || '').split(';')[0].trim().toLowerCase();
+                        if (!/^image\/(jpeg|png|webp|gif)$/.test(mime)) {
+                          toast.error(`Formati i "${f.name}" nuk mbështetet (përdorni JPG, PNG, WebP ose GIF).`);
+                          return false;
+                        }
+                        if (f.size > 10 * 1024 * 1024) {
+                          toast.error(`"${f.name}" tejkalon kufirin 10 MB.`);
+                          return false;
+                        }
+                        return true;
+                      });
+                      setMediaFiles((prev) => [...prev, ...valid].slice(0, 6));
                       e.target.value = '';
                     }}
                   />
@@ -818,10 +891,23 @@ export function DebatiFeedAndStories({
                       <input
                         ref={vidInputRef}
                         type="file"
-                        accept="video/*"
+                        accept="video/mp4,video/webm,video/quicktime"
                         className="hidden"
                         onChange={(e) => {
                           const f = e.target.files?.[0] ?? null;
+                          if (f) {
+                            const mime = (f.type || '').split(';')[0].trim().toLowerCase();
+                            if (!/^video\/(mp4|webm|quicktime)$/.test(mime)) {
+                              toast.error('Formati i videos nuk mbështetet (përdorni MP4, WebM ose MOV).');
+                              e.target.value = '';
+                              return;
+                            }
+                            if (f.size > 50 * 1024 * 1024) {
+                              toast.error('Videoja tejkalon kufirin prej 50 MB.');
+                              e.target.value = '';
+                              return;
+                            }
+                          }
                           setVideoFile(f);
                           e.target.value = '';
                         }}

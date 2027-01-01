@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Report } from '../../src/types';
-import { CSV_HEADERS, csvText, routeReports, routingCsvRows, routingHtml } from '../../src/lib/routingExport';
+import { CSV_HEADERS, csvText, downloadText, printHtml, routeReports, routingCsvRows, routingHtml } from '../../src/lib/routingExport';
 
 const base = {
   description: 'Gropë e madhe në rrugë.',
@@ -78,5 +78,72 @@ describe('documents', () => {
 
   it('quotes commas, quotes and new lines in a CSV cell', () => {
     expect(csvText(['a'], [['x, "y"\nz']])).toBe('"a"\n"x, ""y""\nz"');
+  });
+
+  it('handles sparse report fields, downloadText BOM/non-BOM, and printHtml popup states', () => {
+    const sparseGroups = routeReports([
+      {
+        id: 'sparse-1',
+        trackingId: '',
+        title: 'Pa detaje',
+        description: '',
+        category: '',
+        urgency: undefined as any,
+        status: undefined as any,
+        createdAt: 'not-a-date',
+        location: {} as any,
+        images: [],
+        upvotes: 0,
+        commentsCount: 0,
+        authorId: 'u1',
+        authorName: 'A',
+        isAnonymous: true,
+      } as Report,
+    ]);
+    const rows = routingCsvRows(sparseGroups);
+    expect(rows[0][5]).toBe('sparse-1');
+    expect(rows[0][10]).toBe('Pa caktuar');
+    expect(rows[0][13]).toBe('');
+    const html = routingHtml(sparseGroups, 'Përmbledhje');
+    expect(html).toContain('Pa komunë');
+    expect(html).toContain('Pa adresë');
+    expect(html).toContain('Nuk ka përshkrim.');
+
+    const origWindow = (globalThis as any).window;
+    const origDoc = (globalThis as any).document;
+    const origCreateUrl = URL.createObjectURL;
+    const origRevokeUrl = URL.revokeObjectURL;
+    try {
+      URL.createObjectURL = vi.fn(() => 'blob:test');
+      URL.revokeObjectURL = vi.fn();
+      const clicked: string[] = [];
+      (globalThis as any).document = {
+        createElement: () => ({ style: {}, click: () => clicked.push('clicked') }),
+        body: { appendChild: vi.fn(), removeChild: vi.fn() },
+      };
+      downloadText('a.csv', 'a,b', 'text/csv');
+      downloadText('a.html', '<p>ok</p>', 'text/html');
+      expect(clicked).toHaveLength(2);
+
+      (globalThis as any).window = { open: () => null };
+      expect(printHtml('<p>x</p>')).toBe(false);
+
+      const written: string[] = [];
+      (globalThis as any).window = {
+        open: () => ({
+          document: { open: vi.fn(), write: (h: string) => written.push(h), close: vi.fn() },
+          focus: vi.fn(),
+          print: vi.fn(),
+          close: vi.fn(),
+        }),
+      };
+      expect(printHtml('<p>ok</p>')).toBe(true);
+      expect(written[0]).toBe('<p>ok</p>');
+    } finally {
+      (globalThis as any).window = origWindow;
+      (globalThis as any).document = origDoc;
+      URL.createObjectURL = origCreateUrl;
+      URL.revokeObjectURL = origRevokeUrl;
+    }
   });
 });

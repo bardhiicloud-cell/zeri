@@ -63,5 +63,56 @@ describe('smartReportAssist', () => {
     expect(inferUrgencyFromText('Kabllo elektrike e zhveshur dhe rrezik jete')).toBe('Kritike');
     expect(inferUrgencyFromText('Gropë e madhe para shkollës fillore')).toBe('E lartë');
     expect(inferUrgencyFromText('Nevojitet lyerje e ulëseve në park')).toBe('E ulët');
+    expect(inferUrgencyFromText('Raportim i zakonshëm pa fjalë kyçe')).toBe('Mesatare');
+  });
+
+  it('resolves exact catalog name, valid topicId-only, office match, and blank fallback paths', () => {
+    const firstValid = resolveCanonicalSector({ suggestedTopicId: 'rruge', municipality: 'Prizren' });
+    expect(firstValid.topicId).toBe('rruge');
+    expect(firstValid.entry).toBeDefined();
+
+    const exact = resolveCanonicalSector({
+      suggestedCategory: firstValid.entry!.name,
+      suggestedTopicId: 'rruge',
+    });
+    expect(exact.entry?.name).toBe(firstValid.entry!.name);
+    expect(exact.topicId).toBe('rruge');
+
+    const exactDefaultTopic = resolveCanonicalSector({
+      suggestedCategory: firstValid.entry!.name,
+      suggestedTopicId: 'invalid_topic',
+    });
+    expect(exactDefaultTopic.topicId).toBe(firstValid.entry!.topics[0]);
+
+    const empty = resolveCanonicalSector({ text: 'ab' });
+    expect(empty.entry).toBeUndefined();
+
+    // Photo-only report with no text, no municipality, and out-of-range coordinates
+    const photoOnly = buildSmartReportAssist({
+      geminiResult: null,
+      title: '',
+      description: '',
+      category: '',
+      topicCategory: '',
+      municipality: '',
+      address: '',
+      coordinates: [0, 0],
+      fileName: 'IMG_001.jpg',
+    });
+    expect(photoOnly.source).toBe('smart_local');
+    expect(photoOnly.municipality).toBeUndefined();
+    expect(photoOnly.description).toContain('në këtë lokacion');
+
+    // Municipality without street address
+    const muniOnly = buildSmartReportAssist({
+      geminiResult: null,
+      title: '',
+      description: '',
+      category: '',
+      topicCategory: 'mbeturina',
+      municipality: 'Pejë',
+      address: '',
+    });
+    expect(muniOnly.description).toContain('Komunën e Pejë');
   });
 });

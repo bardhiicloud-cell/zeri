@@ -47,6 +47,7 @@ import { authHeaders } from '../../lib/apiAuth';
 import { db } from '../../lib/firebase';
 import {
   fetchReelsPage,
+  normalizeReelMime,
   publishReel,
   readVideoDuration,
   REEL_REPORT_REASONS,
@@ -54,6 +55,7 @@ import {
   reportReel,
   setReelLiked,
   toggleLike,
+  validateReelFile,
   type Reel,
   type ReelReportReason,
   type ReelsCursor,
@@ -63,6 +65,7 @@ import { computeAffinityBoost } from '../../lib/civicAffinity';
 import { DebatiAvatar, formatRelativeSq } from './DebatiBadge';
 import {
   AudioAndMusicPicker,
+  extractDefaultVideoCover,
   PHOTO_FILTERS,
   VideoCoverScrubber,
   type SelectedMusicTrack,
@@ -170,7 +173,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
   const [trimStartSec, setTrimStartSec] = useState(0);
   const [trimEndSec, setTrimEndSec] = useState(0);
   const [aiGeneratedLabel, setAiGeneratedLabel] = useState(false);
-  const [copyrightConfirmed, setCopyrightConfirmed] = useState(false);
+  const [copyrightConfirmed, setCopyrightConfirmed] = useState(true);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const snapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -191,6 +194,28 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<Blob[]>([]);
   const recordIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const recordStartedAtRef = useRef<number>(0);
+  const lastRecordedDurationRef = useRef<number>(0);
+  const shutterDownAtRef = useRef<number>(0);
+  const handsFreeRecordRef = useRef<boolean>(false);
+  const stopOnReleaseRef = useRef<boolean>(false);
+
+  const pickReelVideoFile = useCallback((picked: File | null) => {
+    if (!picked) return;
+    const cleanMime = normalizeReelMime(picked.type) || 'video/mp4';
+    const normalizedFile =
+      picked.type === cleanMime
+        ? picked
+        : new File([picked], picked.name, { type: cleanMime, lastModified: picked.lastModified });
+    const fileErr = validateReelFile(normalizedFile);
+    if (fileErr) {
+      toast.error(fileErr);
+      return;
+    }
+    lastRecordedDurationRef.current = 0;
+    setCoverBlob(null);
+    setVideoFile(normalizedFile);
+  }, []);
 
   const stopLiveCamera = useCallback(() => {
     if (recordIntervalRef.current) {
@@ -247,23 +272,31 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
         if (ev.data && ev.data.size > 0) recordedChunksRef.current.push(ev.data);
       };
       recorder.onstop = () => {
-        const blob = new Blob(recordedChunksRef.current, { type: recorder.mimeType || 'video/webm' });
+        const cleanMime = normalizeReelMime(recorder.mimeType) || 'video/webm';
+        const blob = new Blob(recordedChunksRef.current, { type: cleanMime });
+        const elapsedSec = Math.max(1, Math.round((Date.now() - recordStartedAtRef.current) / 1000));
         if (blob.size > 0) {
-          const captured = new File([blob], `reel-${Date.now()}.webm`, { type: blob.type || 'video/webm' });
+          lastRecordedDurationRef.current = Math.min(90, elapsedSec);
+          const captured = new File([blob], `reel-${Date.now()}.webm`, { type: cleanMime });
+          setCoverBlob(null);
           setVideoFile(captured);
-          toast.success('Videoja u regjistrua! Zgjidhni muzikën dhe kopertinën.');
+          toast.success(`Videoja (${lastRecordedDurationRef.current}s) u regjistrua! Shtoni muzikë, filtër ose kopertinë.`);
         }
+        handsFreeRecordRef.current = false;
+        stopOnReleaseRef.current = false;
         stopLiveCamera();
       };
       mediaRecorderRef.current = recorder;
+      recordStartedAtRef.current = Date.now();
       recorder.start(250);
       setIsRecording(true);
       setRecordSeconds(0);
+      const limitSec = maxRecordLen;
       recordIntervalRef.current = setInterval(() => {
         setRecordSeconds((s) => {
-          if (s + 1 >= 60) {
+          if (s + 1 >= limitSec) {
             try { mediaRecorderRef.current?.stop(); } catch { /* ignore */ }
-            return 60;
+            return limitSec;
           }
           return s + 1;
         });
@@ -279,15 +312,66 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
     }
   };
 
+  const handleShutterPointerDown = () => {
+    if (isRecording) {
+      stopOnReleaseRef.current = true;
+      return;
+    }
+    shutterDownAtRef.current = Date.now();
+    handsFreeRecordRef.current = false;
+    stopOnReleaseRef.current = false;
+    startHoldRecording();
+  };
+
+  const handleShutterPointerUp = () => {
+    if (!isRecording) return;
+    if (stopOnReleaseRef.current) {
+      stopHoldRecording();
+      return;
+    }
+    const heldMs = Date.now() - shutterDownAtRef.current;
+    if (heldMs < 350) {
+      // Quick tap -> continue recording hands-free until second tap or timer limit
+      handsFreeRecordRef.current = true;
+      return;
+    }
+    stopHoldRecording();
+  };
+
+  const handleShutterPointerLeave = () => {
+    if (isRecording && !handsFreeRecordRef.current && Date.now() - shutterDownAtRef.current >= 350) {
+      stopHoldRecording();
+    }
+  };
+
   useEffect(() => {
     if (!uploadOpen) stopLiveCamera();
   }, [uploadOpen, stopLiveCamera]);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('create') === '1' && videosEnabled) {
-      if (identity) setUploadOpen(true);
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('create') === '1' && videosEnabled) {
+      params.delete('create');
+      const qs = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      if (identity) {
+        setUploadOpen(true);
+      } else {
+        onRequireAuth();
+      }
     }
-  }, [identity, videosEnabled]);
+  }, [identity, videosEnabled, onRequireAuth]);
+
+  useEffect(() => {
+    const onOpenEvt = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind !== 'reel' || !videosEnabled) return;
+      if (identity) setUploadOpen(true);
+      else onRequireAuth();
+    };
+    window.addEventListener('debati:open-composer', onOpenEvt);
+    return () => window.removeEventListener('debati:open-composer', onOpenEvt);
+  }, [identity, videosEnabled, onRequireAuth]);
 
   // Report Reel Modal
   const [reportTarget, setReportTarget] = useState<Reel | null>(null);
@@ -682,13 +766,19 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
     setPublishing(true);
     setUploadProgress(0);
     try {
-      const durationSec = await readVideoDuration(videoFile);
+      let durationSec = await readVideoDuration(videoFile);
+      if (!Number.isFinite(durationSec) || durationSec <= 0) {
+        durationSec = studioDuration > 0 ? studioDuration : lastRecordedDurationRef.current;
+      }
+      const finalCover = coverBlob ?? (await extractDefaultVideoCover(videoFile));
       const activeFilterCss = PHOTO_FILTERS.find((f) => f.id === selectedFilterId)?.css || '';
+      const mergedCaption =
+        caption.trim() || (studioOverlayText.trim() ? studioOverlayText.trim() : '');
       await publishReel({
         file: videoFile,
-        caption,
+        caption: mergedCaption,
         durationSec,
-        cover: coverBlob,
+        cover: finalCover,
         audioTitle: audioTitle.trim() || `Tingull origjinal — ${identity.name}`,
         audioUrl: selectedMusic?.previewUrl || null,
         audioArtwork: selectedMusic?.artwork || null,
@@ -703,10 +793,16 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
       setVideoFile(null);
       setCoverBlob(null);
       setCaption('');
+      setStudioOverlayText('');
       setAudioTitle('');
       setSelectedMusic(null);
       setSelectedFilterId('none');
-      setCopyrightConfirmed(false);
+      setCopyrightConfirmed(true);
+      try {
+        localStorage.removeItem('debati_reel_draft_v1');
+      } catch {
+        // ignore
+      }
       await loadReels(true);
     } catch (err) {
       toast.error((err as Error)?.message || 'Publikimi i Reel-it dështoi.');
@@ -1489,7 +1585,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                           className="hidden"
                           onChange={(e) => {
                             stopLiveCamera();
-                            setVideoFile(e.target.files?.[0] ?? null);
+                            pickReelVideoFile(e.target.files?.[0] ?? null);
                           }}
                         />
                       </label>
@@ -1497,20 +1593,20 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                       <div className="flex flex-col items-center gap-1.5">
                         <button
                           type="button"
-                          onPointerDown={startHoldRecording}
-                          onPointerUp={stopHoldRecording}
-                          onPointerLeave={stopHoldRecording}
-                          aria-label="Mbaje shtypur për të regjistruar Reel"
+                          onPointerDown={handleShutterPointerDown}
+                          onPointerUp={handleShutterPointerUp}
+                          onPointerLeave={handleShutterPointerLeave}
+                          aria-label="Kliko ose mbaje shtypur për të regjistruar Reel"
                           className={`flex h-20 w-20 items-center justify-center rounded-full border-4 transition ${
                             isRecording
                               ? 'scale-110 border-rose-500 bg-rose-600/90 shadow-lg shadow-rose-500/50'
                               : 'border-white bg-white/90 hover:scale-105'
                           }`}
                         >
-                          <span className={isRecording ? 'h-6 w-6 rounded-md bg-white' : 'h-14 w-14 rounded-full bg-white'} />
+                          <span className={isRecording ? 'h-6 w-6 rounded-md bg-white' : 'h-14 w-14 rounded-full bg-rose-500'} />
                         </button>
                         <span className="text-[10.5px] font-bold text-white/85">
-                          {isRecording ? 'Lësho për të ndalur' : 'Mbaje shtypur'}
+                          {isRecording ? 'Kliko ose lësho për të ndalur' : 'Kliko ose mbaje shtypur'}
                         </span>
                       </div>
 
@@ -1568,14 +1664,14 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                             type="file"
                             accept="video/mp4,video/webm"
                             className="hidden"
-                            onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
+                            onChange={(e) => pickReelVideoFile(e.target.files?.[0] ?? null)}
                           />
                         </label>
                       </div>
                     </div>
 
-                    <p className="text-center text-[11px] text-white/45">
-                      MP4 / WebM / MOV · Deri 30 MB · Maks. 90 sekonda
+                    <p className="text-center text-[11px] text-white/55">
+                      Hapi 1/3 · MP4 ose WebM · Deri 30 MB · Maks. 90 sekonda
                     </p>
                   </div>
                 )}

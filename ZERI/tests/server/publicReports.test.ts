@@ -181,4 +181,41 @@ describe('GET /api/v1/public/reports', () => {
     expect((await get('/api/v1/public/reports?cursor=zzz')).status).toBe(400);
     expect(fake.reads()).toBe(before);
   });
+
+  it('supports municipality filter and full buildFeedReport optional fields', async () => {
+    const res = await get('/api/v1/public/reports?limit=2&municipality=Pej%C3%AB');
+    expect(res.status).toBe(200);
+    const full = buildFeedReport('r_full', {
+      trackingId: 'ZQ-2027-0001',
+      title: 'Ndriçimi i rrugës',
+      description: 'Llambat nuk punojnë.',
+      category: 'Ndriçim',
+      topicCategory: 'ndricim',
+      urgency: 'E lartë',
+      status: 'Resolved',
+      createdAt: '2026-10-10T10:00:00Z',
+      updatedAt: '2026-10-12T10:00:00Z',
+      resolvedAt: '2026-10-12T10:00:00Z',
+      resolvedImage: 'https://cdn.example/done.jpg',
+      location: { lat: 42.66, lng: 20.29, municipality: 'Pejë', neighborhood: 'Kapeshnicë' },
+      images: ['https://cdn.example/1.jpg'],
+      isAnonymous: false,
+      authorName: 'Arta',
+      assignedTo: 'staff_1',
+      responsibleInstitution: 'Komuna e Pejës',
+      responsibleOffice: 'Drejtoria e Shërbimeve',
+      responsibleLevel: 'Komunal',
+      responseDueAt: '2026-10-15T10:00:00Z',
+      upvotes: 12,
+      commentsCount: 3,
+      timeline: [{ id: 't1', status: 'Resolved', previousStatus: 'In Progress', date: '2026-10-12T10:00:00Z', comment: 'U rregullua', updatedBy: 'Komuna' }],
+    });
+    expect(full).toMatchObject({
+      id: 'r_full',
+      authorName: 'Arta',
+      resolvedImage: 'https://cdn.example/done.jpg',
+      responsibleOffice: 'Drejtoria e Shërbimeve',
+    });
+    expect(buildFeedReport('r_pending', { status: 'Pending Review', createdAt: '2026-10-10T10:00:00Z' })).toBeNull();
+  });
 });

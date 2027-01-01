@@ -136,7 +136,40 @@ describe('input parsing', () => {
 
   it('sources: https only, slug id, and linkChecked is a claim the server stamps', () => {
     expect(parseSource({ id: 'icty', title: 'T', publisher: 'P', type: 'court', url: 'http://x' }).ok).toBe(false);
-    const ok = parseSource({ id: 'icty', title: 'T', publisher: 'P', type: 'court', url: 'https://x', linkChecked: true });
+    const ok = parseSource({ id: 'icty', title: 'T', publisher: 'P', type: 'court', url: 'https://x', linkChecked: true, linkCheckedAt: '2026-01-01', date: '1999-05', reference: 'Ref 1', note: 'Nota' });
     expect(ok.ok).toBe(true);
+    expect(parseSource({ id: 'x', title: '', publisher: '', type: 'bad', date: 'invalid' }).ok).toBe(false);
+    expect(parseSource(null).ok).toBe(false);
+  });
+
+  it('covers remaining workflow branches (missing fields, claims, media credit, permissions, invalid entry inputs)', () => {
+    expect(nextMoves('unknown' as any)).toEqual([]);
+    expect(checkTransition({ status: 'review', updatedBy: 'u-x' }, 'approved', { uid: 'u-x', role: 'agent', permissions: ['heritage'] }, '')).toMatchObject({ ok: false, status: 403 });
+    expect(checkTransition({ status: 'review', updatedBy: 'u-other' }, 'approved', { uid: 'u-x', role: 'agent', permissions: ['heritage', 'heritage-approve'] }, '')).toEqual({ ok: true });
+
+    const blockers = publishBlockers(good({
+      title: l('', ''),
+      summary: l('', ''),
+      body: l('', ''),
+      claims: [claim('c1', l('', ''), 'estimate', '2000', ['missing-src'])],
+      media: [{ id: 'm1', kind: 'video', url: 'https://x/v.mp4', alt: l('alt', 'alt'), caption: l('', ''), credit: '', rights: 'licensed', rightsRef: '', privacyCleared: false }],
+      sensitive: 'graphic',
+    }), sources).map((b) => b.code);
+    expect(blockers).toEqual(expect.arrayContaining(['title', 'summary', 'body', 'source-missing', 'claim-text', 'credit', 'privacy']));
+
+    expect(parseEntryInput(null).ok).toBe(false);
+    expect(parseEntryInput({ id: 'ok-id', area: 'bad', kind: 'bad', evidence: 'bad', title: { sq: '' }, summary: { sq: '' }, body: { sq: '' } }).ok).toBe(false);
+    expect(parseEntryInput({
+      ...base,
+      date: { from: '1999-03-24', to: '1999-06-10', precision: 'day', label: { sq: 'Pranverë 1999', en: 'Spring 1999' } },
+      place: { name: 'Pejë', municipality: 'Pejë', lat: 42.66, lng: 20.29 },
+      claims: [{ id: 'c1', text: { sq: 'Pohim', en: 'Claim' }, kind: 'estimate', asOf: '1999', sourceIds: ['a'] }],
+      media: [{ id: 'm1', kind: 'image', url: 'https://x/1.jpg', alt: { sq: 'A', en: 'A' }, caption: { sq: '', en: '' }, credit: 'C', rights: 'public-domain', rightsRef: 'PD', privacyCleared: true }],
+      sourceIds: ['a'],
+      relatedIds: ['b'],
+      livingPerson: true,
+      consentNote: 'Publike',
+      sensitive: 'graphic',
+    }).ok).toBe(true);
   });
 });

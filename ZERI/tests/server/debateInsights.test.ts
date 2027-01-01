@@ -75,4 +75,25 @@ describe('row mappers', () => {
     expect(toReelRow('r', { authorId: 'u', viewCount: 9, likedBy: ['a', 'b'], caption: 'x'.repeat(400) }, 2)).toMatchObject({ views: 9, likes: 2, reports: 2 });
     expect(tallyReelReports([{ reelId: 'r1' }, { reelId: 'r1' }, { reelId: 'r2' }, {}])).toEqual({ r1: 2, r2: 1 });
   });
+
+  it('handles even-count medians, empty/missing fields, numeric & ISO timestamps, and non-string media', () => {
+    const even = summariseCases([
+      lite({ open: false, subjectUid: '', firstReportedAtMs: NOW - 10 * H, decidedAtMs: NOW - 8 * H }),
+      lite({ open: false, subjectUid: 's1', subjectName: '', firstReportedAtMs: NOW - 10 * H, decidedAtMs: NOW - 4 * H }),
+      lite({ open: true, subjectUid: 's1', subjectName: 'Emri', firstReportedAtMs: NOW - 20 * 24 * H, decidedAtMs: null }),
+    ], 7, NOW);
+    expect(even.medianResolutionHours).toBe(4);
+    expect(even.repeatSubjects[0]?.name).toBe('Emri');
+
+    expect(toCaseLite({})).toMatchObject({ kind: 'post', status: 'flagged', open: false, reportCount: 0, priority: 'normal', subjectUid: '' });
+    expect(toCaseLite({ snapshot: { name: 'FallBack' }, assigneeUid: 'm9' })).toMatchObject({ subjectName: 'FallBack', assigneeUid: 'm9' });
+
+    const s1 = toStoryRow('s1', { mediaType: 'video', mediaUrl: 123, createdAt: NOW - 1000, expiresAt: new Date(NOW + 1000).toISOString() }, 3, NOW);
+    expect(s1).toMatchObject({ mediaType: 'video', mediaUrl: '', live: true });
+    const s2 = toStoryRow('s2', { createdAt: 'not-a-date', expiresAt: null }, 0, NOW);
+    expect(s2).toMatchObject({ createdAtMs: 0, expiresAtMs: 0, live: false });
+
+    const r1 = toReelRow('r1', { coverUrl: 'https://c', mediaUrl: 'https://m', durationSec: 12, isHidden: true }, 0);
+    expect(r1).toMatchObject({ coverUrl: 'https://c', mediaUrl: 'https://m', durationSec: 12, likes: 0, isHidden: true });
+  });
 });

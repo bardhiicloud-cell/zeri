@@ -122,6 +122,31 @@ export function DebatiGroupsModule({
   }, [loadGroups]);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('create') === '1' && groupCreationEnabled) {
+      params.delete('create');
+      const qs = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+      if (!identity) onRequireAuth();
+      else {
+        setParentForCreate(null);
+        setCreateOpen(true);
+      }
+    }
+    const onOpenEvt = (ev: Event) => {
+      const kind = (ev as CustomEvent<{ kind?: string }>).detail?.kind;
+      if (kind !== 'group' || !groupCreationEnabled) return;
+      if (!identity) onRequireAuth();
+      else {
+        setParentForCreate(null);
+        setCreateOpen(true);
+      }
+    };
+    window.addEventListener('debati:open-composer', onOpenEvt);
+    return () => window.removeEventListener('debati:open-composer', onOpenEvt);
+  }, [groupCreationEnabled, identity, onRequireAuth]);
+
+  useEffect(() => {
     if (initialGroupId) setSelectedGroupId(initialGroupId);
     else if (inviteGroupId) setSelectedGroupId(inviteGroupId);
   }, [initialGroupId, inviteGroupId]);
