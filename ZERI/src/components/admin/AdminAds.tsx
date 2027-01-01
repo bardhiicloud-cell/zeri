@@ -16,6 +16,20 @@ import { askConfirm } from '../../lib/dialogs';
 import AdSettingsTab from './ads/AdSettingsTab';
 import AdRequestsTab from './ads/AdRequestsTab';
 import AdLivePreview from './ads/AdLivePreview';
+import { normalizeSearch } from '../../lib/adminNav';
+import { probeImageReadable } from '../../lib/mediaPipeline';
+
+/** Rejects javascript:/data: schemes while allowing relative paths, #, or http(s) URLs. */
+function isSafeAdTargetUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === '#' || trimmed.startsWith('/')) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 const AD_POSITION_LABELS: Record<string, string> = {
   top: 'Nën navigimin kryesor',
@@ -190,6 +204,10 @@ export default function AdminAds() {
       toast.error(dt('Skedari nuk plotëson specifikimet e pozicionit. Ngarkoni një skedar tjetër.'));
       return;
     }
+    if (!isSafeAdTargetUrl(formData.targetUrl)) {
+      toast.error(dt('Lidhja e destinacionit duhet të fillojë me https://, http:// ose /.'));
+      return;
+    }
 
     // Firestore rejects `undefined` fields, so optional keys are only added when set.
     const payload: Omit<AdCampaign, 'id' | 'views' | 'clicks'> = {
@@ -260,6 +278,13 @@ export default function AdminAds() {
     let check: AdFileCheck;
 
     if (kind === 'image') {
+      const readable = await probeImageReadable(file);
+      if (!readable) {
+        const msg = dt('Skedari nuk është imazh i lexueshëm ose është i dëmtuar.');
+        setFileCheck({ ok: false, errors: [msg], warnings: [] });
+        toast.error(msg);
+        return;
+      }
       setRawImageFile(file);
       const tOpt = toast.loading('Po përshtatet rezolucioni HD automatikisht...');
       try {
@@ -311,6 +336,10 @@ export default function AdminAds() {
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingAd) return;
+    if (!isSafeAdTargetUrl(editingAd.targetUrl || '')) {
+      toast.error(dt('Lidhja e destinacionit duhet të fillojë me https://, http:// ose /.'));
+      return;
+    }
 
     await updateAd(editingAd.id, {
       title: editingAd.title,
@@ -366,15 +395,16 @@ export default function AdminAds() {
       result = result.filter(ad => ad.status === selectedStatusFilter);
     }
 
-    // Search Query
+    // Search Query (accent-insensitive across title, municipality, position, and section)
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      result = result.filter(ad => 
-        ad.title.toLowerCase().includes(q) || 
-        ad.target.toLowerCase().includes(q) || 
-        ad.position.toLowerCase().includes(q) ||
-        (ad.section && ad.section.toLowerCase().includes(q)) ||
-        getAdSectionLabel(ad.section).toLowerCase().includes(q)
+      const q = normalizeSearch(searchQuery);
+      result = result.filter(ad =>
+        normalizeSearch(ad.title).includes(q) ||
+        normalizeSearch(ad.target).includes(q) ||
+        normalizeSearch(ad.position).includes(q) ||
+        normalizeSearch(getAdPositionLabel(ad.position)).includes(q) ||
+        (ad.section && normalizeSearch(ad.section).includes(q)) ||
+        normalizeSearch(getAdSectionLabel(ad.section)).includes(q)
       );
     }
 

@@ -31,6 +31,7 @@ import {
   type InboxKind,
 } from '../../lib/adminInbox';
 import { dueInfo } from '../../lib/reportQueue';
+import { normalizeSearch } from '../../lib/adminNav';
 import { useInboxSources } from '../../lib/useInboxSources';
 import { AgeText } from './dashboard/DashboardParts';
 
@@ -157,7 +158,7 @@ export default function AdminInbox({
 
   const sorted = useMemo(() => {
     const filteredByKind = filterInbox(inScope, { kind });
-    const needle = searchTerm.trim().toLowerCase();
+    const needle = normalizeSearch(searchTerm);
     const filtered = filteredByKind.filter((item) => {
       if (muniFilter !== 'all' && item.municipality && scopeKey(item.municipality) !== scopeKey(muniFilter)) {
         return false;
@@ -169,8 +170,7 @@ export default function AdminInbox({
         return false;
       }
       if (!needle) return true;
-      return `${item.title} ${item.reason} ${item.subtitle || ''} ${item.municipality || ''} ${item.recordId}`
-        .toLowerCase()
+      return normalizeSearch(`${item.title} ${item.reason} ${item.subtitle || ''} ${item.municipality || ''} ${item.recordId}`)
         .includes(needle);
     });
 

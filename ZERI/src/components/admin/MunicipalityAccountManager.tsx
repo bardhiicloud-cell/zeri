@@ -22,6 +22,8 @@ import { dt } from '../../lib/dt';
 import { requireAdminToken, describeApiFailure } from '../../lib/adminApi';
 import { useCitizenDirectory } from '../../lib/useCitizenDirectory';
 import { KOSOVO_MUNICIPALITIES } from '../../lib/constants';
+import { normalizeSearch } from '../../lib/adminNav';
+import { askConfirm } from '../../lib/dialogs';
 import {
   Building2, Search, Mail, KeyRound, Ban, CheckCircle2,
   Send, ShieldCheck, RefreshCw,
@@ -80,18 +82,24 @@ export default function MunicipalityAccountManager() {
    * staff records only — which is exactly what this table needs, since a
    * municipality account is staff-shaped.
    */
+  const allMunicipalities = useMemo(
+    () => citizens.filter((c) => c.role === 'municipality'),
+    [citizens],
+  );
+
   const municipalities = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return citizens
-      .filter((c) => c.role === 'municipality')
-      .filter((c) => {
-        if (!needle) return true;
-        return (
-          c.name.toLowerCase().includes(needle) ||
-          c.email.toLowerCase().includes(needle)
-        );
-      });
-  }, [citizens, query]);
+    const needle = normalizeSearch(query);
+    return allMunicipalities.filter((c) => {
+      if (!needle) return true;
+      return (
+        normalizeSearch(c.name).includes(needle) ||
+        normalizeSearch(c.email).includes(needle)
+      );
+    });
+  }, [allMunicipalities, query]);
+
+  const activeMuniCount = useMemo(() => allMunicipalities.filter((m) => !m.isBanned).length, [allMunicipalities]);
+  const bannedMuniCount = allMunicipalities.length - activeMuniCount;
 
   const selected = municipalities.find((m) => m.id === selectedId) ?? null;
 
@@ -149,7 +157,7 @@ export default function MunicipalityAccountManager() {
       if (!response.ok) throw new Error(describeApiFailure(response.status, result));
       toast.success(dt('Llogaria komunale u përditësua.'));
     } catch (error) {
-      toast.error(error.message || dt('Ndryshimet nuk u ruajtën.'));
+      toast.error(error instanceof Error ? error.message : dt('Ndryshimet nuk u ruajtën.'));
     } finally {
       setIsBusy(false);
     }
@@ -159,6 +167,12 @@ export default function MunicipalityAccountManager() {
   const toggleBan = async () => {
     if (!selected) return;
     const nextBanned = !selected.isBanned;
+    const ok = await askConfirm(
+      nextBanned
+        ? dt(`A jeni i sigurt që dëshironi të pezulloni llogarinë komunale "${selected.name}"? Sesionet aktive do të ndërpriten.`)
+        : dt(`A dëshironi të riaktivizoni llogarinë komunale "${selected.name}"?`),
+    );
+    if (!ok) return;
     setIsBusy(true);
     try {
       const headers = await adminHeaders();
@@ -171,7 +185,7 @@ export default function MunicipalityAccountManager() {
       if (!response.ok) throw new Error(describeApiFailure(response.status, result));
       toast.success(nextBanned ? dt('Llogaria u pezullua.') : dt('Llogaria u riaktivizua.'));
     } catch (error) {
-      toast.error(error.message || dt('Statusi nuk u ndryshua.'));
+      toast.error(error instanceof Error ? error.message : dt('Statusi nuk u ndryshua.'));
     } finally {
       setIsBusy(false);
     }
@@ -199,7 +213,7 @@ export default function MunicipalityAccountManager() {
       toast.success(dt('Fjalëkalimi u vendos dhe sesionet e vjetra u revokuan.'));
       setNewPassword('');
     } catch (error) {
-      toast.error(error.message || dt('Fjalëkalimi nuk u vendos.'));
+      toast.error(error instanceof Error ? error.message : dt('Fjalëkalimi nuk u vendos.'));
     } finally {
       setIsBusy(false);
     }
@@ -222,7 +236,7 @@ export default function MunicipalityAccountManager() {
       await loadThread(selected.id);
       toast.success(dt('Mesazhi u dërgua.'));
     } catch (error) {
-      toast.error(error.message || dt('Mesazhi nuk u dërgua.'));
+      toast.error(error instanceof Error ? error.message : dt('Mesazhi nuk u dërgua.'));
     } finally {
       setIsBusy(false);
     }
@@ -239,6 +253,17 @@ export default function MunicipalityAccountManager() {
 
   return (
     <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-slate-900">
+        <span className="font-bold text-slate-700 dark:text-slate-200">
+          {dt('Mbulimi komunal')}: <strong className="text-blue-700 dark:text-blue-300">{activeMuniCount} / {KOSOVO_MUNICIPALITIES.length}</strong> {dt('llogari aktive')}
+        </span>
+        {bannedMuniCount > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+            <Ban className="h-3 w-3" /> {bannedMuniCount} {dt('të pezulluara')}
+          </span>
+        )}
+      </div>
+
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input

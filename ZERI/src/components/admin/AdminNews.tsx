@@ -16,6 +16,8 @@ import { DEMO_NEWS } from '../../lib/demoNews';
 import NewsPlacementPreview from './NewsPlacementPreview';
 import { layoutNews } from '../../lib/newsPlacement';
 import { askConfirm } from '../../lib/dialogs';
+import { normalizeSearch } from '../../lib/adminNav';
+import { probeImageReadable } from '../../lib/mediaPipeline';
 
 interface AdminNewsItem {
   id: string;
@@ -164,6 +166,15 @@ export default function AdminNews() {
   const [listFilter, setListFilter] = useState<'all' | 'published' | 'draft' | 'rejected' | 'linked'>('all');
 
   const handleNewsPhotoUpload = async (file: File, target: 'cover' | 'inline') => {
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error(dt('Fotoja tejkalon kufirin maksimal prej 10 MB.'));
+      return;
+    }
+    const readable = await probeImageReadable(file);
+    if (!readable) {
+      toast.error(dt('Fotoja është e dëmtuar ose format i papranuar. Zgjidhni JPG, PNG ose WebP.'));
+      return;
+    }
     const is16x9 = target === 'inline' || form.position === 'featured';
     const targetW = is16x9 ? 1600 : 1200;
     const targetH = 900;
@@ -203,7 +214,7 @@ export default function AdminNews() {
    * of rows in a 56-unit-tall box.
    */
   const linkableReports = useMemo(() => {
-    const needle = reportQuery.trim().toLowerCase();
+    const needle = normalizeSearch(reportQuery);
     return reports.filter(report => {
       if (form.municipality !== ALL_KOSOVA && report.location?.municipality !== form.municipality) return false;
 
@@ -213,9 +224,9 @@ export default function AdminNews() {
 
       if (!needle) return true;
       return (
-        report.title.toLowerCase().includes(needle) ||
-        (report.trackingId ?? '').toLowerCase().includes(needle) ||
-        (report.location?.address ?? '').toLowerCase().includes(needle)
+        normalizeSearch(report.title).includes(needle) ||
+        normalizeSearch(report.trackingId ?? '').includes(needle) ||
+        normalizeSearch(report.location?.address ?? '').includes(needle)
       );
     });
   }, [reports, form.municipality, reportFilter, reportQuery]);
@@ -226,7 +237,7 @@ export default function AdminNews() {
    * have open reports attached.
    */
   const visibleItems = useMemo(() => {
-    const needle = listQuery.trim().toLowerCase();
+    const needle = normalizeSearch(listQuery);
     return items
       .filter(item => {
         const state = DECISION_KINDS.news.stateOf(item as any);
@@ -236,9 +247,9 @@ export default function AdminNews() {
         if (listFilter === 'linked' && !(item.relatedReportIds?.length)) return false;
         if (!needle) return true;
         return (
-          item.title.toLowerCase().includes(needle) ||
-          item.municipality.toLowerCase().includes(needle) ||
-          item.category.toLowerCase().includes(needle)
+          normalizeSearch(item.title).includes(needle) ||
+          normalizeSearch(item.municipality).includes(needle) ||
+          normalizeSearch(item.category).includes(needle)
         );
       })
       .sort((a, b) => (b.relatedReportIds?.length ?? 0) - (a.relatedReportIds?.length ?? 0));
@@ -582,9 +593,18 @@ export default function AdminNews() {
                   <input value={form.videoUrl} onChange={e => setForm({ ...form, videoUrl: e.target.value })} placeholder={dt('URL e videos (YouTube ose mp4)')} className={fieldClass} />
                 </div>
 
-                {/* Direct HD Auto-Resize Photo Uploads */}
+                {/* Direct HD Auto-Resize Photo Uploads (Click or Drag & Drop) */}
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/60">
+                  <label
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const file = e.dataTransfer.files?.[0];
+                      if (file && uploadingField === null) void handleNewsPhotoUpload(file, 'cover');
+                    }}
+                    className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/60"
+                  >
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -601,15 +621,24 @@ export default function AdminNews() {
                     </span>
                     <span className="min-w-0">
                       <span className="block font-black text-slate-800 dark:text-white">
-                        {uploadingField === 'cover' ? 'Po optimizohet HD...' : 'Ngarko Foto Kopertine'}
+                        {uploadingField === 'cover' ? 'Po optimizohet HD...' : 'Ngarko ose tërhiq Foto Kopertine'}
                       </span>
                       <span className="block text-[11px] text-slate-500">
-                        Auto-HD {form.position === 'featured' ? '1600×900 (16:9)' : '1200×900 (4:3)'}
+                        Auto-HD {form.position === 'featured' ? '1600×900 (16:9)' : '1200×900 (4:3)'} · maks 10 MB
                       </span>
                     </span>
                   </label>
 
-                  <label className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/60">
+                  <label
+                    onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      const file = e.dataTransfer.files?.[0];
+                      if (file && uploadingField === null) void handleNewsPhotoUpload(file, 'inline');
+                    }}
+                    className="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 px-3.5 py-3 text-xs transition hover:border-blue-400 hover:bg-blue-50/40 dark:border-white/10 dark:bg-slate-800/60"
+                  >
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -626,10 +655,10 @@ export default function AdminNews() {
                     </span>
                     <span className="min-w-0">
                       <span className="block font-black text-slate-800 dark:text-white">
-                        {uploadingField === 'inline' ? 'Po optimizohet HD...' : 'Ngarko Foto Brenda Lajmit'}
+                        {uploadingField === 'inline' ? 'Po optimizohet HD...' : 'Ngarko ose tërhiq Foto Brenda Lajmit'}
                       </span>
                       <span className="block text-[11px] text-slate-500">
-                        Auto-HD 1600×900 (16:9)
+                        Auto-HD 1600×900 (16:9) · maks 10 MB
                       </span>
                     </span>
                   </label>
