@@ -816,7 +816,7 @@ export default function DebatiShell() {
           <aside className="hidden space-y-4 lg:col-span-3 lg:block">
             {/* Live Citizen Card & Quick Actions */}
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-              {bootstrap.identity ? (
+              {bootstrap.identity && !isGuestViewer ? (
                 <div className="flex items-center gap-3">
                   <DebatiAvatar name={bootstrap.identity.name} src={bootstrap.identity.avatar} verified={bootstrap.identity.isVerified} />
                   <div className="min-w-0">
@@ -830,8 +830,27 @@ export default function DebatiShell() {
                   </div>
                 </div>
               ) : (
-                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
-                  <ShieldCheck className="h-4 w-4 text-blue-600" /> Identiteti i Unifikuar Zëri
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+                    <ShieldCheck className="h-4 w-4 text-blue-600" /> Debati Qytetar · Kosova
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    Kyçuni me llogarinë Zëri për të publikuar, komentuar, pëlqyer dhe krijuar grupe.
+                  </p>
+                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                    <Link
+                      to="/login"
+                      className="rounded-xl bg-blue-600 px-3 py-1.5 text-center text-[11px] font-bold text-white hover:bg-blue-700"
+                    >
+                      Hyr
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="rounded-xl border border-slate-200 px-3 py-1.5 text-center text-[11px] font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
+                    >
+                      Regjistrohu
+                    </Link>
+                  </div>
                 </div>
               )}
 
@@ -1138,14 +1157,14 @@ export default function DebatiShell() {
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as Parameters<typeof setLanguage>[0])}
                 aria-label="Zgjidh gjuhën"
-                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-center font-bold uppercase text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                className="min-w-0 truncate rounded-xl border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
-                <option value="sq">SQ — Shqip</option>
-                <option value="en">EN — English</option>
-                <option value="de">DE — Deutsch</option>
-                <option value="sr">SR — Srpski</option>
-                <option value="bs">BS — Bosanski</option>
-                <option value="tr">TR — Türkçe</option>
+                <option value="sq">SQ · Shqip</option>
+                <option value="en">EN · English</option>
+                <option value="de">DE · Deutsch</option>
+                <option value="sr">SR · Srpski</option>
+                <option value="bs">BS · Bosanski</option>
+                <option value="tr">TR · Türkçe</option>
               </select>
             </div>
 
@@ -1155,7 +1174,6 @@ export default function DebatiShell() {
                 { id: 'profile' as const, label: 'Profili Im', icon: UserIcon },
                 { id: 'settings' as const, label: 'Cilësimet e Plota', icon: Settings },
                 { id: 'explore' as const, label: 'Eksploro & Kërko', icon: Compass },
-                { id: 'stories' as const, label: 'Stories 24h', icon: Film },
                 { id: 'debates' as const, label: 'Debatet PRO/KUNDËR', icon: Scale },
                 { id: 'events' as const, label: 'Ngjarjet Komunitare', icon: Calendar },
                 { id: 'saved' as const, label: 'Postimet e Ruajtura', icon: Bookmark },

@@ -410,11 +410,11 @@ export function DebatiMessagingModule({
             <button
               type="button"
               onClick={() => setNewChatOpen((v) => !v)}
-              title="Bisedë e re"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
+              title="Mesazh i ri"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-blue-700"
             >
-              <MessageSquarePlus className="h-4 w-4" />
-              <span className="hidden sm:inline">E re</span>
+              <MessageSquarePlus className="h-4 w-4 shrink-0" />
+              <span>E re</span>
             </button>
           </div>
 
@@ -471,7 +471,7 @@ export function DebatiMessagingModule({
                 inboxTab === 'inbox' ? 'bg-white text-slate-900 shadow-2xs dark:bg-slate-900 dark:text-white' : 'text-slate-500'
               }`}
             >
-              Bisedat 1:1
+              Mesazhet
             </button>
             <button
               type="button"
@@ -965,7 +965,7 @@ export function DebatiMessagingModule({
                 onClick={() => setNewChatOpen(true)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-700"
               >
-                <MessageSquarePlus className="h-3.5 w-3.5" /> Bisedë 1:1
+                <MessageSquarePlus className="h-3.5 w-3.5" /> Mesazh i ri
               </button>
               <button
                 type="button"

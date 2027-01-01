@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Award, Eye, EyeOff, MapPinned, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { dt } from '@/src/lib/dt';
-import { BrandLockup, BrandMark } from '@/src/components/BrandLogo';
+import { BrandMark } from '@/src/components/BrandLogo';
 import { cn } from '@/src/lib/utils';
 
 const POINTS = [
@@ -40,11 +40,17 @@ export function AuthShell({ title, subtitle, onBack, backLabel, children, footer
           }}
         />
 
-        <div className="relative z-10 flex items-center justify-between">
-          <Link to="/" className="transition hover:opacity-90">
-            <BrandLockup size="lg" />
+        <div className="relative z-10 mx-auto flex w-full max-w-lg items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/10 ring-1 ring-white/20 backdrop-blur-sm">
+              <BrandMark className="h-7 w-7" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-base font-black tracking-tight text-white">Zëri i Qytetarëve</span>
+              <span className="block text-[10px] font-bold uppercase tracking-[0.18em] text-cyan-200/80">Republika e Kosovës</span>
+            </span>
           </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-cyan-200 backdrop-blur-sm">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-bold text-cyan-200 backdrop-blur-sm">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
             <span>38 Komunat · Live</span>
           </span>
