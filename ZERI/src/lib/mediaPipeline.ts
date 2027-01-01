@@ -111,3 +111,113 @@ export function rotateImageFile90(file: File): Promise<File> {
     img.src = url;
   });
 }
+
+export interface ZeriWatermarkOptions {
+  municipality?: string;
+  label?: string;
+  /** Reserved for optional future Admin-configured non-intrusive sponsor tag. */
+  sponsorText?: string;
+}
+
+/**
+ * Stamps a clean, subtle, non-intrusive "© Zëri i Qytetarëve" copyright pill
+ * onto uploaded citizen evidence photos (bottom-right corner) while stripping
+ * EXIF metadata via Canvas re-encoding. Fails safely to the original file if
+ * Canvas is unavailable.
+ */
+export function applyZeriWatermark(file: File, options: ZeriWatermarkOptions = {}): Promise<File> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined' || typeof URL === 'undefined' || !file.type.startsWith('image/')) {
+      resolve(file);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          URL.revokeObjectURL(url);
+          resolve(file);
+          return;
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(url);
+          resolve(file);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const baseLabel = options.label?.trim() || '© Zëri i Qytetarëve';
+        const suffix = options.municipality?.trim() ? ` · ${options.municipality.trim()}` : ' · Verifikuar';
+        const stamp = options.sponsorText?.trim()
+          ? `${baseLabel}${suffix} · ${options.sponsorText.trim()}`
+          : `${baseLabel}${suffix}`;
+
+        const fontSize = Math.max(13, Math.min(34, Math.round(Math.min(w, h) * 0.026)));
+        const padX = Math.round(fontSize * 0.75);
+        const padY = Math.round(fontSize * 0.42);
+        const margin = Math.max(12, Math.round(Math.min(w, h) * 0.022));
+
+        ctx.font = `700 ${fontSize}px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        const textWidth = ctx.measureText(stamp).width;
+        const pillW = Math.min(w - margin * 2, textWidth + padX * 2);
+        const pillH = fontSize + padY * 2;
+        const x = Math.max(margin, w - pillW - margin);
+        const y = Math.max(margin, h - pillH - margin);
+        const r = Math.min(12, Math.round(pillH / 2));
+
+        // Translucent dark-glass pill so text is legible on both bright snow and night asphalt
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.62)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = Math.max(1, Math.round(fontSize * 0.06));
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + pillW - r, y);
+        ctx.quadraticCurveTo(x + pillW, y, x + pillW, y + r);
+        ctx.lineTo(x + pillW, y + pillH - r);
+        ctx.quadraticCurveTo(x + pillW, y + pillH, x + pillW - r, y + pillH);
+        ctx.lineTo(x + r, y + pillH);
+        ctx.quadraticCurveTo(x, y + pillH, x, y + pillH - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(stamp, x + padX, y + pillH / 2, pillW - padX * 2);
+        ctx.restore();
+
+        canvas.toBlob(
+          (blob) => {
+            URL.revokeObjectURL(url);
+            if (!blob) {
+              resolve(file);
+              return;
+            }
+            const nextName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+            resolve(new File([blob], nextName, { type: 'image/jpeg', lastModified: Date.now() }));
+          },
+          'image/jpeg',
+          0.9,
+        );
+      } catch {
+        URL.revokeObjectURL(url);
+        resolve(file);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(file);
+    };
+    img.src = url;
+  });
+}

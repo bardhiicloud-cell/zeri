@@ -12,6 +12,7 @@ import { collection, onSnapshot, addDoc, query, updateDoc, doc, where, limit } f
 import { auth, db, readPrivateHealthDocument, uploadPrivateHealthDocument } from '../lib/firebase.ts';
 import { isGuestFirebaseUser } from '../lib/guestSession';
 import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { evaluateSubmissionQuality, getCooldownStatus, polishCitizenText, recordAbuseStrike } from '../lib/civicStrikeGuard';
 import { probeImageReadable } from '../lib/mediaPipeline';
 import { submitHealthCaseViaApi } from '../lib/directSubmissions';
 import { useStore } from '../lib/store';
@@ -413,8 +414,24 @@ export default function HealthRegistryPage() {
       return;
     }
 
+    const cooldown = getCooldownStatus('shendetesia');
+    if (cooldown.inCooldown) {
+      toast.error(
+        dt(`Jeni në bllokim të përkohshëm (${cooldown.remainingLabel}) pas 3/3 vërejtjeve.`),
+        { duration: 8000 },
+      );
+      return;
+    }
+    const localQuality = evaluateSubmissionQuality({ title: diagnosis, body: form.description });
+    if (!localQuality.ok) {
+      const strike = recordAbuseStrike(localQuality.reasonSq || 'Përmbajtje e pavlefshme.', 'shendetesia');
+      toast.error(strike.messageSq, { duration: 9000 });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
+      const polished = polishCitizenText({ title: diagnosis, description: form.description });
       const needsArray = form.needsInput
         ? form.needsInput.split(',').map(s => s.trim()).filter(Boolean).slice(0, 10).map(s => s.slice(0, 120))
         : [];
@@ -426,17 +443,21 @@ export default function HealthRegistryPage() {
       // STRICT PII REDACTION: Never send patient fullName, contactName, contactPhone, or neighborhood to AI.
       const aiCheck = await verifySubmissionWithAI({
         flow: 'health_case',
-        title: diagnosis,
-        body: form.description.trim().slice(0, 2000),
+        title: polished.title,
+        body: polished.description.slice(0, 2000),
         extraFields: {
           category: form.category,
-          diagnosis,
+          diagnosis: polished.title,
           needs: needsArray,
           donationUrl: canStorePrivateExtras ? form.donationUrl.trim() : '',
         },
       });
       if (!aiCheck.approved) {
-        toast.error(aiCheck.reasonSq || 'Kërkesa u refuzua nga kontrolli i sigurisë dhe anti-spam.', { duration: 7000 });
+        const strike = recordAbuseStrike(
+          aiCheck.reasonSq || 'Kërkesa u refuzua nga kontrolli i sigurisë dhe anti-spam.',
+          'shendetesia',
+        );
+        toast.error(strike.messageSq, { duration: 9000 });
         return;
       }
 

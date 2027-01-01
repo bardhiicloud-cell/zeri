@@ -17,7 +17,8 @@ import { cn } from '../lib/utils';
 import { getAccountabilityDueDate, getAccountabilityProfile } from '../lib/accountability';
 import { MUNICIPAL_DIRECTORATES, SECTOR_CATALOG, LEVEL_LABEL, checkLocation, nearestMunicipality, sectorByName, sectorLabel, suggestSectors, type MunicipalDirectoratePreset } from '../lib/sectorCatalog';
 import { buildSmartReportAssist, resolveCanonicalSector } from '../lib/smartReportAssist';
-import { isDuplicateMedia, probeImageReadable, rotateImageFile90 } from '../lib/mediaPipeline';
+import { applyZeriWatermark, isDuplicateMedia, probeImageReadable, rotateImageFile90 } from '../lib/mediaPipeline';
+import { evaluateSubmissionQuality, getCooldownStatus, polishCitizenText, recordAbuseStrike } from '../lib/civicStrikeGuard';
 import { ImagePreviewCard, UploadDropzone } from '../components/ui/CivicPrimitives';
 
 
@@ -1024,6 +1025,25 @@ export default function ReportIssue() {
       // videos and text are kept as sent; a person on the admin side reviews the report
       // (status 'Pending Review') and the citizen gets the Track ID straight away.
 
+      // 3-Strike Anti-Abuse Cooldown Gate
+      const cooldown = getCooldownStatus('raporto');
+      if (cooldown.inCooldown) {
+        toast.error(
+          dt(`Jeni në bllokim të përkohshëm (${cooldown.remainingLabel}) pas 3/3 vërejtjeve për përmbajtje të pavlefshme.`),
+          { duration: 8000 },
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      const localQuality = evaluateSubmissionQuality({ title, body: description });
+      if (!localQuality.ok) {
+        const strike = recordAbuseStrike(localQuality.reasonSq || 'Përmbajtje e pavlefshme.', 'raporto');
+        toast.error(strike.messageSq, { duration: 9000 });
+        setIsSubmitting(false);
+        return;
+      }
+
       // Simulate AI Moderation for Text + Live Gemini AI Content/Anti-Spam Verification
       // A moderation check that never answers must not hold the report: skip it after 12 s.
       const aiCheck = await withTimeout((async () => {
@@ -1035,12 +1055,13 @@ export default function ReportIssue() {
       });
       
       if (!aiCheck.valid) {
-        toast.error(aiCheck.error);
+        const strike = recordAbuseStrike(aiCheck.error || 'Përmbajtja nuk kaloi filtrin e moderimit.', 'raporto');
+        toast.error(strike.messageSq, { duration: 9000 });
         setIsSubmitting(false);
         return;
       }
 
-      setSubmitStage('Duke kryer verifikimin AI kundër spam-it...');
+      setSubmitStage('Duke kryer verifikimin AI të fotos & tekstit...');
       const contentCheck = await verifySubmissionWithAI({
         flow: 'report',
         title: title.trim(),
@@ -1050,9 +1071,20 @@ export default function ReportIssue() {
       });
       setAiContentVerdict(contentCheck);
       if (!contentCheck.approved) {
-        toast.error(contentCheck.reasonSq || 'Raportimi u refuzua nga kontrolli AI kundër spam-it.', { duration: 8000 });
+        const strike = recordAbuseStrike(
+          contentCheck.reasonSq || 'Raportimi u refuzua nga kontrolli AI kundër spam-it.',
+          'raporto',
+        );
+        toast.error(strike.messageSq, { duration: 9000 });
         setIsSubmitting(false);
         return;
+      }
+
+      // Auto-polish citizen Albanian text cleanly while preserving original meaning
+      const polished = polishCitizenText({ title, description });
+      if (polished.changed) {
+        setTitle(polished.title);
+        setDescription(polished.description);
       }
 
       // Guests leave a name and a phone so staff can reach them. They go to the private
@@ -1062,8 +1094,8 @@ export default function ReportIssue() {
         : null;
 
       const reportData: any = {
-        title,
-        description,
+        title: polished.title,
+        description: polished.description,
         category: category || 'Të tjera',
         topicCategory,
         urgency,
@@ -1153,7 +1185,12 @@ export default function ReportIssue() {
       };
       const uploadResults = await Promise.allSettled(
         mediaItems.map(async (media, index) => {
-          const send = () => uploadFileToStorage(media.file, 'reports', {
+          // Automatically stamp "© Zëri i Qytetarëve" copyright watermark + strip EXIF on photos
+          const fileToUpload =
+            media.type === 'image'
+              ? await applyZeriWatermark(media.file, { municipality: municipality || 'Kosovë' })
+              : media.file;
+          const send = () => uploadFileToStorage(fileToUpload, 'reports', {
             userId: authorUid,
             scope: reportRef.id,
             anonymous: isAnonymous,
@@ -1162,7 +1199,7 @@ export default function ReportIssue() {
           // When Storage is unusable (not set up, or refusing the file) a photo still goes
           // through the platform server, which keeps it in Firestore.
           const viaServer = (original: Error) => media.type === 'image'
-            ? uploadReportPhotoViaApi(media.file, reportRef.id).catch(() => Promise.reject(original))
+            ? uploadReportPhotoViaApi(fileToUpload, reportRef.id).catch(() => Promise.reject(original))
             : Promise.reject(original);
           let downloadUrl: string;
           if (media.type === 'image' && storageFailedRef.current) {
@@ -1972,8 +2009,39 @@ export default function ReportIssue() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {(showAllDirectorates ? MUNICIPAL_DIRECTORATES : MUNICIPAL_DIRECTORATES.slice(0, 8)).map(dir => {
+              {/* AI Smart Directorate Recommendation (auto-corrects mismatch between photo/text and chosen directorate) */}
+              {(() => {
+                const topAi = sectorSuggestions[0]?.entry;
+                if (!topAi) return null;
+                const matchesAi = category === topAi.name;
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-3.5 py-2.5 text-xs dark:border-indigo-500/30 dark:bg-indigo-950/30">
+                    <div className="min-w-0 flex-1">
+                      <span className="font-extrabold text-indigo-900 dark:text-indigo-200">
+                        {matchesAi ? dt('✓ Drejtoria e rekomanduar nga AI') : dt('Rekomandim nga AI (bazuar në foto & tekst)')}:{' '}
+                      </span>
+                      <span className="font-bold text-indigo-700 dark:text-indigo-300">
+                        {dt(sectorLabel(topAi, municipality))}
+                      </span>
+                    </div>
+                    {!matchesAi && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          pickSector(topAi.name);
+                          toast.success(dt(`Drejtoria u përditësua: ${topAi.name}`));
+                        }}
+                        className="shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-indigo-700"
+                      >
+                        {dt('Përmirëso automatikisht')}
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {(showAllDirectorates ? MUNICIPAL_DIRECTORATES : MUNICIPAL_DIRECTORATES.slice(0, 6)).map(dir => {
                   const active = category === dir.sectorName;
                   const entry = sectorByName(dir.sectorName);
                   return (
@@ -1983,18 +2051,20 @@ export default function ReportIssue() {
                       onClick={() => pickDirectoratePreset(dir, true)}
                       aria-pressed={active}
                       className={cn(
-                        'flex flex-col items-start rounded-xl border p-3 text-left transition-all',
+                        'flex flex-col items-start justify-between rounded-xl border p-3.5 text-left transition-all',
                         active
                           ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
                           : 'border-slate-200 bg-white text-slate-800 hover:border-blue-400 dark:border-white/10 dark:bg-slate-900 dark:text-slate-100',
                       )}
                     >
-                      <span className="line-clamp-1 text-xs font-extrabold">{dt(dir.shortTitle)}</span>
-                      <span className={cn('mt-0.5 line-clamp-1 text-[11px]', active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400')}>
-                        {dt(dir.subtitle)}
-                      </span>
+                      <div>
+                        <span className="block text-xs font-extrabold leading-snug">{dt(dir.shortTitle)}</span>
+                        <span className={cn('mt-1 block line-clamp-2 text-[11px] leading-relaxed', active ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400')}>
+                          {dt(dir.subtitle)}
+                        </span>
+                      </div>
                       {entry && (
-                        <span className={cn('mt-2 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold', active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
+                        <span className={cn('mt-2.5 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold', active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300')}>
                           {dt('Afati')}: {entry.responseHours}h
                         </span>
                       )}

@@ -28,6 +28,7 @@ import { dt } from '@/src/lib/dt';
 import { KOSOVO_MUNICIPALITIES } from '../lib/constants';
 import SubmissionOverlay from '../components/SubmissionOverlay';
 import { scanMediaWithGemini, verifySubmissionWithAI } from '../lib/aiMediaScanner';
+import { evaluateSubmissionQuality, getCooldownStatus, polishCitizenText, recordAbuseStrike } from '../lib/civicStrikeGuard';
 import { isDuplicateMedia, probeImageReadable, rotateImageFile90 } from '../lib/mediaPipeline';
 import { UploadDropzone } from '../components/ui/CivicPrimitives';
 import { MunicipalityShield } from '../components/MunicipalityShield';
@@ -166,23 +167,41 @@ export default function LajmeroPage() {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    const cooldown = getCooldownStatus('lajmero');
+    if (cooldown.inCooldown) {
+      setError(dt(`Jeni në bllokim të përkohshëm (${cooldown.remainingLabel}) pas 3/3 vërejtjeve.`));
+      return;
+    }
+    const localQuality = evaluateSubmissionQuality({ title: form.title, body: form.body });
+    if (!localQuality.ok) {
+      const strike = recordAbuseStrike(localQuality.reasonSq || 'Përmbajtje e pavlefshme.', 'lajmero');
+      setError(strike.messageSq);
+      return;
+    }
     setBusy(true);
     setError('');
     setFields({});
     try {
+      const polished = polishCitizenText({ title: form.title, description: form.body });
       const aiCheck = await verifySubmissionWithAI({
         flow: 'news_tip',
-        title: form.title.trim(),
-        body: form.body.trim(),
+        title: polished.title,
+        body: polished.description,
         municipality: form.municipality,
         extraFields: { category: form.category, place: form.place },
       });
       if (!aiCheck.approved) {
-        throw new Error(aiCheck.reasonSq || 'Informacioni u refuzua nga kontrolli AI kundër spam-it.');
+        const strike = recordAbuseStrike(
+          aiCheck.reasonSq || 'Informacioni u refuzua nga kontrolli AI kundër spam-it.',
+          'lajmero',
+        );
+        throw new Error(strike.messageSq);
       }
 
       const result = await submitNewsTip({
         ...form,
+        title: polished.title,
+        body: polished.description,
         media: media.map((m) => m.url),
         formLoadedAt: formLoadedAtRef.current,
       });

@@ -18,6 +18,7 @@ import {
   type MediaVerificationResult,
 } from '../lib/aiMediaScanner';
 import { probeImageReadable } from '../lib/mediaPipeline';
+import { evaluateSubmissionQuality, getCooldownStatus, polishCitizenText, recordAbuseStrike } from '../lib/civicStrikeGuard';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ExternalLink,
@@ -470,13 +471,29 @@ export default function DonationsPage() {
       return;
     }
 
+    const cooldown = getCooldownStatus('donacione');
+    if (cooldown.inCooldown) {
+      const msg = dt(`Jeni në bllokim të përkohshëm (${cooldown.remainingLabel}) pas 3/3 vërejtjeve.`);
+      setApplyErrors({ ai: msg });
+      toast.error(msg, { duration: 8000 });
+      return;
+    }
+    const localQuality = evaluateSubmissionQuality({ title: newApplication.title, body: newApplication.description });
+    if (!localQuality.ok) {
+      const strike = recordAbuseStrike(localQuality.reasonSq || 'Përmbajtje e pavlefshme.', 'donacione');
+      setApplyErrors({ ai: strike.messageSq });
+      toast.error(strike.messageSq, { duration: 9000 });
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const polished = polishCitizenText({ title: newApplication.title, description: newApplication.description });
       // Live Gemini AI text / anti-scam / anti-phishing verification before submission
       const aiCheck = await verifySubmissionWithAI({
         flow: 'donation',
-        title: newApplication.title.trim(),
-        body: newApplication.description.trim(),
+        title: polished.title,
+        body: polished.description,
         municipality: newApplication.municipality,
         extraFields: {
           category: newApplication.category,
@@ -488,16 +505,18 @@ export default function DonationsPage() {
       setContentScanResult(aiCheck);
 
       if (!aiCheck.approved) {
-        setApplyErrors({
-          ai: aiCheck.reasonSq || 'Aplikimi u bllokua nga filtri kundër mashtrimeve dhe spam-it.',
-        });
-        toast.error(aiCheck.reasonSq || 'Aplikimi u refuzua nga kontrolli AI.', { duration: 7000 });
+        const strike = recordAbuseStrike(
+          aiCheck.reasonSq || 'Aplikimi u bllokua nga filtri kundër mashtrimeve dhe spam-it.',
+          'donacione',
+        );
+        setApplyErrors({ ai: strike.messageSq });
+        toast.error(strike.messageSq, { duration: 9000 });
         return;
       }
 
       const payload: Record<string, unknown> = {
-        title: newApplication.title.trim(),
-        description: newApplication.description.trim(),
+        title: polished.title,
+        description: polished.description,
         category: newApplication.category,
         mediaType: newApplication.mediaType,
         mediaUrl: newApplication.mediaUrl,
