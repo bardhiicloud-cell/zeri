@@ -33,9 +33,24 @@ export interface UserLite {
   avatar: string;
   role: string;
   isBanned: boolean;
+  hideFromDebati?: boolean;
   followingIds: string[];
   forumPrefs: ForumPrefs;
 }
+
+/** Staff/admin roles are hidden from Debati public social discovery & suggestions. */
+const HIDDEN_STAFF_ROLES = new Set([
+  'superadmin',
+  'admin',
+  'agent',
+  'manager',
+  'newsadmin',
+  'adsadmin',
+  'municipality',
+  'monitor',
+  'debateadmin',
+  'moderator',
+]);
 
 export interface Person {
   id: string;
@@ -64,6 +79,7 @@ export function toUserLite(id: string, data: Record<string, unknown> | undefined
     avatar: typeof data.avatar === 'string' && /^https:\/\//.test(data.avatar) ? data.avatar : '',
     role: String(data.role ?? 'citizen'),
     isBanned: data.isBanned === true,
+    hideFromDebati: data.hideFromDebati === true,
     followingIds: following,
     forumPrefs: normalizeForumPrefs(data.forumPrefs),
   };
@@ -76,7 +92,13 @@ export function buildPeople(
 ): PeopleResult {
   const limit = Math.min(Math.max(options.limit ?? DEFAULT_PEOPLE, 1), 500);
   const blocked = options.blocked ?? new Set<string>();
-  const visible = users.filter((u) => !u.isBanned && u.role !== 'guest' && !blocked.has(u.id));
+  const visible = users.filter(
+    (u) =>
+      !u.isBanned &&
+      u.role !== 'guest' &&
+      !blocked.has(u.id) &&
+      (u.id === meId || (!HIDDEN_STAFF_ROLES.has(u.role.toLowerCase()) && u.hideFromDebati !== true)),
+  );
 
   const followers = new Map<string, number>();
   for (const u of users) for (const id of new Set(u.followingIds)) if (id !== u.id) followers.set(id, (followers.get(id) ?? 0) + 1);

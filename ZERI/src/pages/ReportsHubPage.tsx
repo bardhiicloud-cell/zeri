@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
-import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
+import toast from 'react-hot-toast';
 import {
   AlertTriangle,
   Camera,
@@ -20,6 +21,7 @@ import {
   PlusCircle,
   Search,
   ShieldCheck,
+  Trash2,
   Video,
   Wallet,
   X,
@@ -28,7 +30,8 @@ import {
 import { dt } from '@/src/lib/dt';
 import { auth, db } from '../lib/firebase';
 import { cn } from '../lib/utils';
-import { getGuestReportHistory } from '../lib/session';
+import { getGuestReportHistory, removeGuestReportHistory } from '../lib/session';
+import { askConfirm } from '../lib/dialogs';
 import {
   lookupTrackingId,
   normalizeTrackingId,
@@ -53,6 +56,7 @@ interface RowMedia {
 }
 
 interface Row {
+  docId?: string;
   trackingId: string;
   title: string;
   description?: string;
@@ -639,7 +643,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
   const abortRef = useRef<AbortController | null>(null);
   const photoScanInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [deviceRows] = useState<Row[]>(() =>
+  const [deviceRows, setDeviceRows] = useState<Row[]>(() =>
     getGuestReportHistory().map((item) => {
       const normalizedMedia: RowMedia[] = Array.isArray(item.media) && item.media.length > 0
         ? item.media.filter((m) => Boolean(m?.url)).map((m) => ({
@@ -715,6 +719,7 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
                 : [];
             return [
               {
+                docId: d.id,
                 trackingId,
                 title: String(data.title ?? dt('Pa titull')),
                 description: typeof data.description === 'string' ? data.description : '',
@@ -897,6 +902,23 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
   const close = () => {
     setPhase({ kind: 'idle' });
     setSearchParams({}, { replace: true });
+  };
+
+  const handleDeleteRow = async (row: Row) => {
+    const ok = await askConfirm(
+      dt(`A jeni i sigurt që dëshironi të fshini dërgesën "${row.title}" (${row.trackingId})?`),
+    );
+    if (!ok) return;
+    removeGuestReportHistory(row.trackingId);
+    setDeviceRows((prev) => prev.filter((r) => r.trackingId !== row.trackingId));
+    if (row.kind === 'report' && row.docId && auth.currentUser) {
+      if (!row.status || row.status === 'Pending Review' || row.status === 'Draft') {
+        await deleteDoc(doc(db, 'reports', row.docId)).catch(() => undefined);
+        setAccountRows((prev) => prev.filter((r) => r.trackingId !== row.trackingId));
+      }
+    }
+    if (openId === row.trackingId) close();
+    toast.success(dt('Dërgesa u fshi nga lista juaj.'));
   };
 
   const openId =
@@ -1313,17 +1335,31 @@ export default function ReportsHubPage({ mode = 'mine' }: { mode?: 'track' | 'mi
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void search(row.trackingId);
-                            }}
-                            className="inline-flex items-center gap-1 text-xs font-extrabold text-blue-700 group-hover:underline dark:text-cyan-400"
-                          >
-                            <span>{active ? 'Dosja e hapur' : 'Shiko detajet'}</span>
-                            <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDeleteRow(row);
+                              }}
+                              aria-label={dt('Fshi dërgesën')}
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{dt('Fshi')}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void search(row.trackingId);
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-extrabold text-blue-700 group-hover:underline dark:text-cyan-400"
+                            >
+                              <span>{active ? 'Dosja e hapur' : 'Shiko detajet'}</span>
+                              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>

@@ -184,6 +184,23 @@ export default function DebatiShell() {
   const [setupDmPrivacy, setSetupDmPrivacy] = useState<DmPrivacy>('everyone');
   const [setupProfilePrivate, setSetupProfilePrivate] = useState(false);
   const [setupStoryVis, setSetupStoryVis] = useState<'public' | 'followers'>('public');
+  const [guestNudgeDismissed, setGuestNudgeDismissed] = useState(() => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      return localStorage.getItem('zeri_debati_guest_nudge_day') === today;
+    } catch {
+      return false;
+    }
+  });
+  const isGuestViewer = !bootstrap.authenticated || !currentUser || currentUser.role === 'guest';
+  const dismissGuestNudgeToday = () => {
+    setGuestNudgeDismissed(true);
+    try {
+      localStorage.setItem('zeri_debati_guest_nudge_day', new Date().toISOString().slice(0, 10));
+    } catch {
+      /* ignore */
+    }
+  };
 
   useEffect(() => {
     const uid = bootstrap.identity?.uid;
@@ -617,6 +634,35 @@ export default function DebatiShell() {
                 : 'md:col-span-9 lg:col-span-7'
           }
         >
+          {isGuestViewer && !guestNudgeDismissed && (
+            <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 via-white to-indigo-50 p-4 shadow-2xs sm:flex-row sm:items-center sm:justify-between dark:border-blue-500/30 dark:from-blue-950/40 dark:via-slate-900 dark:to-indigo-950/40">
+              <div className="min-w-0">
+                <p className="text-xs font-black uppercase tracking-wider text-blue-700 dark:text-cyan-300">
+                  Modaliteti Mysafir (Vetëm Lexim)
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                  Si mysafir mund t&apos;i shfletoni diskutimet. Regjistrohuni falas me llogari Zëri për të pëlqyer, komentuar, ndjekur dhe publikuar në Debati Qytetar.
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link
+                  to="/register"
+                  className="inline-flex min-h-9 items-center rounded-xl bg-blue-600 px-3.5 text-xs font-black text-white transition hover:bg-blue-700"
+                >
+                  Regjistrohu Falas
+                </Link>
+                <button
+                  type="button"
+                  onClick={dismissGuestNudgeToday}
+                  aria-label="Mbyll njoftimin për sot"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-400 dark:hover:bg-slate-800"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           {activeSection === 'admin' ? (
             <DebatiAdminCenter
               adminRole={bootstrap.adminRole}

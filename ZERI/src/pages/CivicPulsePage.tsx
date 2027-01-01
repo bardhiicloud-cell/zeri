@@ -266,25 +266,25 @@ export default function CivicPulsePage() {
           </div>
         </div>
 
-        {/* 3 Institutional Navigation Tabs — Zero Trophies / Zero RPG Fluff */}
-        <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-2.5 sm:px-6 dark:border-white/10 dark:bg-slate-800/50">
-          <div className="grid grid-cols-3 gap-2" role="tablist" aria-label="Seksionet e Pulsit Qytetar">
+        {/* 3 Clear Mobile-Safe Navigation Tabs */}
+        <div className="border-t border-slate-100 bg-slate-50/70 px-3 py-2.5 sm:px-6 dark:border-white/10 dark:bg-slate-800/50">
+          <div className="hide-scrollbar flex items-center gap-1.5 overflow-x-auto sm:grid sm:grid-cols-3 sm:gap-2" role="tablist" aria-label="Seksionet e Pulsit Qytetar">
             {([
               {
                 id: 'feed' as PulseTab,
-                label: 'Rrjedha Live',
+                label: 'Raportet Live',
                 badge: publicReports.length,
                 icon: Layers,
               },
               {
                 id: 'polls' as PulseTab,
-                label: 'Barometri · Sondazhe',
+                label: 'Votime 1-Klik',
                 badge: CIVIC_FLASH_POLLS.length + activeOfficialPolls.length,
                 icon: Vote,
               },
               {
                 id: 'league' as PulseTab,
-                label: 'Indeksi 38 Komuna',
+                label: 'Renditja 38',
                 badge: 38,
                 icon: BarChart3,
               },
@@ -299,15 +299,15 @@ export default function CivicPulsePage() {
                   aria-selected={active}
                   onClick={() => switchTab(tab.id)}
                   className={cn(
-                    'flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 text-xs font-extrabold transition',
+                    'flex min-h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 text-xs font-extrabold transition',
                     active
                       ? 'bg-white text-slate-950 shadow-xs ring-1 ring-slate-200/80 dark:bg-slate-900 dark:text-white dark:ring-white/10'
                       : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/5',
                   )}
                 >
                   <Icon className={cn('h-3.5 w-3.5 shrink-0', active ? 'text-blue-600 dark:text-cyan-400' : '')} aria-hidden="true" />
-                  <span className="truncate">{tab.label}</span>
-                  <span className="hidden rounded-full bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-black text-slate-700 sm:inline dark:bg-slate-800 dark:text-slate-300">
+                  <span>{tab.label}</span>
+                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-black text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     {tab.badge}
                   </span>
                 </button>
@@ -393,7 +393,7 @@ export default function CivicPulsePage() {
                   : 'Nuk u gjetën çështje në këtë filtër'}
               </h3>
               <p className="mx-auto mt-1.5 max-w-lg text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                Çdo raportim i miratuar shfaqet këtu me fotografi, lokacion në hartë dhe matës publik të llogaridhënies. Ndërkohë mund të raportosh një rast të ri ose të marrësh pjesë në Barometrin e Ditës.
+                Çdo raportim i miratuar shfaqet këtu me fotografi, lokacion në hartë, pëlqime, komente dhe shpërndarje. Ndërkohë mund të raportosh një rast të ri ose të votosh me 1 klik.
               </p>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 {feedFilter !== 'all' && (

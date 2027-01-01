@@ -61,6 +61,7 @@ interface CitizenPrefs {
   notifyWeekly: boolean;
   publicProfile: boolean;
   showPhaseBadge: boolean;
+  hideFromDebati: boolean;
   restrictProcessing: boolean;
   coverTheme: 'navy' | 'ocean' | 'slate' | 'royal';
 }
@@ -83,6 +84,7 @@ function loadPrefs(): CitizenPrefs {
         notifyWeekly: p.notifyWeekly === true,
         publicProfile: p.publicProfile !== false,
         showPhaseBadge: p.showPhaseBadge !== false,
+        hideFromDebati: p.hideFromDebati === true,
         restrictProcessing: p.restrictProcessing === true,
         coverTheme: p.coverTheme && p.coverTheme in COVER_THEMES ? p.coverTheme : 'navy',
       };
@@ -96,6 +98,7 @@ function loadPrefs(): CitizenPrefs {
     notifyWeekly: false,
     publicProfile: true,
     showPhaseBadge: true,
+    hideFromDebati: false,
     restrictProcessing: false,
     coverTheme: 'navy',
   };
@@ -1361,6 +1364,26 @@ export default function ProfilePage() {
                       checked={prefs.showPhaseBadge}
                       onChange={() => savePrefs({ showPhaseBadge: !prefs.showPhaseBadge })}
                       label="Shfaq Fazën Qytetare"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200/80 p-4 dark:border-white/10">
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">Fshihu nga rrjeti social Debati Qytetar</p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Kur është aktiv, profili yt nuk shfaqet në sugjerimet, kërkimet ose listën e njerëzve në Debati Qytetar.
+                      </p>
+                    </div>
+                    <ToggleSwitch
+                      checked={prefs.hideFromDebati}
+                      onChange={() => {
+                        const nextVal = !prefs.hideFromDebati;
+                        savePrefs({ hideFromDebati: nextVal });
+                        if (currentUser && !isGuest) {
+                          updateDoc(doc(db, 'users', currentUser.id), { hideFromDebati: nextVal }).catch(() => undefined);
+                        }
+                      }}
+                      label="Fshihu nga Debati Qytetar"
                     />
                   </div>
                 </div>

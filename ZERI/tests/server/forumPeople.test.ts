@@ -69,6 +69,24 @@ describe('buildPeople', () => {
     const ids = buildPeople(list, 'me', { limit: 2 }).people.map((p) => p.id);
     expect(ids.slice(0, 3)).toEqual(['me', 'p3', 'p2']);
   });
+
+  it('hides staff/admin accounts and opt-out citizens (hideFromDebati) from Debati discovery', () => {
+    const list = [
+      u('me'),
+      u('cit1', [], { name: 'Arta Qytetare' }),
+      u('adm1', [], { role: 'superadmin', name: 'CEO Admin' }),
+      u('adm2', [], { role: 'admin', name: 'Staff Admin' }),
+      u('muni1', [], { role: 'municipality', name: 'Komuna Prishtine' }),
+      u('optout', [], { hideFromDebati: true, name: 'Qytetar Privat' }),
+    ];
+    const ids = buildPeople(list, 'me').people.map((p) => p.id);
+    expect(ids).toContain('me');
+    expect(ids).toContain('cit1');
+    expect(ids).not.toContain('adm1');
+    expect(ids).not.toContain('adm2');
+    expect(ids).not.toContain('muni1');
+    expect(ids).not.toContain('optout');
+  });
 });
 
 describe('listAllowed', () => {

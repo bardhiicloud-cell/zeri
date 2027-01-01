@@ -112,3 +112,15 @@ export function saveGuestReportHistory(entry: GuestReportRecord): GuestReportRec
   }
   return next;
 }
+
+export function removeGuestReportHistory(trackingId: string): GuestReportRecord[] {
+  if (typeof window === 'undefined') return [];
+  const current = getGuestReportHistory();
+  const next = current.filter((item) => item.trackingId !== trackingId && item.id !== trackingId);
+  try {
+    localStorage.setItem(GUEST_REPORTS_STORAGE, JSON.stringify(next));
+  } catch {
+    /* ignore storage errors */
+  }
+  return next;
+}
