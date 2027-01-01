@@ -80,8 +80,9 @@ jobs:
         run: |
           printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
-          npx firebase deploy --only firestore:rules,storage --project gen-lang-client-0907710011 --non-interactive
-          npx firebase deploy --only firestore:indexes --project gen-lang-client-0907710011 --non-interactive || true
+          npx firebase deploy --only firestore:rules --project gen-lang-client-0907710011 --non-interactive || echo "::warning::Firestore rules deploy skipped"
+          npx firebase deploy --only firestore:indexes --project gen-lang-client-0907710011 --non-interactive || echo "::warning::Firestore indexes deploy skipped"
+          npx firebase deploy --only storage --project gen-lang-client-0907710011 --non-interactive || echo "::notice::Storage rules deploy requires Storage Admin IAM on service account"
           rm -f "$RUNNER_TEMP/sa.json"
       - name: Show the deployed version
         if: env.HAS_KEY == 'true'

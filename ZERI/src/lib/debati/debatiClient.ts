@@ -467,8 +467,9 @@ export async function fetchDebatiFeed(params: {
           viewCount: typeof data.viewCount === 'number' ? data.viewCount : 0,
         };
       });
-    list.sort((a, b) => b.createdAtMs - a.createdAtMs);
-    return list;
+    const filtered = params.groupId ? list.filter((p) => p.groupId === params.groupId) : list;
+    filtered.sort((a, b) => b.createdAtMs - a.createdAtMs);
+    return filtered;
   } catch {
     return [];
   }
@@ -554,6 +555,7 @@ export async function createDebatiPost(input: {
     category: input.category,
     municipality: input.municipality,
     visibility: input.visibility === 'followers' ? 'followers' : 'public',
+    groupId: input.groupId ?? null,
     imageUrl: mediaUrls[0] ?? null,
     mediaUrls,
     videoUrl,

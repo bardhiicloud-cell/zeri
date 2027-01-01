@@ -142,7 +142,7 @@ export function toReel(id: string, data: Record<string, any> | undefined): Reel 
     authorAvatar: isHttpsUrl(data.authorAvatar) ? data.authorAvatar : null,
     mediaUrl: data.mediaUrl,
     coverUrl: isHttpsUrl(data.coverUrl) ? data.coverUrl : null,
-    audioTitle: typeof data.audioTitle === 'string' && data.audioTitle.trim() ? data.audioTitle.trim().slice(0, 120) : null,
+    audioTitle: typeof data.audioTitle === 'string' && data.audioTitle.trim() ? data.audioTitle.trim().slice(0, 80) : null,
     audioUrl: isHttpsUrl(data.audioUrl) ? data.audioUrl : null,
     audioArtwork: isHttpsUrl(data.audioArtwork) ? data.audioArtwork : null,
     audioStartSec: typeof data.audioStartSec === 'number' && data.audioStartSec >= 0 ? Math.min(60, data.audioStartSec) : 0,
@@ -306,7 +306,7 @@ export async function publishReel(input: PublishReelInput): Promise<string> {
   }
 
   const avatar = input.author.avatar && isHttpsUrl(input.author.avatar) ? input.author.avatar : null;
-  const audioTitle = (input.audioTitle ?? '').trim().slice(0, 120);
+  const audioTitle = (input.audioTitle ?? '').trim().slice(0, 80);
   const audioUrl = input.audioUrl && isHttpsUrl(input.audioUrl) ? input.audioUrl.slice(0, 600) : null;
   const audioArtwork = input.audioArtwork && isHttpsUrl(input.audioArtwork) ? input.audioArtwork.slice(0, 600) : null;
   const audioStartSec = typeof input.audioStartSec === 'number' && Number.isFinite(input.audioStartSec)

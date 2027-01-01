@@ -1389,7 +1389,16 @@ service cloud.firestore {
 
     match /debati_groups/{groupId} {
       allow read: if resource.data.privacy == 'public' || isAuthenticated();
-      allow write: if false;
+      allow create: if canAct() &&
+                    !isGuest() &&
+                    request.resource.data.ownerId == request.auth.uid &&
+                    request.resource.data.name is string &&
+                    request.resource.data.name.size() >= 2 &&
+                    request.resource.data.name.size() <= 100 &&
+                    request.resource.data.privacy in ['public', 'private', 'invite_only'] &&
+                    request.resource.data.membersCount == 1 &&
+                    request.resource.data.postsCount == 0;
+      allow update, delete: if false;
 
       match /chat/{msgId} {
         allow read: if isAuthenticated();

@@ -1485,7 +1485,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                         <Upload className="h-5 w-5" />
                         <input
                           type="file"
-                          accept="video/mp4,video/webm,video/quicktime"
+                          accept="video/mp4,video/webm"
                           className="hidden"
                           onChange={(e) => {
                             stopLiveCamera();
@@ -1566,7 +1566,7 @@ export function DebatiReelsModule({ identity, videosEnabled, onOpenProfile, onRe
                           <span>Zgjidh nga Galeria / Skedarët</span>
                           <input
                             type="file"
-                            accept="video/mp4,video/webm,video/quicktime"
+                            accept="video/mp4,video/webm"
                             className="hidden"
                             onChange={(e) => setVideoFile(e.target.files?.[0] ?? null)}
                           />
