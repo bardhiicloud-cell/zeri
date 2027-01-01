@@ -1467,6 +1467,21 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    match /knowledge_chunks/{chunkId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    match /ai_conversations/{conversationId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isStaff());
+      allow write: if false;
+    }
+
+    match /live_agent_sessions/{sessionId} {
+      allow read: if isSignedIn() && (resource.data.userId == request.auth.uid || isStaff());
+      allow write: if false;
+    }
+
     match /debati_drafts/{draftId} {
       allow read, write: if false;
     }

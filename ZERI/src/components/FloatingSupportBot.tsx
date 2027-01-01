@@ -1,11 +1,11 @@
 import { dt } from '@/src/lib/dt';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Bot, CheckCircle2, Headphones, MessageCircle, Send, X } from 'lucide-react';
+import { Bot, CheckCircle2, Headphones, MessageCircle, Mic, MicOff, Send, ShieldCheck, Volume2, VolumeX, X } from 'lucide-react';
 import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { useLocation } from 'react-router-dom';
 import { useStore } from '../lib/store';
-import { db } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import { cn } from '../lib/utils';
 import { validateComment } from '../lib/moderation';
 import {
@@ -99,7 +99,106 @@ export default function FloatingSupportBot() {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<'conversation' | 'tracking' | null>(null);
+  const [aiConvId, setAiConvId] = useState<string | null>(null);
+  const [aiMeta, setAiMeta] = useState<{ urgency?: string; confidence?: number; piiMasked?: boolean; handoffRecommended?: boolean } | null>(null);
+  const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [listening, setListening] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const speakAlbanian = (text: string) => {
+    if (!ttsEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text.replace(/\[Burimi zyrtar:[^\]]+\]/g, '').trim());
+      utter.lang = 'sq-AL';
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // Speech synthesis optional
+    }
+  };
+
+  const toggleVoiceDictation = () => {
+    if (typeof window === 'undefined') return;
+    const SpeechRec = (window as unknown as { SpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void }; webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void } }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => { lang: string; interimResults: boolean; onresult: (e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void; onend: () => void; onerror: () => void; start: () => void } }).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setError('Diktimi me zë nuk mbështetet nga ky shfletues.');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'sq-AL';
+      rec.interimResults = false;
+      setListening(true);
+      rec.onresult = (ev) => {
+        const transcript = ev.results?.[0]?.[0]?.transcript ?? '';
+        if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      };
+      rec.onend = () => setListening(false);
+      rec.onerror = () => setListening(false);
+      rec.start();
+    } catch {
+      setListening(false);
+    }
+  };
+
+  const queryCivicRagAi = async (clean: string, canRequestAgent: boolean, previousStatus: SupportChatStatus): Promise<string> => {
+    try {
+      const token = await auth.currentUser?.getIdToken().catch(() => null);
+      const res = await fetch('/api/v1/ai/civic/chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ message: clean, conversationId: aiConvId ?? undefined }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          conversationId?: string;
+          reply?: string;
+          urgency?: string;
+          confidence?: number;
+          piiMasked?: boolean;
+          handoffRecommended?: boolean;
+        };
+        if (data.conversationId) setAiConvId(data.conversationId);
+        setAiMeta({
+          urgency: data.urgency,
+          confidence: data.confidence,
+          piiMasked: data.piiMasked,
+          handoffRecommended: data.handoffRecommended,
+        });
+        if (data.reply) {
+          speakAlbanian(data.reply);
+          return data.reply;
+        }
+      }
+    } catch {
+      // Fallback to local deterministic reply if offline
+    }
+    return getBotReply(clean, { canRequestAgent, currentStatus: previousStatus });
+  };
+
+  const triggerWarmHandoff = async () => {
+    if (!registered || !currentUser || !chatId) {
+      setError('Kyçuni me llogari Zëri për kalim tek agjenti live.');
+      return;
+    }
+    try {
+      const token = await auth.currentUser?.getIdToken().catch(() => null);
+      if (aiConvId && token) {
+        await fetch('/api/v1/ai/civic/handoff', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ conversationId: aiConvId }),
+        });
+      }
+      await handleSend('/agent');
+    } catch {
+      setError('Kalimi te agjenti live dështoi. Provoni përsëri.');
+    }
+  };
   const initialQueryHandled = useRef<string | null>(null);
   /**
    * Guards the one-time creation of the support-chat document. Without it, a
@@ -235,11 +334,10 @@ export default function FloatingSupportBot() {
 
     if (!chatRef) {
       setIsTyping(true);
-      window.setTimeout(() => {
-        const botMessage = createMessage('bot', getBotReply(clean, { canRequestAgent, currentStatus: previousStatus }));
-        setMessages((previous) => [...previous, botMessage]);
-        setIsTyping(false);
-      }, 450);
+      const replyText = await queryCivicRagAi(clean, canRequestAgent, previousStatus);
+      const botMessage = createMessage('bot', replyText);
+      setMessages((previous) => [...previous, botMessage]);
+      setIsTyping(false);
       return;
     }
 
@@ -269,8 +367,8 @@ export default function FloatingSupportBot() {
 
       await updateDoc(chatRef, { messages: arrayUnion(userMessage), updatedAt: serverTimestamp() });
       setIsTyping(true);
-      await new Promise((resolve) => window.setTimeout(resolve, 450));
-      const botMessage = createMessage('bot', getBotReply(clean, { canRequestAgent, currentStatus: previousStatus }));
+      const replyText = await queryCivicRagAi(clean, canRequestAgent, previousStatus);
+      const botMessage = createMessage('bot', replyText);
       await updateDoc(chatRef, { messages: arrayUnion(botMessage), updatedAt: serverTimestamp() });
     } catch (reason) {
       console.error('Support chat send failed', reason);
@@ -339,6 +437,24 @@ export default function FloatingSupportBot() {
             </header>
 
             {error && <div role="alert" className="shrink-0 border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">{error}</div>}
+            {aiMeta && status === 'bot' && (
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-blue-200/70 bg-blue-50/80 px-3.5 py-2 text-[11px] font-semibold text-blue-900 dark:border-blue-500/20 dark:bg-blue-950/50 dark:text-blue-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+                  RAG AI · {aiMeta.urgency || 'P4'} · {Math.round((aiMeta.confidence ?? 0) * 100)}%
+                  {aiMeta.piiMasked && ' · PII i maskuar'}
+                </span>
+                {aiMeta.handoffRecommended && registered && (
+                  <button
+                    type="button"
+                    onClick={() => void triggerWarmHandoff()}
+                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                  >
+                    Kalo te Agjenti Live
+                  </button>
+                )}
+              </div>
+            )}
 
             <div ref={scrollContainerRef} className="flex-1 space-y-4 overflow-y-auto bg-(--color-surface-subtle) p-4">
               {messages.map((message) => (
@@ -364,7 +480,31 @@ export default function FloatingSupportBot() {
             ) : (
               <form onSubmit={(event) => { event.preventDefault(); void handleSend(input); }} className="shrink-0 border-t border-(--color-border-soft) bg-(--color-surface) p-3 dark:border-white/10 dark:bg-slate-900">
                 <div className="mb-2 flex items-center justify-between text-xs font-bold uppercase tracking-wider text-slate-400"><span>{status === 'waiting_agent' || status === 'active_agent' ? 'Mesazh për departamentin' : 'Pyetje për asistentin'}</span><span>{registered ? selectedDepartment.label : 'Vetëm informim'}</span></div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={toggleVoiceDictation}
+                    aria-label={listening ? 'Duke dëgjuar...' : 'Dikto me zë (Shqip)'}
+                    title="Dikto me zë (Shqip)"
+                    className={cn(
+                      'grid h-11 w-10 shrink-0 place-items-center rounded-[10px] border border-(--color-border-soft) transition-colors dark:border-white/10',
+                      listening ? 'bg-rose-600 text-white' : 'bg-(--color-surface-subtle) text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300',
+                    )}
+                  >
+                    {listening ? <MicOff className="h-4 w-4" aria-hidden="true" /> : <Mic className="h-4 w-4" aria-hidden="true" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTtsEnabled((v) => !v)}
+                    aria-label={ttsEnabled ? 'Çaktivizo leximin me zë' : 'Aktivizo leximin me zë'}
+                    title="Lexo përgjigjet me zë (TTS)"
+                    className={cn(
+                      'grid h-11 w-10 shrink-0 place-items-center rounded-[10px] border border-(--color-border-soft) transition-colors dark:border-white/10',
+                      ttsEnabled ? 'bg-blue-600 text-white' : 'bg-(--color-surface-subtle) text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300',
+                    )}
+                  >
+                    {ttsEnabled ? <Volume2 className="h-4 w-4" aria-hidden="true" /> : <VolumeX className="h-4 w-4" aria-hidden="true" />}
+                  </button>
                   <input type="text" value={input} onChange={(event) => setInput(event.target.value)} disabled={!isReady || isTyping} placeholder={status === 'waiting_agent' || status === 'active_agent' ? 'Shkruani mesazhin...' : 'Bëni një pyetje ose shkruani /agent...'} className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-(--color-border-soft) bg-(--color-surface-subtle) px-3.5 text-sm text-(--color-text) outline-none transition focus:border-(--color-brand-primary) focus:ring-2 focus:ring-(--color-brand-primary)/15 disabled:opacity-60 dark:border-white/10 dark:bg-slate-800 dark:text-white" />
                   <button type="submit" disabled={!input.trim() || !isReady || isTyping} className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-(--color-brand-primary) text-white transition-colors hover:bg-(--color-brand-primary-hover) disabled:cursor-not-allowed disabled:opacity-50" aria-label={dt('Dërgo mesazhin')}><Send className="h-4 w-4" aria-hidden="true" /></button>
                 </div>

@@ -96,6 +96,7 @@ import { registerPaymentRoutes } from './server/paymentRoutes';
 import { registerRewardRoutes } from './server/rewards';
 import { registerDebateAdminRoutes } from './server/debateAdmin';
 import { registerDebatiPlatformRoutes } from './server/debatiPlatform';
+import { registerCivicAiRoutes } from './server/civicAiEcosystem';
 import { registerCeoIntelligenceRoutes } from './server/ceoIntelligence';
 import { registerHeritageRoutes } from './server/heritage';
 import { registerDebateInsightsRoutes } from './server/debateInsights';
@@ -2380,6 +2381,16 @@ registerForumAnalyticsRoutes(app, { requireAuth, db });
 registerDirectMessageRoutes(app, { requireAuth, db });
 registerForumPostRoutes(app, { requireAuth, db });
 registerDebatiPlatformRoutes(app, { db, requireAuth, optionalUid, audit });
+registerCivicAiRoutes(app, {
+  db,
+  requireAuth,
+  optionalUid,
+  isStaff: async (req) => {
+    const role = await resolveActorRole(req.user);
+    return ['superadmin', 'admin', 'agent', 'approver', 'municipality', 'newsadmin', 'adsadmin'].includes(role);
+  },
+  audit,
+});
 registerCeoIntelligenceRoutes(app, { db, requireAuth, hasAdminCredentials, resolveGeminiApiKey, audit });
 registerAdRoutes(app, { db });
 registerForumFeedRoutes(app, { requireAuth, db });
