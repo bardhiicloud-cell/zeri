@@ -47,6 +47,7 @@ import { useThemePreference } from '../lib/themePreference';
 import { authHeaders } from '../lib/apiAuth';
 import { fetchWithTimeout, isJsonResponse } from '../lib/timeouts';
 import { statusLabel } from '../lib/reportStatus';
+import { probeImageReadable } from '../lib/mediaPipeline';
 import { AuraPage } from '../components/aura/Aura';
 
 type ProfileTab = 'profile' | 'verify' | 'settings' | 'privacy';
@@ -303,6 +304,11 @@ export default function ProfilePage() {
     }
     if (file.size > 5 * 1024 * 1024) {
       toast.error('Fotoja e profilit nuk mund të jetë më e madhe se 5MB.');
+      return;
+    }
+    const readable = await probeImageReadable(file);
+    if (!readable) {
+      toast.error('Fotoja është e dëmtuar ose format i papranuar. Zgjidhni JPG, PNG ose WebP.');
       return;
     }
     setIsUploading(true);
